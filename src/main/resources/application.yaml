@@ -1,3 +1,21 @@
 spring:
   application:
     name: shiori
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/shiori
+    username: bootuser
+    password: ${DB_PASSWORD}
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+
+  flyway:
+    enabled: true
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
