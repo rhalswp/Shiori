@@ -3,19 +3,24 @@ spring:
     name: shiori
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/shiori
-    username: bootuser
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:shiori}
+    username: ${DB_USERNAME:bootuser}
     password: ${DB_PASSWORD}
 
   jpa:
     hibernate:
-      ddl-auto: none
+      ddl-auto: validate
     open-in-view: false
 
   flyway:
     enabled: true
+    locations: classpath:db/migration
+    validate-migration-naming: true
+    clean-disabled: true
+    baseline-on-migrate: false
 
   data:
     redis:
-      host: localhost
-      port: 6379
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}

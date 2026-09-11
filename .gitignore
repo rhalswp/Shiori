@@ -35,3 +35,12 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### Environment variables ###
+.env
+.env.*
+!.env.example
+
+### Local secret configuration ###
+application-secret.yaml
+application-*-secret.yaml
