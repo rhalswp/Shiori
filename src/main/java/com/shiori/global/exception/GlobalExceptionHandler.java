@@ -1,0 +1,115 @@
+package com.shiori.global.exception;
+
+import com.shiori.global.response.ApiError;
+import com.shiori.global.response.ApiResponse;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<ApiResponse<Void>> handleBusinessException(
+            BusinessException exception
+    ) {
+        return createErrorResponse(
+                exception.getErrorCode(),
+                exception.getFields()
+        );
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMethodArgumentNotValidException(
+            MethodArgumentNotValidException exception
+    ) {
+        Map<String, String> fields = new LinkedHashMap<>();
+
+        for (FieldError fieldError
+                : exception.getBindingResult().getFieldErrors()) {
+            fields.putIfAbsent(
+                    fieldError.getField(),
+                    getMessage(fieldError.getDefaultMessage())
+            );
+        }
+
+        return createErrorResponse(ErrorCode.INVALID_INPUT, fields);
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ApiResponse<Void>> handleConstraintViolationException(
+            ConstraintViolationException exception
+    ) {
+        Map<String, String> fields = new LinkedHashMap<>();
+
+        for (ConstraintViolation<?> violation
+                : exception.getConstraintViolations()) {
+            fields.putIfAbsent(
+                    extractFieldName(violation.getPropertyPath().toString()),
+                    getMessage(violation.getMessage())
+            );
+        }
+
+        return createErrorResponse(ErrorCode.INVALID_INPUT, fields);
+    }
+
+    @ExceptionHandler({
+            HttpMessageNotReadableException.class,
+            MethodArgumentTypeMismatchException.class
+    })
+    public ResponseEntity<ApiResponse<Void>> handleInvalidRequest(
+            Exception exception
+    ) {
+        return createErrorResponse(ErrorCode.INVALID_INPUT, null);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnexpectedException(
+            Exception exception
+    ) {
+        log.error("처리되지 않은 예외가 발생했습니다.", exception);
+
+        return createErrorResponse(ErrorCode.INTERNAL_ERROR, null);
+    }
+
+    private ResponseEntity<ApiResponse<Void>> createErrorResponse(
+            ErrorCode errorCode,
+            Map<String, String> fields
+    ) {
+        ApiError error = fields == null || fields.isEmpty()
+                ? ApiError.of(errorCode)
+                : ApiError.of(errorCode, fields);
+
+        return ResponseEntity
+                .status(errorCode.getStatus())
+                .body(ApiResponse.failure(error));
+    }
+
+    private String extractFieldName(String propertyPath) {
+        int lastDotIndex = propertyPath.lastIndexOf('.');
+
+        return lastDotIndex < 0
+                ? propertyPath
+                : propertyPath.substring(lastDotIndex + 1);
+    }
+
+    private String getMessage(String message) {
+        return message == null
+                ? "올바르지 않은 값입니다."
+                : message;
+    }
+}
