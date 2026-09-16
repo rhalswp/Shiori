@@ -8,6 +8,26 @@ public enum ErrorCode {
             HttpStatus.BAD_REQUEST,
             "입력값을 확인해 주세요."
     ),
+    DUPLICATE_EMAIL(
+            HttpStatus.CONFLICT,
+            "이미 사용 중인 이메일입니다."
+    ),
+    DUPLICATE_NICKNAME(
+            HttpStatus.CONFLICT,
+            "이미 사용 중인 닉네임입니다."
+    ),
+    EMAIL_NOT_VERIFIED(
+            HttpStatus.BAD_REQUEST,
+            "이메일 인증이 필요합니다."
+    ),
+    INVALID_CODE(
+            HttpStatus.BAD_REQUEST,
+            "인증번호가 일치하지 않습니다."
+    ),
+    CODE_EXPIRED(
+            HttpStatus.BAD_REQUEST,
+            "인증번호가 만료되었습니다. 다시 요청해 주세요."
+    ),
     UNAUTHORIZED(
             HttpStatus.UNAUTHORIZED,
             "인증이 필요합니다."
