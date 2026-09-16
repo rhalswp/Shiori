@@ -52,7 +52,9 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers(
                                 HttpMethod.GET,
-                                "/api/v1/auth/nickname/check"
+                                "/api/v1/auth/nickname/check",
+                                "/api/v1/meta/genres",
+                                "/api/v1/meta/emotions"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
