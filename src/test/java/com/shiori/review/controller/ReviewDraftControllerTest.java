@@ -1,0 +1,84 @@
+package com.shiori.review.controller;
+
+import com.shiori.global.security.jwt.JwtTokenProvider;
+import com.shiori.review.entity.Review;
+import com.shiori.review.repository.ReviewRepository;
+import com.shiori.user.entity.Gender;
+import com.shiori.user.entity.User;
+import com.shiori.user.repository.UserRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpHeaders;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Set;
+import java.util.UUID;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class ReviewDraftControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private ReviewRepository reviewRepository;
+
+    @Autowired
+    private JwtTokenProvider jwtTokenProvider;
+
+    @Test
+    void returnsOnlyAuthenticatedUsersDrafts() throws Exception {
+        User owner = createUser();
+        User other = createUser();
+        saveDraft(owner, "내 임시 글");
+        saveDraft(other, "다른 사람의 임시 글");
+        String token = jwtTokenProvider.createAccessToken(
+                owner.getId().toString(),
+                owner.getRole().name()
+        );
+
+        mockMvc.perform(get("/api/v1/reviews/drafts")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content.length()").value(1))
+                .andExpect(jsonPath("$.data.content[0].title").value("내 임시 글"))
+                .andExpect(jsonPath("$.data.content[0].updatedAt").exists());
+    }
+
+    @Test
+    void rejectsUnauthenticatedRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/reviews/drafts"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    private User createUser() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        User user = User.createLocal(
+                "draft-" + suffix + "@example.com",
+                "encoded-password",
+                "draft-" + suffix,
+                (short) 2000,
+                Gender.NONE,
+                5
+        );
+        return userRepository.saveAndFlush(user);
+    }
+
+    private void saveDraft(User user, String title) {
+        Review draft = Review.draft(user);
+        draft.writeDraft(null, title, null, null, Set.of(), Set.of(), null);
+        reviewRepository.saveAndFlush(draft);
+    }
+}
