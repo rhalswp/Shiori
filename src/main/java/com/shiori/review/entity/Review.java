@@ -115,6 +115,11 @@ public class Review {
         if (rating != null && (rating < 1 || rating > 10)) {
             throw new IllegalArgumentException("별점은 1점 이상 10점 이하여야 합니다.");
         }
+        Objects.requireNonNull(hashtags, "해시태그 목록이 필요합니다.");
+        // 임시저장에도 발행과 같은 최대 등록 개수를 적용한다.
+        if (hashtags.size() > 10) {
+            throw new IllegalArgumentException("해시태그는 최대 10개까지 등록할 수 있습니다.");
+        }
         this.book = book;
         this.title = title;
         this.content = content;
@@ -123,7 +128,7 @@ public class Review {
         this.emotions.clear();
         this.emotions.addAll(Objects.requireNonNull(emotions));
         this.hashtags.clear();
-        this.hashtags.addAll(Objects.requireNonNull(hashtags));
+        this.hashtags.addAll(hashtags);
     }
 
     /** 필수 항목을 확인한 뒤 최초 발행 시각을 기록한다. */
