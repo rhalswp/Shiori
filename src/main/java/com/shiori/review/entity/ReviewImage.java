@@ -50,10 +50,13 @@ public class ReviewImage {
 
     /** 사진 소유자가 리뷰 작성자와 같을 때 순서와 대표 사진 여부를 지정해 연결한다. */
     public void attachTo(Review review, int displayOrder, boolean thumbnail) {
+        Objects.requireNonNull(review, "리뷰가 필요합니다.");
         if (this.review != null) {
             throw new IllegalStateException("Image is already attached to a review.");
         }
-        if (!Objects.equals(user.getId(), review.getUser().getId())) {
+        User author = review.getUser();
+        if (user != author && (user.getId() == null
+                || !Objects.equals(user.getId(), author.getId()))) {
             throw new IllegalArgumentException("Image and review must have the same owner.");
         }
         this.review = Objects.requireNonNull(review);
