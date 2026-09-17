@@ -1,5 +1,7 @@
 package com.shiori.review.service;
 
+import com.shiori.book.entity.Book;
+import com.shiori.book.repository.BookRepository;
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
 import com.shiori.review.dto.request.ReviewCreateRequest;
@@ -21,9 +23,10 @@ import java.util.Set;
 public class ReviewDraftCommandService {
 
     private final UserRepository userRepository;
+    private final BookRepository bookRepository;
     private final ReviewRepository reviewRepository;
 
-    /** 제목·본문·별점만 있는 임시 글을 작성자 계정에 저장한다. */
+    /** 작성자가 고른 도서와 제목·본문·별점을 임시 글에 저장한다. */
     @Transactional
     public ReviewCreateResponse createDraft(Long userId, ReviewCreateRequest request) {
         validateSupportedFields(request);
@@ -31,10 +34,14 @@ public class ReviewDraftCommandService {
         User user = userRepository.findById(userId)
                 .filter(found -> found.getDeletedAt() == null)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        Book book = request.bookId() == null
+                ? null
+                : bookRepository.findById(request.bookId())
+                        .orElseThrow(() -> invalidField("bookId", "도서를 찾을 수 없습니다."));
 
         Review draft = Review.draft(user);
         draft.writeDraft(
-                null,
+                book,
                 request.title(),
                 request.content(),
                 request.rating(),
@@ -52,9 +59,6 @@ public class ReviewDraftCommandService {
             throw invalidField("status", "현재는 임시저장만 할 수 있습니다.");
         }
         // 미구현 필드를 조용히 누락시키지 않고 명확한 입력 오류로 알린다.
-        if (request.bookId() != null) {
-            throw invalidField("bookId", "도서 연결은 아직 지원하지 않습니다.");
-        }
         if (request.isbn() != null) {
             throw invalidField("isbn", "ISBN 도서 연결은 아직 지원하지 않습니다.");
         }
