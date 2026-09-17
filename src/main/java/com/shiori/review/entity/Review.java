@@ -111,6 +111,10 @@ public class Review {
         if (status != ReviewStatus.DRAFT) {
             throw new IllegalStateException("Only drafts can be written with this method.");
         }
+        // 임시저장에서는 별점을 생략할 수 있지만, 입력했다면 1~10점이어야 한다.
+        if (rating != null && (rating < 1 || rating > 10)) {
+            throw new IllegalArgumentException("별점은 1점 이상 10점 이하여야 합니다.");
+        }
         this.book = book;
         this.title = title;
         this.content = content;
