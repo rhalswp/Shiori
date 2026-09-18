@@ -15,6 +15,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Map;
+
 @Service
 @RequiredArgsConstructor
 public class ReviewDraftQueryService {
@@ -24,16 +26,23 @@ public class ReviewDraftQueryService {
 
     /** 로그인한 사용자의 삭제되지 않은 임시 글만 최근 수정 순서로 조회한다. */
     @Transactional(readOnly = true)
-    public DraftListResponse getMyDrafts(Long userId) {
+    public DraftListResponse getMyDrafts(Long userId, int page, int size) {
         // 탈퇴 전에 발급된 토큰이어도 탈퇴한 사용자의 임시 글은 보여주지 않는다.
         userRepository.findById(userId)
                 .filter(user -> user.getDeletedAt() == null)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
 
-        // 임시 글을 한 번에 최대 20개만 읽어 응답과 메모리 사용을 제한한다.
+        if (page < 0) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, Map.of("page", "페이지 번호는 0 이상이어야 합니다."));
+        }
+        if (size < 1 || size > 50) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, Map.of("size", "한 페이지 크기는 1~50이어야 합니다."));
+        }
+
+        // 요청한 페이지만 읽어 응답과 메모리 사용을 제한한다.
         PageRequest pageable = PageRequest.of(
-                0,
-                20,
+                page,
+                size,
                 Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("id"))
         );
         Slice<Review> drafts = reviewRepository.findByUser_IdAndStatusAndDeletedAtIsNull(

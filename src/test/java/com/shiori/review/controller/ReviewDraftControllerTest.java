@@ -76,6 +76,35 @@ class ReviewDraftControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content.length()").value(20));
+
+        mockMvc.perform(get("/api/v1/reviews/drafts")
+                        .param("page", "1")
+                        .param("size", "20")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content.length()").value(1))
+                .andExpect(jsonPath("$.data.content[0].title").value("임시 글 0"));
+    }
+
+    @Test
+    void rejectsInvalidPageAndSize() throws Exception {
+        User owner = createUser();
+        String token = jwtTokenProvider.createAccessToken(
+                owner.getId().toString(),
+                owner.getRole().name()
+        );
+
+        mockMvc.perform(get("/api/v1/reviews/drafts")
+                        .param("page", "-1")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.page").exists());
+
+        mockMvc.perform(get("/api/v1/reviews/drafts")
+                        .param("size", "51")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.fields.size").exists());
     }
 
     @Test
