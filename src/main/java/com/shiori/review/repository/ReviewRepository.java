@@ -8,6 +8,7 @@ import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -15,6 +16,15 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ReviewRepository extends JpaRepository<Review, Long> {
+
+    /** 삭제되지 않은 발행 글의 저장 수를 DB에서 원자적으로 1 증가시킨다. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE reviews
+            SET bookmark_count = bookmark_count + 1
+            WHERE id = :reviewId AND status = 'PUBLISHED' AND deleted_at IS NULL
+            """, nativeQuery = true)
+    int incrementBookmarkCount(@Param("reviewId") Long reviewId);
 
     /** 같은 임시 글이 동시에 두 번 발행되지 않도록 조회하는 동안 잠근다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
