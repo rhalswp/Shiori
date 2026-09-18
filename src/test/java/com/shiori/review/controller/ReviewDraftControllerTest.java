@@ -12,13 +12,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Set;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -131,6 +134,31 @@ class ReviewDraftControllerTest {
     }
 
     @Test
+    void updatesDraftThroughPut() throws Exception {
+        User owner = createUser();
+        Review draft = saveDraft(owner, "수정 전");
+        String token = jwtTokenProvider.createAccessToken(
+                owner.getId().toString(), owner.getRole().name()
+        );
+
+        mockMvc.perform(put("/api/v1/reviews/{reviewId}", draft.getId())
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"수정 후","content":"새 본문","status":"DRAFT"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(draft.getId()))
+                .andExpect(jsonPath("$.data.status").value("DRAFT"));
+
+        entityManager.flush();
+        entityManager.clear();
+        Review saved = reviewRepository.findById(draft.getId()).orElseThrow();
+        assertEquals("수정 후", saved.getTitle());
+        assertEquals("새 본문", saved.getContent());
+    }
+
+    @Test
     void rejectsUnauthenticatedRequest() throws Exception {
         mockMvc.perform(get("/api/v1/reviews/drafts"))
                 .andExpect(status().isUnauthorized());
@@ -149,9 +177,9 @@ class ReviewDraftControllerTest {
         return userRepository.saveAndFlush(user);
     }
 
-    private void saveDraft(User user, String title) {
+    private Review saveDraft(User user, String title) {
         Review draft = Review.draft(user);
         draft.writeDraft(null, title, null, null, Set.of(), Set.of(), null);
-        reviewRepository.saveAndFlush(draft);
+        return reviewRepository.saveAndFlush(draft);
     }
 }

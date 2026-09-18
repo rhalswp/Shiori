@@ -41,15 +41,17 @@ public class ReviewCreateController {
                 .body(ApiResponse.success(response));
     }
 
-    /** 작성자의 임시 글에 요청 내용을 반영하고 처음 발행한다. */
+    /** 임시 글을 다시 저장하거나, 작성 내용을 확정해 처음 발행한다. */
     @PutMapping("/{reviewId}")
-    public ResponseEntity<ApiResponse<ReviewCreateResponse>> publishDraft(
+    public ResponseEntity<ApiResponse<ReviewCreateResponse>> updateReview(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable Long reviewId,
             @Valid @RequestBody ReviewCreateRequest request
     ) {
         Long userId = Long.valueOf(jwt.getSubject());
-        ReviewCreateResponse response = reviewPublishService.publish(userId, reviewId, request);
+        ReviewCreateResponse response = request.status() == ReviewStatus.DRAFT
+                ? reviewDraftCommandService.updateDraft(userId, reviewId, request)
+                : reviewPublishService.publish(userId, reviewId, request);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 }
