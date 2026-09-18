@@ -8,7 +8,9 @@ import com.shiori.review.dto.response.ReviewCreateResponse;
 import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.repository.ReviewRepository;
-import com.shiori.user.repository.UserRepository;
+import com.shiori.user.entity.User;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,7 +23,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ReviewPublishService {
 
-    private final UserRepository userRepository;
+    private final EntityManager entityManager;
     private final ReviewRepository reviewRepository;
     private final BookReadService bookReadService;
     private final ReviewDraftCommandService draftCommandService;
@@ -33,9 +35,11 @@ public class ReviewPublishService {
             throw new BusinessException(ErrorCode.INVALID_INPUT,
                     Map.of("status", "발행 상태를 입력해 주세요."));
         }
-        userRepository.findById(userId)
-                .filter(user -> user.getDeletedAt() == null)
-                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        // 같은 사용자의 동시 발행 요청을 순서대로 처리해 중복 검사를 보장한다.
+        User user = entityManager.find(User.class, userId, LockModeType.PESSIMISTIC_WRITE);
+        if (user == null || user.getDeletedAt() != null) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
 
         Review review = reviewRepository.findForUpdateById(reviewId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INPUT,
@@ -53,6 +57,11 @@ public class ReviewPublishService {
 
         // 요청한 내용을 먼저 적용한 뒤 발행 필수 항목을 검증한다.
         draftCommandService.writeDraftFields(review, request);
+        if (review.getBook() != null
+                && reviewRepository.existsByUser_IdAndBook_IdAndStatusAndDeletedAtIsNull(
+                        userId, review.getBook().getId(), ReviewStatus.PUBLISHED)) {
+            throw new BusinessException(ErrorCode.DUPLICATE_REVIEW);
+        }
         OffsetDateTime publishedAt = OffsetDateTime.now(ZoneOffset.UTC);
         try {
             review.publish(publishedAt);

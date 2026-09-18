@@ -100,6 +100,24 @@ class PublishServiceTest {
         assertEquals(0, bookRepository.findById(book.getId()).orElseThrow().getReadCount());
     }
 
+    @Test
+    void rejectsSecondPublishedReviewOfSameBook() {
+        User user = createUser();
+        Book book = createBook();
+        String firstTag = "publish-" + UUID.randomUUID().toString().substring(0, 8);
+        String secondTag = "publish-" + UUID.randomUUID().toString().substring(0, 8);
+        Long firstId = createDraft(user, book, firstTag);
+        Long secondId = createDraft(user, book, secondTag);
+
+        service.publish(user.getId(), firstId, publishRequest(book, firstTag));
+        entityManager.flush();
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> service.publish(user.getId(), secondId, publishRequest(book, secondTag)));
+
+        assertEquals(ErrorCode.DUPLICATE_REVIEW, exception.getErrorCode());
+    }
+
     private ReviewCreateRequest publishRequest(Book book, String tagName) {
         Long emotionId = emotionRepository.findAllByOrderByDisplayOrderAsc().getFirst().getId();
         return new ReviewCreateRequest(
