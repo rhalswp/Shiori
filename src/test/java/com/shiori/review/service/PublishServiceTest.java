@@ -85,6 +85,28 @@ class PublishServiceTest {
     }
 
     @Test
+    void createsPublishedReviewWithoutDraft() {
+        User user = createUser();
+        Book book = createBook();
+        String tagName = "publish-" + UUID.randomUUID().toString().substring(0, 8);
+
+        Long reviewId = service.createPublished(
+                user.getId(), publishRequest(book, tagName)
+        ).id();
+        entityManager.flush();
+        entityManager.clear();
+
+        Review review = reviewRepository.findById(reviewId).orElseThrow();
+        Book savedBook = bookRepository.findById(book.getId()).orElseThrow();
+        UserBook entry = userBookRepository.findByUser_IdAndBook_Id(
+                user.getId(), book.getId()
+        ).orElseThrow();
+        assertEquals(ReviewStatus.PUBLISHED, review.getStatus());
+        assertEquals(1, savedBook.getReviewCount());
+        assertEquals(ShelfStatus.READ, entry.getShelfStatus());
+    }
+
+    @Test
     void rejectsOtherAuthorsDraft() {
         User author = createUser();
         User other = createUser();

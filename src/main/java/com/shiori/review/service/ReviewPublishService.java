@@ -28,18 +28,20 @@ public class ReviewPublishService {
     private final BookReadService bookReadService;
     private final ReviewDraftCommandService draftCommandService;
 
-    /** 작성자의 임시 글을 발행하고 같은 거래에서 도서를 읽음으로 기록한다. */
+    /** 임시 글을 저장하지 않고 요청 내용을 바로 발행한다. */
+    @Transactional
+    public ReviewCreateResponse createPublished(Long userId, ReviewCreateRequest request) {
+        validatePublishedStatus(request);
+        User user = lockActiveUser(userId);
+        Review review = reviewRepository.save(Review.draft(user));
+        return finishPublish(userId, review, request);
+    }
+
+    /** 작성자의 기존 임시 글에 요청 내용을 반영해 발행한다. */
     @Transactional
     public ReviewCreateResponse publish(Long userId, Long reviewId, ReviewCreateRequest request) {
-        if (request.status() != ReviewStatus.PUBLISHED) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT,
-                    Map.of("status", "발행 상태를 입력해 주세요."));
-        }
-        // 같은 사용자의 동시 발행 요청을 순서대로 처리해 중복 검사를 보장한다.
-        User user = entityManager.find(User.class, userId, LockModeType.PESSIMISTIC_WRITE);
-        if (user == null || user.getDeletedAt() != null) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED);
-        }
+        validatePublishedStatus(request);
+        lockActiveUser(userId);
 
         Review review = reviewRepository.findForUpdateById(reviewId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INPUT,
@@ -54,8 +56,29 @@ public class ReviewPublishService {
             throw new BusinessException(ErrorCode.INVALID_INPUT,
                     Map.of("status", "임시 글만 발행할 수 있습니다."));
         }
+        return finishPublish(userId, review, request);
+    }
 
-        // 요청한 내용을 먼저 적용한 뒤 발행 필수 항목을 검증한다.
+    private void validatePublishedStatus(ReviewCreateRequest request) {
+        if (request.status() != ReviewStatus.PUBLISHED) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT,
+                    Map.of("status", "발행 상태를 입력해 주세요."));
+        }
+    }
+
+    private User lockActiveUser(Long userId) {
+        // 같은 사용자의 동시 발행 요청을 순서대로 처리해 중복 검사를 보장한다.
+        User user = entityManager.find(User.class, userId, LockModeType.PESSIMISTIC_WRITE);
+        if (user == null || user.getDeletedAt() != null) {
+            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+        }
+        return user;
+    }
+
+    private ReviewCreateResponse finishPublish(
+            Long userId, Review review, ReviewCreateRequest request
+    ) {
+        // 두 발행 경로에서 같은 필드 검증과 부수효과를 적용한다.
         draftCommandService.writeDraftFields(review, request);
         if (review.getBook() != null
                 && reviewRepository.existsByUser_IdAndBook_IdAndStatusAndDeletedAtIsNull(
