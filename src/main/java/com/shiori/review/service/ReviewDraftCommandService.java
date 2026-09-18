@@ -37,19 +37,29 @@ public class ReviewDraftCommandService {
     /** 작성자가 고른 도서·감정·해시태그와 제목·본문·별점을 임시 글에 저장한다. */
     @Transactional
     public ReviewCreateResponse createDraft(Long userId, ReviewCreateRequest request) {
-        validateSupportedFields(request);
+        if (request.status() != ReviewStatus.DRAFT) {
+            throw invalidField("status", "임시저장 상태만 만들 수 있습니다.");
+        }
 
         User user = userRepository.findById(userId)
                 .filter(found -> found.getDeletedAt() == null)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+        Review draft = Review.draft(user);
+        writeDraftFields(draft, request);
+
+        Review saved = reviewRepository.save(draft);
+        return new ReviewCreateResponse(saved.getId(), saved.getStatus());
+    }
+
+    /** 발행 요청의 입력값도 임시저장과 같은 규칙으로 글에 반영한다. */
+    void writeDraftFields(Review draft, ReviewCreateRequest request) {
+        validateSupportedFields(request);
         Book book = request.bookId() == null
                 ? null
                 : bookRepository.findById(request.bookId())
                         .orElseThrow(() -> invalidField("bookId", "도서를 찾을 수 없습니다."));
         Set<Emotion> emotions = findEmotions(request.emotionIds());
         Set<Hashtag> hashtags = findOrCreateHashtags(request.hashtags());
-
-        Review draft = Review.draft(user);
         draft.writeDraft(
                 book,
                 request.title(),
@@ -59,15 +69,9 @@ public class ReviewDraftCommandService {
                 hashtags,
                 null
         );
-
-        Review saved = reviewRepository.save(draft);
-        return new ReviewCreateResponse(saved.getId(), saved.getStatus());
     }
 
     private void validateSupportedFields(ReviewCreateRequest request) {
-        if (request.status() != ReviewStatus.DRAFT) {
-            throw invalidField("status", "현재는 임시저장만 할 수 있습니다.");
-        }
         // 미구현 필드를 조용히 누락시키지 않고 명확한 입력 오류로 알린다.
         if (request.isbn() != null) {
             throw invalidField("isbn", "ISBN 도서 연결은 아직 지원하지 않습니다.");

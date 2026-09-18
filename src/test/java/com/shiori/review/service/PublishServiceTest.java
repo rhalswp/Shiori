@@ -63,7 +63,7 @@ class PublishServiceTest {
         String tagName = "publish-" + UUID.randomUUID().toString().substring(0, 8);
         Long draftId = createDraft(user, book, tagName);
 
-        service.publish(user.getId(), draftId);
+        service.publish(user.getId(), draftId, publishRequest(book, tagName));
         entityManager.flush();
         entityManager.clear();
 
@@ -89,14 +89,23 @@ class PublishServiceTest {
         User author = createUser();
         User other = createUser();
         Book book = createBook();
-        Long draftId = createDraft(author, book, "publish-" + UUID.randomUUID().toString().substring(0, 8));
+        String tagName = "publish-" + UUID.randomUUID().toString().substring(0, 8);
+        Long draftId = createDraft(author, book, tagName);
 
         BusinessException exception = assertThrows(BusinessException.class,
-                () -> service.publish(other.getId(), draftId));
+                () -> service.publish(other.getId(), draftId, publishRequest(book, tagName)));
 
         assertEquals(ErrorCode.FORBIDDEN, exception.getErrorCode());
         assertEquals(ReviewStatus.DRAFT, reviewRepository.findById(draftId).orElseThrow().getStatus());
         assertEquals(0, bookRepository.findById(book.getId()).orElseThrow().getReadCount());
+    }
+
+    private ReviewCreateRequest publishRequest(Book book, String tagName) {
+        Long emotionId = emotionRepository.findAllByOrderByDisplayOrderAsc().getFirst().getId();
+        return new ReviewCreateRequest(
+                "발행 제목", "발행 본문", book.getId(), null, (short) 8,
+                List.of(emotionId), List.of(tagName), null, null, ReviewStatus.PUBLISHED
+        );
     }
 
     private Long createDraft(User user, Book book, String tagName) {
