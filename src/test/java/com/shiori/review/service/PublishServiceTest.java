@@ -1,8 +1,11 @@
 package com.shiori.review.service;
 
 import com.shiori.book.entity.Book;
+import com.shiori.book.entity.BookEmotion;
+import com.shiori.book.entity.BookEmotionId;
 import com.shiori.book.entity.ShelfStatus;
 import com.shiori.book.entity.UserBook;
+import com.shiori.book.repository.BookEmotionRepository;
 import com.shiori.book.repository.BookRepository;
 import com.shiori.book.repository.UserBookRepository;
 import com.shiori.emotion.repository.EmotionRepository;
@@ -24,6 +27,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -45,6 +49,8 @@ class PublishServiceTest {
     private UserBookRepository userBookRepository;
     @Autowired
     private BookRepository bookRepository;
+    @Autowired
+    private BookEmotionRepository bookEmotionRepository;
     @Autowired
     private UserRepository userRepository;
     @Autowired
@@ -82,6 +88,12 @@ class PublishServiceTest {
         assertEquals(1, savedBook.getRatingCount());
         assertEquals(8, savedBook.getRatingSum());
         assertEquals(1, tag.getUsageCount());
+        Long emotionId = emotionRepository.findAllByOrderByDisplayOrderAsc().getFirst().getId();
+        BookEmotion score = bookEmotionRepository.findById(
+                new BookEmotionId(book.getId(), emotionId)).orElseThrow();
+        assertEquals(new BigDecimal("1.000"), score.getReviewRatio());
+        assertEquals(new BigDecimal("1.000"), score.getMergedScore());
+        assertEquals(1, score.getReviewSample());
     }
 
     @Test
@@ -104,6 +116,10 @@ class PublishServiceTest {
         assertEquals(ReviewStatus.PUBLISHED, review.getStatus());
         assertEquals(1, savedBook.getReviewCount());
         assertEquals(ShelfStatus.READ, entry.getShelfStatus());
+        Long emotionId = emotionRepository.findAllByOrderByDisplayOrderAsc().getFirst().getId();
+        BookEmotion score = bookEmotionRepository.findById(
+                new BookEmotionId(book.getId(), emotionId)).orElseThrow();
+        assertEquals(new BigDecimal("1.000"), score.getReviewRatio());
     }
 
     @Test

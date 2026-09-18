@@ -1,5 +1,7 @@
 package com.shiori.review.service;
 
+import com.shiori.book.entity.Book;
+import com.shiori.book.service.BookEmotionStatsService;
 import com.shiori.book.service.BookReadService;
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
@@ -26,6 +28,7 @@ public class ReviewPublishService {
     private final EntityManager entityManager;
     private final ReviewRepository reviewRepository;
     private final BookReadService bookReadService;
+    private final BookEmotionStatsService bookEmotionStatsService;
     private final ReviewDraftCommandService draftCommandService;
 
     /** 임시 글을 저장하지 않고 요청 내용을 바로 발행한다. */
@@ -80,7 +83,12 @@ public class ReviewPublishService {
     ) {
         // 두 발행 경로에서 같은 필드 검증과 부수효과를 적용한다.
         draftCommandService.writeDraftFields(review, request);
-        if (review.getBook() != null
+        Book book = review.getBook();
+        if (book != null) {
+            // 같은 책의 동시 발행이 리뷰 수와 감정 비율을 덮어쓰지 않도록 잠근다.
+            entityManager.lock(book, LockModeType.PESSIMISTIC_WRITE);
+        }
+        if (book != null
                 && reviewRepository.existsByUser_IdAndBook_IdAndStatusAndDeletedAtIsNull(
                         userId, review.getBook().getId(), ReviewStatus.PUBLISHED)) {
             throw new BusinessException(ErrorCode.DUPLICATE_REVIEW);
@@ -92,7 +100,8 @@ public class ReviewPublishService {
             throw new BusinessException(ErrorCode.INVALID_INPUT,
                     Map.of("review", "제목, 본문, 도서, 별점, 감정을 확인해 주세요."));
         }
-        bookReadService.markRead(review.getUser(), review.getBook(), publishedAt);
+        bookReadService.markRead(review.getUser(), book, publishedAt);
+        bookEmotionStatsService.refresh(book);
         return new ReviewCreateResponse(review.getId(), review.getStatus());
     }
 }
