@@ -142,8 +142,11 @@ public class Review {
                 || rating < 1 || rating > 10 || emotions.isEmpty()) {
             throw new IllegalStateException("Required published review fields are missing.");
         }
+        OffsetDateTime publishedAt = Objects.requireNonNull(at);
         this.status = ReviewStatus.PUBLISHED;
-        this.publishedAt = Objects.requireNonNull(at);
+        this.publishedAt = publishedAt;
+        // 임시저장에서는 세지 않고, 최초 발행할 때만 태그 사용 횟수를 올린다.
+        this.hashtags.forEach(Hashtag::increaseUsage);
     }
 
     public Set<Emotion> getEmotions() {
