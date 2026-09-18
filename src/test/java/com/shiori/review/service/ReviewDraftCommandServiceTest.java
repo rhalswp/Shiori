@@ -9,8 +9,10 @@ import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
 import com.shiori.review.dto.request.ReviewCreateRequest;
 import com.shiori.review.dto.response.ReviewCreateResponse;
+import com.shiori.review.entity.Hashtag;
 import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
+import com.shiori.review.repository.HashtagRepository;
 import com.shiori.review.repository.ReviewRepository;
 import com.shiori.user.entity.Gender;
 import com.shiori.user.entity.User;
@@ -41,6 +43,9 @@ class ReviewDraftCommandServiceTest {
 
     @Autowired
     private ReviewRepository reviewRepository;
+
+    @Autowired
+    private HashtagRepository hashtagRepository;
 
     @Autowired
     private BookRepository bookRepository;
@@ -76,11 +81,11 @@ class ReviewDraftCommandServiceTest {
     }
 
     @Test
-    void rejectsFieldsThatWouldOtherwiseBeSilentlyLost() {
+    void rejectsUnsupportedImageIds() {
         User user = createUser();
         ReviewCreateRequest request = new ReviewCreateRequest(
                 "제목", null, null, null, null,
-                null, List.of("독서"), null, null, ReviewStatus.DRAFT
+                null, null, List.of(1L), null, ReviewStatus.DRAFT
         );
 
         BusinessException exception = assertThrows(
@@ -89,7 +94,7 @@ class ReviewDraftCommandServiceTest {
         );
 
         assertEquals(ErrorCode.INVALID_INPUT, exception.getErrorCode());
-        assertTrue(exception.getFields().containsKey("hashtags"));
+        assertTrue(exception.getFields().containsKey("imageIds"));
     }
 
     @Test
@@ -168,6 +173,54 @@ class ReviewDraftCommandServiceTest {
 
         assertEquals(ErrorCode.INVALID_INPUT, exception.getErrorCode());
         assertTrue(exception.getFields().containsKey("emotionIds"));
+    }
+
+    @Test
+    void savesAndReusesHashtagInDraft() {
+        User user = createUser();
+        String tagName = "독서-" + UUID.randomUUID().toString().substring(0, 8);
+        ReviewCreateRequest request = new ReviewCreateRequest(
+                "태그를 고른 글", null, null, null, null,
+                null, List.of(tagName, tagName), null, null, ReviewStatus.DRAFT
+        );
+
+        ReviewCreateResponse firstResponse = service.createDraft(user.getId(), request);
+        entityManager.flush();
+        entityManager.clear();
+
+        Hashtag tag = hashtagRepository.findByName(tagName).orElseThrow();
+        Review first = reviewRepository.findById(firstResponse.id()).orElseThrow();
+        assertEquals(1, first.getHashtags().size());
+        assertEquals(tag.getId(), first.getHashtags().iterator().next().getId());
+        assertEquals(0, tag.getUsageCount());
+
+        ReviewCreateResponse secondResponse = service.createDraft(user.getId(), request);
+        entityManager.flush();
+        entityManager.clear();
+
+        Review second = reviewRepository.findById(secondResponse.id()).orElseThrow();
+        assertEquals(tag.getId(), second.getHashtags().iterator().next().getId());
+    }
+
+    @Test
+    void rejectsMoreThanTenHashtags() {
+        User user = createUser();
+        List<String> names = new java.util.ArrayList<>();
+        for (int index = 0; index < 11; index++) {
+            names.add("태그" + index);
+        }
+        ReviewCreateRequest request = new ReviewCreateRequest(
+                "태그가 많은 글", null, null, null, null,
+                null, names, null, null, ReviewStatus.DRAFT
+        );
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> service.createDraft(user.getId(), request)
+        );
+
+        assertEquals(ErrorCode.INVALID_INPUT, exception.getErrorCode());
+        assertTrue(exception.getFields().containsKey("hashtags"));
     }
 
     private User createUser() {

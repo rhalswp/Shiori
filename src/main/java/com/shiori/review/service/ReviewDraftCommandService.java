@@ -8,8 +8,10 @@ import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
 import com.shiori.review.dto.request.ReviewCreateRequest;
 import com.shiori.review.dto.response.ReviewCreateResponse;
+import com.shiori.review.entity.Hashtag;
 import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
+import com.shiori.review.repository.HashtagRepository;
 import com.shiori.review.repository.ReviewRepository;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
@@ -29,9 +31,10 @@ public class ReviewDraftCommandService {
     private final UserRepository userRepository;
     private final BookRepository bookRepository;
     private final EmotionRepository emotionRepository;
+    private final HashtagRepository hashtagRepository;
     private final ReviewRepository reviewRepository;
 
-    /** 작성자가 고른 도서·감정과 제목·본문·별점을 임시 글에 저장한다. */
+    /** 작성자가 고른 도서·감정·해시태그와 제목·본문·별점을 임시 글에 저장한다. */
     @Transactional
     public ReviewCreateResponse createDraft(Long userId, ReviewCreateRequest request) {
         validateSupportedFields(request);
@@ -44,6 +47,7 @@ public class ReviewDraftCommandService {
                 : bookRepository.findById(request.bookId())
                         .orElseThrow(() -> invalidField("bookId", "도서를 찾을 수 없습니다."));
         Set<Emotion> emotions = findEmotions(request.emotionIds());
+        Set<Hashtag> hashtags = findOrCreateHashtags(request.hashtags());
 
         Review draft = Review.draft(user);
         draft.writeDraft(
@@ -52,7 +56,7 @@ public class ReviewDraftCommandService {
                 request.content(),
                 request.rating(),
                 emotions,
-                Set.of(),
+                hashtags,
                 null
         );
 
@@ -67,9 +71,6 @@ public class ReviewDraftCommandService {
         // 미구현 필드를 조용히 누락시키지 않고 명확한 입력 오류로 알린다.
         if (request.isbn() != null) {
             throw invalidField("isbn", "ISBN 도서 연결은 아직 지원하지 않습니다.");
-        }
-        if (request.hashtags() != null && !request.hashtags().isEmpty()) {
-            throw invalidField("hashtags", "해시태그 연결은 아직 지원하지 않습니다.");
         }
         if (request.imageIds() != null && !request.imageIds().isEmpty()) {
             throw invalidField("imageIds", "사진 연결은 아직 지원하지 않습니다.");
@@ -94,6 +95,33 @@ public class ReviewDraftCommandService {
             throw invalidField("emotionIds", "존재하지 않는 감정이 포함되어 있습니다.");
         }
         return emotions;
+    }
+
+    /** 기존 태그는 재사용하고, 새 태그는 저장한 뒤 임시 글에 연결한다. */
+    private Set<Hashtag> findOrCreateHashtags(List<String> names) {
+        if (names == null || names.isEmpty()) {
+            return Set.of();
+        }
+        if (names.size() > 10) {
+            throw invalidField("hashtags", "해시태그는 최대 10개까지 등록할 수 있습니다.");
+        }
+
+        Set<Hashtag> hashtags = new HashSet<>();
+        Set<String> uniqueNames = new HashSet<>();
+        for (String name : names) {
+            if (name == null || name.isBlank()) {
+                throw invalidField("hashtags", "해시태그 이름을 입력해 주세요.");
+            }
+            String trimmedName = name.trim();
+            if (trimmedName.length() > 50) {
+                throw invalidField("hashtags", "해시태그 이름은 50자 이하여야 합니다.");
+            }
+            if (uniqueNames.add(trimmedName)) {
+                hashtags.add(hashtagRepository.findByName(trimmedName)
+                        .orElseGet(() -> hashtagRepository.save(Hashtag.create(trimmedName))));
+            }
+        }
+        return hashtags;
     }
 
     private BusinessException invalidField(String name, String message) {
