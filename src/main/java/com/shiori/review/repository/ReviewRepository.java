@@ -20,6 +20,13 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     @Query("select review from Review review where review.id = :id")
     Optional<Review> findForUpdateById(@Param("id") Long id);
 
+    /** 삭제되지 않은 발행 리뷰가 같은 사용자와 도서에 있는지 확인한다. */
+    boolean existsByUser_IdAndBook_IdAndStatusAndDeletedAtIsNull(
+            Long userId,
+            Long bookId,
+            ReviewStatus status
+    );
+
     /** 작성자의 임시 글을 요청한 크기만큼 조회한다. */
     @EntityGraph(attributePaths = "book")
     Slice<Review> findByUser_IdAndStatusAndDeletedAtIsNull(

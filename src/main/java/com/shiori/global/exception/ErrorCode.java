@@ -16,6 +16,10 @@ public enum ErrorCode {
             HttpStatus.CONFLICT,
             "이미 사용 중인 닉네임입니다."
     ),
+    DUPLICATE_REVIEW(
+            HttpStatus.CONFLICT,
+            "이미 이 도서에 작성한 리뷰가 있습니다."
+    ),
     EMAIL_NOT_VERIFIED(
             HttpStatus.BAD_REQUEST,
             "이메일 인증이 필요합니다."
