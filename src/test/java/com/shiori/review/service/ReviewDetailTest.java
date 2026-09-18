@@ -8,6 +8,8 @@ import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
 import com.shiori.review.dto.request.ReviewCreateRequest;
 import com.shiori.review.dto.response.ReviewDetail;
+import com.shiori.review.entity.Review;
+import com.shiori.review.entity.ReviewImage;
 import com.shiori.review.entity.ReviewStatus;
 import com.shiori.user.entity.Gender;
 import com.shiori.user.entity.User;
@@ -48,6 +50,33 @@ class ReviewDetailTest {
     private EntityManager entityManager;
 
     @Test
+    void detailListsAttachedImagesInDisplayOrder() {
+        User author = createUser();
+        Long reviewId = draftService.createDraft(author.getId(), new ReviewCreateRequest(
+                "사진이 있는 임시 글", null, null, null, null,
+                null, null, null, null, ReviewStatus.DRAFT
+        )).id();
+        Review review = entityManager.find(Review.class, reviewId);
+        ReviewImage second = ReviewImage.uploaded(author, "https://example.com/second.jpg");
+        second.attachTo(review, 1, false);
+        entityManager.persist(second);
+        ReviewImage first = ReviewImage.uploaded(author, "https://example.com/first.jpg");
+        first.attachTo(review, 0, true);
+        entityManager.persist(first);
+        entityManager.flush();
+        entityManager.clear();
+
+        ReviewDetail detail = service.getDetail(reviewId, author.getId());
+
+        assertEquals(2, detail.images().size());
+        assertEquals("https://example.com/first.jpg", detail.images().getFirst().imageUrl());
+        assertTrue(detail.images().getFirst().isThumbnail());
+        assertEquals(0, detail.images().getFirst().displayOrder());
+        assertEquals("https://example.com/second.jpg", detail.images().get(1).imageUrl());
+        assertFalse(detail.images().get(1).isThumbnail());
+    }
+
+    @Test
     void onlyAuthorCanReadDraft() {
         User owner = createUser();
         Long draftId = draftService.createDraft(owner.getId(), new ReviewCreateRequest(
@@ -84,6 +113,7 @@ class ReviewDetailTest {
         assertEquals(author.getNickname(), detail.author().nickname());
         assertEquals(emotionId, detail.emotions().getFirst().id());
         assertEquals("공개태그", detail.hashtags().getFirst().name());
+        assertTrue(detail.images().isEmpty());
         assertFalse(detail.isMine());
     }
 

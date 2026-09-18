@@ -14,6 +14,7 @@ public record ReviewDetail(
         ReviewStatus status,
         BookInfo book,
         AuthorInfo author,
+        List<ImageInfo> images,
         List<EmotionInfo> emotions,
         List<TagInfo> hashtags,
         int likeCount,
@@ -25,6 +26,7 @@ public record ReviewDetail(
 ) {
     public record BookInfo(Long id, String title, String author, String thumbnailUrl) {}
     public record AuthorInfo(Long id, String nickname, String profileImageUrl) {}
+    public record ImageInfo(Long id, String imageUrl, boolean isThumbnail, int displayOrder) {}
     public record EmotionInfo(Long id, String name) {}
     public record TagInfo(Long id, String name) {}
 }

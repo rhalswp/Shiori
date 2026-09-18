@@ -6,6 +6,7 @@ import com.shiori.global.exception.ErrorCode;
 import com.shiori.review.dto.response.ReviewDetail;
 import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
+import com.shiori.review.repository.ReviewImageRepository;
 import com.shiori.review.repository.ReviewRepository;
 import com.shiori.user.entity.User;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ import java.util.Objects;
 public class ReviewDetailService {
 
     private final ReviewRepository reviewRepository;
+    private final ReviewImageRepository imageRepository;
 
     /** 발행 글은 공개하고, 임시 글은 작성자에게만 상세 내용을 보여준다. */
     @Transactional(readOnly = true)
@@ -53,6 +55,13 @@ public class ReviewDetailService {
                 authorDeleted ? "탈퇴한 사용자" : author.getNickname(),
                 authorDeleted ? null : author.getProfileImageUrl()
         );
+        // 사진은 DB에 저장된 표시 순서대로 상세 응답에 담는다.
+        List<ReviewDetail.ImageInfo> images = imageRepository
+                .findByReview_IdOrderByDisplayOrderAscIdAsc(reviewId).stream()
+                .map(image -> new ReviewDetail.ImageInfo(
+                        image.getId(), image.getImageUrl(), image.isThumbnail(),
+                        image.getDisplayOrder()))
+                .toList();
         List<ReviewDetail.EmotionInfo> emotions = review.getEmotions().stream()
                 .map(emotion -> new ReviewDetail.EmotionInfo(emotion.getId(), emotion.getName()))
                 .sorted(Comparator.comparing(ReviewDetail.EmotionInfo::id))
@@ -64,7 +73,7 @@ public class ReviewDetailService {
 
         return new ReviewDetail(
                 review.getId(), review.getTitle(), review.getContent(), review.getRating(),
-                review.getStatus(), bookInfo, authorInfo, emotions, hashtags,
+                review.getStatus(), bookInfo, authorInfo, images, emotions, hashtags,
                 review.getLikeCount(), review.getCommentCount(), review.getBookmarkCount(),
                 mine, review.getPublishedAt(), review.getUpdatedAt()
         );
