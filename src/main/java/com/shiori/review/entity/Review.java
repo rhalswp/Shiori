@@ -145,7 +145,8 @@ public class Review {
         OffsetDateTime publishedAt = Objects.requireNonNull(at);
         this.status = ReviewStatus.PUBLISHED;
         this.publishedAt = publishedAt;
-        // 임시저장에서는 세지 않고, 최초 발행할 때만 태그 사용 횟수를 올린다.
+        // 최초 발행에서만 도서 통계와 해시태그 사용 횟수를 반영한다.
+        this.book.addPublishedReview(rating);
         this.hashtags.forEach(Hashtag::increaseUsage);
     }
 
