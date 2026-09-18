@@ -56,6 +56,15 @@ public class SecurityConfig {
                                 "/api/v1/meta/genres",
                                 "/api/v1/meta/emotions"
                         ).permitAll()
+                        // 임시 글 목록은 공개 상세 경로보다 먼저 로그인 대상으로 지정한다.
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/reviews/drafts"
+                        ).authenticated()
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/api/v1/reviews/{reviewId}"
+                        ).permitAll()
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(exception -> exception
