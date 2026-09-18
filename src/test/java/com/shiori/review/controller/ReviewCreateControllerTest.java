@@ -57,11 +57,11 @@ class ReviewCreateControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"title":"임시 제목","hashtags":["독서"],"status":"DRAFT"}
+                                {"title":"임시 제목","imageIds":[1],"status":"DRAFT"}
                                 """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
-                .andExpect(jsonPath("$.error.fields.hashtags").exists());
+                .andExpect(jsonPath("$.error.fields.imageIds").exists());
     }
 
     @Test
