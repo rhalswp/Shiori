@@ -7,6 +7,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Objects;
@@ -65,6 +67,30 @@ public class BookEmotion {
         this.reviewRatio = Objects.requireNonNull(reviewRatio);
         this.reviewSample = reviewSample;
         this.mergedScore = Objects.requireNonNull(mergedScore);
+    }
+
+    /** 발행 리뷰의 감정 선택 비율과 AI 점수를 합쳐 최종 점수를 계산한다. */
+    public void updateFromReviews(int selectedCount, int totalReviews) {
+        if (totalReviews < 0 || selectedCount < 0 || selectedCount > totalReviews) {
+            throw new IllegalArgumentException("리뷰 감정 집계 수를 확인해 주세요.");
+        }
+        BigDecimal ratio = totalReviews == 0
+                ? BigDecimal.ZERO
+                : BigDecimal.valueOf(selectedCount)
+                        .divide(BigDecimal.valueOf(totalReviews), MathContext.DECIMAL64);
+        BigDecimal merged = ratio;
+        if (aiScore != null) {
+            // 리뷰가 5개 쌓이면 AI와 리뷰에 같은 가중치를 적용한다.
+            BigDecimal aiWeight = BigDecimal.valueOf(5)
+                    .divide(BigDecimal.valueOf(5L + totalReviews), MathContext.DECIMAL64);
+            merged = aiScore.multiply(aiWeight)
+                    .add(ratio.multiply(BigDecimal.ONE.subtract(aiWeight)));
+        }
+        updateReviewMeasurement(
+                ratio.setScale(3, RoundingMode.HALF_UP),
+                totalReviews,
+                merged.setScale(3, RoundingMode.HALF_UP)
+        );
     }
 
     @PrePersist
