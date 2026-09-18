@@ -51,7 +51,8 @@ public class ReviewDraftQueryService {
                 pageable
         );
         return new DraftListResponse(
-                drafts.getContent().stream().map(this::toSummary).toList()
+                drafts.getContent().stream().map(this::toSummary).toList(),
+                drafts.hasNext()
         );
     }
 

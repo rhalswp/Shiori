@@ -75,7 +75,8 @@ class ReviewDraftControllerTest {
         mockMvc.perform(get("/api/v1/reviews/drafts")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.content.length()").value(20));
+                .andExpect(jsonPath("$.data.content.length()").value(20))
+                .andExpect(jsonPath("$.data.hasNext").value(true));
 
         mockMvc.perform(get("/api/v1/reviews/drafts")
                         .param("page", "1")
@@ -83,7 +84,8 @@ class ReviewDraftControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content.length()").value(1))
-                .andExpect(jsonPath("$.data.content[0].title").value("임시 글 0"));
+                .andExpect(jsonPath("$.data.content[0].title").value("임시 글 0"))
+                .andExpect(jsonPath("$.data.hasNext").value(false));
     }
 
     @Test
