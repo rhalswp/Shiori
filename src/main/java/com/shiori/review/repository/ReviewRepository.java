@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface ReviewRepository extends JpaRepository<Review, Long> {
@@ -26,6 +27,28 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             Long bookId,
             ReviewStatus status
     );
+
+    /** 감정 비율의 분모가 되는 도서의 발행 리뷰 수를 조회한다. */
+    long countByBook_IdAndStatusAndDeletedAtIsNull(Long bookId, ReviewStatus status);
+
+    /** 발행 리뷰에서 각 감정이 선택된 횟수를 조회한다. */
+    @Query("""
+            select emotion.id as emotionId, count(review.id) as pickedCount
+            from Review review join review.emotions emotion
+            where review.book.id = :bookId
+              and review.status = :status
+              and review.deletedAt is null
+            group by emotion.id
+            """)
+    List<EmotionCount> countEmotions(
+            @Param("bookId") Long bookId,
+            @Param("status") ReviewStatus status
+    );
+
+    interface EmotionCount {
+        Long getEmotionId();
+        long getPickedCount();
+    }
 
     /** 작성자의 임시 글을 요청한 크기만큼 조회한다. */
     @EntityGraph(attributePaths = "book")
