@@ -223,6 +223,48 @@ class ReviewDraftCommandServiceTest {
         assertTrue(exception.getFields().containsKey("hashtags"));
     }
 
+    @Test
+    void updatesOwnDraft() {
+        User user = createUser();
+        ReviewCreateRequest original = new ReviewCreateRequest(
+                "처음 제목", "처음 본문", null, null, null,
+                null, null, null, null, ReviewStatus.DRAFT
+        );
+        Long draftId = service.createDraft(user.getId(), original).id();
+        ReviewCreateRequest edited = new ReviewCreateRequest(
+                "바뀐 제목", "바뀐 본문", null, null, (short) 7,
+                null, null, null, null, ReviewStatus.DRAFT
+        );
+
+        ReviewCreateResponse response = service.updateDraft(user.getId(), draftId, edited);
+        entityManager.flush();
+        entityManager.clear();
+
+        Review saved = reviewRepository.findById(draftId).orElseThrow();
+        assertEquals(draftId, response.id());
+        assertEquals(ReviewStatus.DRAFT, saved.getStatus());
+        assertEquals("바뀐 제목", saved.getTitle());
+        assertEquals("바뀐 본문", saved.getContent());
+        assertEquals((short) 7, saved.getRating());
+    }
+
+    @Test
+    void rejectsOtherAuthorsDraftUpdate() {
+        User author = createUser();
+        User other = createUser();
+        ReviewCreateRequest request = new ReviewCreateRequest(
+                "원래 제목", null, null, null, null,
+                null, null, null, null, ReviewStatus.DRAFT
+        );
+        Long draftId = service.createDraft(author.getId(), request).id();
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> service.updateDraft(other.getId(), draftId, request));
+
+        assertEquals(ErrorCode.FORBIDDEN, exception.getErrorCode());
+        assertEquals("원래 제목", reviewRepository.findById(draftId).orElseThrow().getTitle());
+    }
+
     private User createUser() {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         return userRepository.saveAndFlush(User.createLocal(

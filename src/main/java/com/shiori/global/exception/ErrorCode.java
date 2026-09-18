@@ -40,6 +40,10 @@ public enum ErrorCode {
             HttpStatus.FORBIDDEN,
             "접근 권한이 없습니다."
     ),
+    REVIEW_NOT_FOUND(
+            HttpStatus.NOT_FOUND,
+            "존재하지 않는 게시글입니다."
+    ),
     RESOURCE_DELETED(
             HttpStatus.GONE,
             "접근할 수 없는 리소스입니다."

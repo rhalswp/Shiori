@@ -51,6 +51,34 @@ public class ReviewDraftCommandService {
         return new ReviewCreateResponse(saved.getId(), saved.getStatus());
     }
 
+    /** 본인이 작성한 임시 글의 내용을 다시 저장한다. */
+    @Transactional
+    public ReviewCreateResponse updateDraft(
+            Long userId, Long reviewId, ReviewCreateRequest request
+    ) {
+        if (request.status() != ReviewStatus.DRAFT) {
+            throw invalidField("status", "임시 글 수정에는 DRAFT 상태가 필요합니다.");
+        }
+        userRepository.findById(userId)
+                .filter(user -> user.getDeletedAt() == null)
+                .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
+
+        Review draft = reviewRepository.findForUpdateById(reviewId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.REVIEW_NOT_FOUND));
+        if (draft.getDeletedAt() != null) {
+            throw new BusinessException(ErrorCode.RESOURCE_DELETED);
+        }
+        if (!draft.getUser().getId().equals(userId)) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+        if (draft.getStatus() != ReviewStatus.DRAFT) {
+            throw invalidField("status", "임시 글만 수정할 수 있습니다.");
+        }
+
+        writeDraftFields(draft, request);
+        return new ReviewCreateResponse(draft.getId(), draft.getStatus());
+    }
+
     /** 발행 요청의 입력값도 임시저장과 같은 규칙으로 글에 반영한다. */
     void writeDraftFields(Review draft, ReviewCreateRequest request) {
         validateSupportedFields(request);
