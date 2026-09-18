@@ -62,6 +62,23 @@ class ReviewDraftControllerTest {
     }
 
     @Test
+    void limitsDefaultDraftListToTwenty() throws Exception {
+        User owner = createUser();
+        for (int index = 0; index < 21; index++) {
+            saveDraft(owner, "임시 글 " + index);
+        }
+        String token = jwtTokenProvider.createAccessToken(
+                owner.getId().toString(),
+                owner.getRole().name()
+        );
+
+        mockMvc.perform(get("/api/v1/reviews/drafts")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content.length()").value(20));
+    }
+
+    @Test
     void rejectsDeletedUserWithStillValidToken() throws Exception {
         User owner = createUser();
         saveDraft(owner, "탈퇴 전 임시 글");

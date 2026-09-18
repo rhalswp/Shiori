@@ -9,6 +9,9 @@ import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.repository.ReviewRepository;
 import com.shiori.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,15 +30,19 @@ public class ReviewDraftQueryService {
                 .filter(user -> user.getDeletedAt() == null)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHORIZED));
 
+        // 임시 글을 한 번에 최대 20개만 읽어 응답과 메모리 사용을 제한한다.
+        PageRequest pageable = PageRequest.of(
+                0,
+                20,
+                Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("id"))
+        );
+        Slice<Review> drafts = reviewRepository.findByUser_IdAndStatusAndDeletedAtIsNull(
+                userId,
+                ReviewStatus.DRAFT,
+                pageable
+        );
         return new DraftListResponse(
-                reviewRepository
-                        .findByUser_IdAndStatusAndDeletedAtIsNullOrderByUpdatedAtDesc(
-                                userId,
-                                ReviewStatus.DRAFT
-                        )
-                        .stream()
-                        .map(this::toSummary)
-                        .toList()
+                drafts.getContent().stream().map(this::toSummary).toList()
         );
     }
 
