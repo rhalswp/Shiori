@@ -6,6 +6,7 @@ import com.shiori.review.repository.ReviewRepository;
 import com.shiori.user.entity.Gender;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -36,6 +37,9 @@ class ReviewDraftControllerTest {
     private ReviewRepository reviewRepository;
 
     @Autowired
+    private EntityManager entityManager;
+
+    @Autowired
     private JwtTokenProvider jwtTokenProvider;
 
     @Test
@@ -55,6 +59,27 @@ class ReviewDraftControllerTest {
                 .andExpect(jsonPath("$.data.content.length()").value(1))
                 .andExpect(jsonPath("$.data.content[0].title").value("내 임시 글"))
                 .andExpect(jsonPath("$.data.content[0].updatedAt").exists());
+    }
+
+    @Test
+    void rejectsDeletedUserWithStillValidToken() throws Exception {
+        User owner = createUser();
+        saveDraft(owner, "탈퇴 전 임시 글");
+        String token = jwtTokenProvider.createAccessToken(
+                owner.getId().toString(),
+                owner.getRole().name()
+        );
+
+        // 유효한 토큰을 유지한 채 DB에서 사용자만 탈퇴 처리한다.
+        entityManager.createNativeQuery("UPDATE users SET deleted_at = now() WHERE id = :userId")
+                .setParameter("userId", owner.getId())
+                .executeUpdate();
+        entityManager.clear();
+
+        mockMvc.perform(get("/api/v1/reviews/drafts")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
     }
 
     @Test
