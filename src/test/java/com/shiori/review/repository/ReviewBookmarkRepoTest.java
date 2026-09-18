@@ -33,6 +33,25 @@ class ReviewBookmarkRepoTest {
     private EntityManager entityManager;
 
     @Test
+    void duplicateInsertKeepsOneBookmark() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        User author = userRepository.saveAndFlush(User.createLocal(
+                "author-" + suffix + "@example.com", "encoded-password",
+                "author-" + suffix, (short) 2000, Gender.NONE, 5));
+        User reader = userRepository.saveAndFlush(User.createLocal(
+                "saver-" + suffix + "@example.com", "encoded-password",
+                "saver-" + suffix, (short) 2000, Gender.NONE, 5));
+        Review review = reviewRepository.saveAndFlush(Review.draft(author));
+
+        assertEquals(1, bookmarkRepository.insertIfAbsent(reader.getId(), review.getId()));
+        assertEquals(0, bookmarkRepository.insertIfAbsent(reader.getId(), review.getId()));
+        assertEquals(1, bookmarkRepository.count());
+        ReviewBookmark saved = bookmarkRepository.findById(
+                new ReviewBookmarkId(reader.getId(), review.getId())).orElseThrow();
+        assertNotNull(saved.getCreatedAt());
+    }
+
+    @Test
     void savesAndFindsBookmarkByUserAndReview() {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         User author = userRepository.saveAndFlush(User.createLocal(
