@@ -2,6 +2,8 @@ package com.shiori.review.service;
 
 import com.shiori.book.entity.Book;
 import com.shiori.book.repository.BookRepository;
+import com.shiori.emotion.entity.Emotion;
+import com.shiori.emotion.repository.EmotionRepository;
 import com.shiori.genre.repository.GenreRepository;
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
@@ -42,6 +44,9 @@ class ReviewDraftCommandServiceTest {
 
     @Autowired
     private BookRepository bookRepository;
+
+    @Autowired
+    private EmotionRepository emotionRepository;
 
     @Autowired
     private GenreRepository genreRepository;
@@ -128,6 +133,41 @@ class ReviewDraftCommandServiceTest {
 
         assertEquals(ErrorCode.INVALID_INPUT, exception.getErrorCode());
         assertTrue(exception.getFields().containsKey("bookId"));
+    }
+
+    @Test
+    void savesSelectedEmotionsInDraft() {
+        User user = createUser();
+        Emotion emotion = emotionRepository.findAllByOrderByDisplayOrderAsc().getFirst();
+        ReviewCreateRequest request = new ReviewCreateRequest(
+                "감정을 고른 글", null, null, null, null,
+                List.of(emotion.getId()), null, null, null, ReviewStatus.DRAFT
+        );
+
+        ReviewCreateResponse response = service.createDraft(user.getId(), request);
+        entityManager.flush();
+        entityManager.clear();
+
+        Review saved = reviewRepository.findById(response.id()).orElseThrow();
+        assertEquals(1, saved.getEmotions().size());
+        assertEquals(emotion.getId(), saved.getEmotions().iterator().next().getId());
+    }
+
+    @Test
+    void rejectsUnknownEmotionId() {
+        User user = createUser();
+        ReviewCreateRequest request = new ReviewCreateRequest(
+                "감정을 고른 글", null, null, null, null,
+                List.of(Long.MAX_VALUE), null, null, null, ReviewStatus.DRAFT
+        );
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> service.createDraft(user.getId(), request)
+        );
+
+        assertEquals(ErrorCode.INVALID_INPUT, exception.getErrorCode());
+        assertTrue(exception.getFields().containsKey("emotionIds"));
     }
 
     private User createUser() {
