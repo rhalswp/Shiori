@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -45,6 +46,27 @@ class PublishApiTest {
     private GenreRepository genreRepository;
     @Autowired
     private EmotionRepository emotionRepository;
+
+    @Test
+    void createsPublishedReviewWithPost() throws Exception {
+        User user = createUser();
+        Book book = createBook();
+        Long emotionId = emotionRepository.findAllByOrderByDisplayOrderAsc().getFirst().getId();
+        String token = jwtTokenProvider.createAccessToken(
+                user.getId().toString(), user.getRole().name()
+        );
+
+        mockMvc.perform(post("/api/v1/reviews")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title":"새 리뷰","content":"발행 본문","bookId":%d,
+                                 "rating":9,"emotionIds":[%d],"status":"PUBLISHED"}
+                                """.formatted(book.getId(), emotionId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.id").isNumber())
+                .andExpect(jsonPath("$.data.status").value("PUBLISHED"));
+    }
 
     @Test
     void publishesDraftWithRequestFields() throws Exception {

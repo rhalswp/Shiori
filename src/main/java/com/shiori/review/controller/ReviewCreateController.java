@@ -3,6 +3,7 @@ package com.shiori.review.controller;
 import com.shiori.global.response.ApiResponse;
 import com.shiori.review.dto.request.ReviewCreateRequest;
 import com.shiori.review.dto.response.ReviewCreateResponse;
+import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.service.ReviewDraftCommandService;
 import com.shiori.review.service.ReviewPublishService;
 import jakarta.validation.Valid;
@@ -26,14 +27,16 @@ public class ReviewCreateController {
     private final ReviewDraftCommandService reviewDraftCommandService;
     private final ReviewPublishService reviewPublishService;
 
-    /** 로그인한 사용자의 임시 글을 만들고 새 글 번호를 반환한다. */
+    /** 요청 상태에 따라 임시저장하거나 바로 발행하고 새 글 번호를 반환한다. */
     @PostMapping
-    public ResponseEntity<ApiResponse<ReviewCreateResponse>> createDraft(
+    public ResponseEntity<ApiResponse<ReviewCreateResponse>> createReview(
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody ReviewCreateRequest request
     ) {
         Long userId = Long.valueOf(jwt.getSubject());
-        ReviewCreateResponse response = reviewDraftCommandService.createDraft(userId, request);
+        ReviewCreateResponse response = request.status() == ReviewStatus.PUBLISHED
+                ? reviewPublishService.createPublished(userId, request)
+                : reviewDraftCommandService.createDraft(userId, request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(response));
     }
