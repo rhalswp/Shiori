@@ -6,6 +6,7 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
@@ -22,6 +23,54 @@ public class GlobalExceptionHandler {
 
     private static final Logger log =
             LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    private static final String USERS_EMAIL_CONSTRAINT =
+            "ux_users_email";
+
+    private static final String USERS_NICKNAME_CONSTRAINT =
+            "ux_users_nickname";
+
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiResponse<Void>>
+    handleDataIntegrityViolationException(
+            DataIntegrityViolationException exception
+    ) {
+        String constraintName =
+                extractConstraintName(exception);
+
+        if (USERS_EMAIL_CONSTRAINT.equals(constraintName)) {
+            return createErrorResponse(
+                    ErrorCode.DUPLICATE_EMAIL,
+                    Map.of(
+                            "email",
+                            ErrorCode.DUPLICATE_EMAIL.getMessage()
+                    )
+            );
+        }
+
+        if (USERS_NICKNAME_CONSTRAINT.equals(
+                constraintName
+        )) {
+            return createErrorResponse(
+                    ErrorCode.DUPLICATE_NICKNAME,
+                    Map.of(
+                            "nickname",
+                            ErrorCode.DUPLICATE_NICKNAME.getMessage()
+                    )
+            );
+        }
+
+        log.error(
+                "처리되지 않은 데이터 무결성 예외가 발생했습니다.",
+                exception
+        );
+
+        return createErrorResponse(
+                ErrorCode.INTERNAL_ERROR,
+                null
+        );
+    }
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusinessException(
@@ -111,5 +160,44 @@ public class GlobalExceptionHandler {
         return message == null
                 ? "올바르지 않은 값입니다."
                 : message;
+    }
+
+    private String extractConstraintName(
+            DataIntegrityViolationException exception
+    ) {
+        Throwable cause = exception;
+
+        while (cause != null) {
+            if (cause instanceof
+                    org.hibernate.exception.ConstraintViolationException
+                            constraintException) {
+                String constraintName =
+                        constraintException.getConstraintName();
+
+                if (constraintName != null) {
+                    return constraintName;
+                }
+            }
+
+            cause = cause.getCause();
+        }
+
+        String message = exception
+                .getMostSpecificCause()
+                .getMessage();
+
+        if (message == null) {
+            return null;
+        }
+
+        if (message.contains(USERS_EMAIL_CONSTRAINT)) {
+            return USERS_EMAIL_CONSTRAINT;
+        }
+
+        if (message.contains(USERS_NICKNAME_CONSTRAINT)) {
+            return USERS_NICKNAME_CONSTRAINT;
+        }
+
+        return null;
     }
 }

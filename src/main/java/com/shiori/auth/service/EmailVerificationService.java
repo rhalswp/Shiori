@@ -6,6 +6,7 @@ import com.shiori.auth.dto.response.EmailSendResponse;
 import com.shiori.auth.dto.response.EmailVerifyResponse;
 import com.shiori.auth.mail.VerificationEmailSender;
 import com.shiori.auth.repository.EmailVerificationRepository;
+import com.shiori.auth.repository.EmailVerificationResult;
 import com.shiori.auth.support.VerificationCodeGenerator;
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
@@ -49,17 +50,25 @@ public class EmailVerificationService {
 
         String code = codeGenerator.generate();
 
-        emailVerificationRepository.saveCode(
-                email,
-                code
-        );
-        emailVerificationRepository.startCooldown(email);
+        boolean saved =
+                emailVerificationRepository.trySaveCode(
+                        email,
+                        code
+                );
+
+        if (!saved) {
+            throw new BusinessException(
+                    ErrorCode.TOO_MANY_REQUESTS
+            );
+        }
 
         try {
             emailSender.sendVerificationCode(email, code);
         } catch (RuntimeException exception) {
-            emailVerificationRepository.deleteCode(email);
-            emailVerificationRepository.deleteCooldown(email);
+            emailVerificationRepository.rollbackCode(
+                    email,
+                    code
+            );
 
             throw exception;
         }
@@ -70,29 +79,34 @@ public class EmailVerificationService {
     }
 
     public EmailVerifyResponse verifyCode(
-            EmailVerifyRequest request
+            EmailVerifyRequest request,
+            String clientIp
     ) {
         String email = normalizeEmail(request.email());
 
-        String savedCode =
-                emailVerificationRepository
-                        .findCode(email)
-                        .orElseThrow(() ->
-                                createCodeError(
-                                        ErrorCode.CODE_EXPIRED
-                                )
-                        );
+        EmailVerificationResult result =
+                emailVerificationRepository.verifyCode(
+                        email,
+                        request.code(),
+                        clientIp
+                );
 
-        if (!savedCode.equals(request.code())) {
-            throw createCodeError(
-                    ErrorCode.INVALID_CODE
-            );
-        }
-
-        emailVerificationRepository.saveVerified(email);
-        emailVerificationRepository.deleteCode(email);
-
-        return new EmailVerifyResponse(true);
+        return switch (result) {
+            case SUCCESS ->
+                    new EmailVerifyResponse(true);
+            case INVALID ->
+                    throw createCodeError(
+                            ErrorCode.INVALID_CODE
+                    );
+            case EXPIRED ->
+                    throw createCodeError(
+                            ErrorCode.CODE_EXPIRED
+                    );
+            case BLOCKED ->
+                    throw createCodeError(
+                            ErrorCode.TOO_MANY_REQUESTS
+                    );
+        };
     }
 
     private void validateEmailForSending(String email) {
@@ -103,13 +117,6 @@ public class EmailVerificationService {
                             "email",
                             ErrorCode.DUPLICATE_EMAIL.getMessage()
                     )
-            );
-        }
-
-        if (emailVerificationRepository
-                .isCooldownActive(email)) {
-            throw new BusinessException(
-                    ErrorCode.TOO_MANY_REQUESTS
             );
         }
     }

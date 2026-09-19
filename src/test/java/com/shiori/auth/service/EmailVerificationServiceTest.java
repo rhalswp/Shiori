@@ -6,6 +6,7 @@ import com.shiori.auth.dto.response.EmailSendResponse;
 import com.shiori.auth.dto.response.EmailVerifyResponse;
 import com.shiori.auth.mail.VerificationEmailSender;
 import com.shiori.auth.repository.EmailVerificationRepository;
+import com.shiori.auth.repository.EmailVerificationResult;
 import com.shiori.auth.support.VerificationCodeGenerator;
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
@@ -17,20 +18,14 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.Optional;
-
-import static org.junit.jupiter.api.Assertions.assertAll;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class EmailVerificationServiceTest {
+
+    private static final String CLIENT_IP =
+            "127.0.0.1";
 
     private static final String EMAIL =
             "user@example.com";
@@ -61,9 +56,10 @@ class EmailVerificationServiceTest {
 
         when(userRepository.existsByEmail(EMAIL))
                 .thenReturn(false);
-        when(emailVerificationRepository
-                .isCooldownActive(EMAIL))
-                .thenReturn(false);
+        when(emailVerificationRepository.trySaveCode(
+                EMAIL,
+                CODE
+        )).thenReturn(true);
         when(codeGenerator.generate()).thenReturn(CODE);
 
         EmailSendResponse response =
@@ -75,9 +71,7 @@ class EmailVerificationServiceTest {
         );
 
         order.verify(emailVerificationRepository)
-                .saveCode(EMAIL, CODE);
-        order.verify(emailVerificationRepository)
-                .startCooldown(EMAIL);
+                .trySaveCode(EMAIL, CODE);
         order.verify(emailSender)
                 .sendVerificationCode(EMAIL, CODE);
 
@@ -91,9 +85,11 @@ class EmailVerificationServiceTest {
 
         when(userRepository.existsByEmail(EMAIL))
                 .thenReturn(false);
-        when(emailVerificationRepository
-                .isCooldownActive(EMAIL))
-                .thenReturn(true);
+        when(codeGenerator.generate()).thenReturn(CODE);
+        when(emailVerificationRepository.trySaveCode(
+                EMAIL,
+                CODE
+        )).thenReturn(false);
 
         BusinessException exception = assertThrows(
                 BusinessException.class,
@@ -106,13 +102,7 @@ class EmailVerificationServiceTest {
                 exception.getErrorCode()
         );
 
-        verifyNoInteractions(
-                codeGenerator,
-                emailSender
-        );
-
-        verify(emailVerificationRepository, never())
-                .saveCode(EMAIL, CODE);
+        verifyNoInteractions(emailSender);
     }
 
     @Test
@@ -120,22 +110,19 @@ class EmailVerificationServiceTest {
         EmailVerifyRequest request =
                 new EmailVerifyRequest(EMAIL, CODE);
 
-        when(emailVerificationRepository
-                .findCode(EMAIL))
-                .thenReturn(Optional.of(CODE));
-
-        EmailVerifyResponse response =
-                emailVerificationService
-                        .verifyCode(request);
-
-        InOrder order = inOrder(
-                emailVerificationRepository
+        when(emailVerificationRepository.verifyCode(
+                EMAIL,
+                CODE,
+                CLIENT_IP
+        )).thenReturn(
+                EmailVerificationResult.SUCCESS
         );
 
-        order.verify(emailVerificationRepository)
-                .saveVerified(EMAIL);
-        order.verify(emailVerificationRepository)
-                .deleteCode(EMAIL);
+        EmailVerifyResponse response =
+                emailVerificationService.verifyCode(
+                        request,
+                        CLIENT_IP
+                );
 
         assertTrue(response.verified());
     }
@@ -148,14 +135,20 @@ class EmailVerificationServiceTest {
                         "111111"
                 );
 
-        when(emailVerificationRepository
-                .findCode(EMAIL))
-                .thenReturn(Optional.of(CODE));
+        when(emailVerificationRepository.verifyCode(
+                EMAIL,
+                "111111",
+                CLIENT_IP
+        )).thenReturn(
+                EmailVerificationResult.INVALID
+        );
 
         BusinessException exception = assertThrows(
                 BusinessException.class,
-                () -> emailVerificationService
-                        .verifyCode(request)
+                () -> emailVerificationService.verifyCode(
+                        request,
+                        CLIENT_IP
+                )
         );
 
         assertAll(
@@ -168,9 +161,6 @@ class EmailVerificationServiceTest {
                         exception.getFields().get("code")
                 )
         );
-
-        verify(emailVerificationRepository, never())
-                .saveVerified(EMAIL);
     }
 
     @Test
@@ -178,22 +168,84 @@ class EmailVerificationServiceTest {
         EmailVerifyRequest request =
                 new EmailVerifyRequest(EMAIL, CODE);
 
-        when(emailVerificationRepository
-                .findCode(EMAIL))
-                .thenReturn(Optional.empty());
+        when(emailVerificationRepository.verifyCode(
+                EMAIL,
+                CODE,
+                CLIENT_IP
+        )).thenReturn(
+                EmailVerificationResult.EXPIRED
+        );
 
         BusinessException exception = assertThrows(
                 BusinessException.class,
-                () -> emailVerificationService
-                        .verifyCode(request)
+                () -> emailVerificationService.verifyCode(
+                        request,
+                        CLIENT_IP
+                )
         );
 
         assertEquals(
                 ErrorCode.CODE_EXPIRED,
                 exception.getErrorCode()
         );
+    }
 
-        verify(emailVerificationRepository, never())
-                .saveVerified(EMAIL);
+    @Test
+    void rollsBackCodeWhenEmailSendingFails() {
+        EmailSendRequest request =
+                new EmailSendRequest(EMAIL);
+
+        when(userRepository.existsByEmail(EMAIL))
+                .thenReturn(false);
+        when(codeGenerator.generate()).thenReturn(CODE);
+        when(emailVerificationRepository.trySaveCode(
+                EMAIL,
+                CODE
+        )).thenReturn(true);
+
+        doThrow(new RuntimeException("메일 발송 실패"))
+                .when(emailSender)
+                .sendVerificationCode(EMAIL, CODE);
+
+        assertThrows(
+                RuntimeException.class,
+                () -> emailVerificationService.sendCode(request)
+        );
+
+        verify(emailVerificationRepository)
+                .rollbackCode(EMAIL, CODE);
+    }
+
+    @Test
+    void rejectsBlockedVerification() {
+        EmailVerifyRequest request =
+                new EmailVerifyRequest(EMAIL, CODE);
+
+        when(emailVerificationRepository.verifyCode(
+                EMAIL,
+                CODE,
+                CLIENT_IP
+        )).thenReturn(
+                EmailVerificationResult.BLOCKED
+        );
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> emailVerificationService.verifyCode(
+                        request,
+                        CLIENT_IP
+                )
+        );
+
+        assertAll(
+                () -> assertEquals(
+                        ErrorCode.TOO_MANY_REQUESTS,
+                        exception.getErrorCode()
+                ),
+                () -> assertEquals(
+                        ErrorCode.TOO_MANY_REQUESTS.getMessage(),
+                        exception.getFields().get("code")
+                )
+        );
     }
 }

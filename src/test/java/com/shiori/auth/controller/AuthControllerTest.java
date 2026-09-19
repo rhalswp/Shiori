@@ -27,6 +27,11 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.mockito.ArgumentMatchers.anyString;
+
+import org.springframework.dao.DataIntegrityViolationException;
+
+import java.sql.SQLException;
 
 @WebMvcTest(AuthController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -168,7 +173,8 @@ class AuthControllerTest {
     void returnsVerifiedWhenCodeMatches()
             throws Exception {
         when(emailVerificationService.verifyCode(
-                any(EmailVerifyRequest.class)
+                any(EmailVerifyRequest.class),
+                anyString()
         )).thenReturn(
                 new EmailVerifyResponse(true)
         );
@@ -336,5 +342,103 @@ class AuthControllerTest {
                                 containsString("HttpOnly")
                         )
                 );
+    }
+
+    @Test
+    void returnsConflictWhenEmailConstraintIsViolated()
+            throws Exception {
+        when(signupService.signup(
+                any(SignupRequest.class)
+        )).thenThrow(
+                uniqueConstraintViolation(
+                        "ux_users_email"
+                )
+        );
+
+        mockMvc.perform(
+                        post("/api/v1/auth/signup")
+                                .contentType(
+                                        MediaType.APPLICATION_JSON
+                                )
+                                .content(validSignupRequest())
+                )
+                .andExpect(status().isConflict())
+                .andExpect(
+                        jsonPath("$.success")
+                                .value(false)
+                )
+                .andExpect(
+                        jsonPath("$.data")
+                                .value(nullValue())
+                )
+                .andExpect(
+                        jsonPath("$.error.code")
+                                .value("DUPLICATE_EMAIL")
+                )
+                .andExpect(
+                        jsonPath("$.error.fields.email")
+                                .value(
+                                        "이미 사용 중인 이메일입니다."
+                                )
+                );
+    }
+
+    @Test
+    void returnsConflictWhenNicknameConstraintIsViolated()
+            throws Exception {
+        when(signupService.signup(
+                any(SignupRequest.class)
+        )).thenThrow(
+                uniqueConstraintViolation(
+                        "ux_users_nickname"
+                )
+        );
+
+        mockMvc.perform(
+                        post("/api/v1/auth/signup")
+                                .contentType(
+                                        MediaType.APPLICATION_JSON
+                                )
+                                .content(validSignupRequest())
+                )
+                .andExpect(status().isConflict())
+                .andExpect(
+                        jsonPath("$.success")
+                                .value(false)
+                )
+                .andExpect(
+                        jsonPath("$.data")
+                                .value(nullValue())
+                )
+                .andExpect(
+                        jsonPath("$.error.code")
+                                .value("DUPLICATE_NICKNAME")
+                )
+                .andExpect(
+                        jsonPath("$.error.fields.nickname")
+                                .value(
+                                        "이미 사용 중인 닉네임입니다."
+                                )
+                );
+    }
+
+    private DataIntegrityViolationException
+    uniqueConstraintViolation(String constraintName) {
+        SQLException sqlException =
+                new SQLException("고유 제약 위반");
+
+        org.hibernate.exception.ConstraintViolationException
+                constraintException =
+                new org.hibernate.exception.ConstraintViolationException(
+                        "고유 제약 위반",
+                        sqlException,
+                        "insert into users",
+                        constraintName
+                );
+
+        return new DataIntegrityViolationException(
+                "사용자 저장 실패",
+                constraintException
+        );
     }
 }

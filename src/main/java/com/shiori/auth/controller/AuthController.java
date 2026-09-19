@@ -8,6 +8,7 @@ import com.shiori.auth.service.LoginService;
 import com.shiori.auth.service.SignupService;
 import com.shiori.auth.support.RefreshTokenCookieFactory;
 import com.shiori.global.response.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -66,10 +67,14 @@ public class AuthController {
     @PostMapping("/email/verify")
     public ResponseEntity<ApiResponse<EmailVerifyResponse>>
     verifyEmailCode(
-            @Valid @RequestBody EmailVerifyRequest request
+            @Valid @RequestBody EmailVerifyRequest request,
+            HttpServletRequest servletRequest
     ) {
         EmailVerifyResponse response =
-                emailVerificationService.verifyCode(request);
+                emailVerificationService.verifyCode(
+                        request,
+                        servletRequest.getRemoteAddr()
+                );
 
         return ResponseEntity.ok(
                 ApiResponse.success(response)
