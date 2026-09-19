@@ -14,6 +14,9 @@ import java.util.Base64;
 import java.util.Collection;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import org.springframework.security.oauth2.jwt.JwtValidationException;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class JwtTokenProviderTest {
 
@@ -59,6 +62,8 @@ class JwtTokenProviderTest {
                         jwt.getIssuedAt()
                                 .plus(properties.accessTokenExpiration())
                 );
+        assertThat(jwt.getClaimAsString("token_type"))
+                .isEqualTo("access");
     }
 
     @Test
@@ -73,5 +78,15 @@ class JwtTokenProviderTest {
         assertThat(authorities)
                 .extracting(GrantedAuthority::getAuthority)
                 .containsExactly("ROLE_USER");
+    }
+
+    @Test
+    void rejectsRefreshTokenAsAccessToken() {
+        String refreshToken =
+                tokenProvider.createRefreshToken("1");
+
+        assertThatThrownBy(
+                () -> jwtDecoder.decode(refreshToken)
+        ).isInstanceOf(JwtValidationException.class);
     }
 }

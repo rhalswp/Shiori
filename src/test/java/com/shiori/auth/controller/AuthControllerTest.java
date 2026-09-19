@@ -1,31 +1,32 @@
 package com.shiori.auth.controller;
 
+import com.shiori.auth.dto.request.EmailSendRequest;
+import com.shiori.auth.dto.request.EmailVerifyRequest;
+import com.shiori.auth.dto.request.LoginRequest;
 import com.shiori.auth.dto.request.SignupRequest;
-import com.shiori.auth.dto.response.SignupResponse;
+import com.shiori.auth.dto.response.*;
 import com.shiori.auth.service.EmailVerificationService;
+import com.shiori.auth.service.LoginResult;
+import com.shiori.auth.service.LoginService;
 import com.shiori.auth.service.SignupService;
-import static org.hamcrest.Matchers.nullValue;
+import com.shiori.auth.support.RefreshTokenCookieFactory;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseCookie;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
-import com.shiori.auth.dto.request.EmailSendRequest;
-import com.shiori.auth.dto.request.EmailVerifyRequest;
-import com.shiori.auth.dto.response.EmailSendResponse;
-import com.shiori.auth.dto.response.EmailVerifyResponse;
-import com.shiori.auth.dto.response.NicknameCheckResponse;
-
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(AuthController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -40,6 +41,13 @@ class AuthControllerTest {
     @MockitoBean
     private EmailVerificationService
             emailVerificationService;
+
+    @MockitoBean
+    private LoginService loginService;
+
+    @MockitoBean
+    private RefreshTokenCookieFactory
+            refreshTokenCookieFactory;
 
     @Test
     void returnsCreatedWhenSignupSucceeds()
@@ -239,5 +247,94 @@ class AuthControllerTest {
                   "monthlyGoal": 5
                 }
                 """;
+    }
+
+    @Test
+    void returnsTokensAndUserWhenLoginSucceeds()
+            throws Exception {
+        LoginResponse response = new LoginResponse(
+                "access-token",
+                new LoginResponse.UserInfo(
+                        12L,
+                        "reader",
+                        null
+                )
+        );
+
+        when(loginService.login(
+                any(LoginRequest.class)
+        )).thenReturn(
+                new LoginResult(
+                        response,
+                        "refresh-token"
+                )
+        );
+
+        when(refreshTokenCookieFactory.create(
+                "refresh-token"
+        )).thenReturn(
+                ResponseCookie
+                        .from(
+                                "refreshToken",
+                                "refresh-token"
+                        )
+                        .httpOnly(true)
+                        .path("/api/v1/auth")
+                        .sameSite("Lax")
+                        .build()
+        );
+
+        mockMvc.perform(
+                        post("/api/v1/auth/login")
+                                .contentType(
+                                        MediaType.APPLICATION_JSON
+                                )
+                                .content("""
+                                {
+                                  "email": "user@example.com",
+                                  "password": "Password1!"
+                                }
+                                """)
+                )
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.success")
+                                .value(true)
+                )
+                .andExpect(
+                        jsonPath("$.data.accessToken")
+                                .value("access-token")
+                )
+                .andExpect(
+                        jsonPath("$.data.user.id")
+                                .value(12)
+                )
+                .andExpect(
+                        jsonPath("$.data.user.nickname")
+                                .value("reader")
+                )
+                .andExpect(
+                        jsonPath(
+                                "$.data.user.profileImageUrl"
+                        ).value(nullValue())
+                )
+                .andExpect(
+                        jsonPath("$.error")
+                                .value(nullValue())
+                )
+                .andExpect(
+                        header().string(
+                                HttpHeaders.SET_COOKIE,
+                                containsString(
+                                        "refreshToken=refresh-token"
+                                )
+                        )
+                )
+                .andExpect(
+                        header().string(
+                                HttpHeaders.SET_COOKIE,
+                                containsString("HttpOnly")
+                        )
+                );
     }
 }
