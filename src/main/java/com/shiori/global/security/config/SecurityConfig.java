@@ -48,7 +48,8 @@ public class SecurityConfig {
                                 HttpMethod.POST,
                                 "/api/v1/auth/email/send",
                                 "/api/v1/auth/email/verify",
-                                "/api/v1/auth/signup"
+                                "/api/v1/auth/signup",
+                                "/api/v1/auth/login"
                         ).permitAll()
                         .requestMatchers(
                                 HttpMethod.GET,

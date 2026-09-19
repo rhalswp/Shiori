@@ -28,6 +28,14 @@ public enum ErrorCode {
             HttpStatus.BAD_REQUEST,
             "인증번호가 만료되었습니다. 다시 요청해 주세요."
     ),
+    LOGIN_FAILED(
+            HttpStatus.UNAUTHORIZED,
+            "이메일 또는 비밀번호가 올바르지 않습니다."
+    ),
+    SOCIAL_ACCOUNT_ONLY(
+            HttpStatus.BAD_REQUEST,
+            "소셜 로그인으로 가입한 계정입니다."
+    ),
     UNAUTHORIZED(
             HttpStatus.UNAUTHORIZED,
             "인증이 필요합니다."

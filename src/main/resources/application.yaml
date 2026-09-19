@@ -5,6 +5,9 @@ shiori:
     access-token-expiration: ${JWT_ACCESS_TOKEN_EXPIRATION:30m}
     refresh-token-expiration: ${JWT_REFRESH_TOKEN_EXPIRATION:14d}
 
+  auth:
+    refresh-cookie-secure: ${REFRESH_COOKIE_SECURE:false}
+
   mail:
     from: ${MAIL_FROM:${MAIL_USERNAME:}}
 

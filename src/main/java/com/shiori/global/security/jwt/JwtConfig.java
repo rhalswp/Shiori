@@ -3,12 +3,10 @@ package com.shiori.global.security.jwt;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtEncoder;
-import org.springframework.security.oauth2.jwt.JwtValidators;
-import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
-import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.jwt.*;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
@@ -61,8 +59,22 @@ public class JwtConfig {
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
 
+        OAuth2TokenValidator<Jwt> issuerValidator =
+                JwtValidators.createDefaultWithIssuer(
+                        properties.issuer()
+                );
+
+        OAuth2TokenValidator<Jwt> tokenTypeValidator =
+                new JwtClaimValidator<String>(
+                        "token_type",
+                        "access"::equals
+                );
+
         decoder.setJwtValidator(
-                JwtValidators.createDefaultWithIssuer(properties.issuer())
+                new DelegatingOAuth2TokenValidator<>(
+                        issuerValidator,
+                        tokenTypeValidator
+                )
         );
 
         return decoder;
