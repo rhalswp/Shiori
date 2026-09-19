@@ -94,7 +94,7 @@ class SignupServiceTest {
         when(genre.getCode()).thenReturn((short) 1);
         when(passwordEncoder.encode("Password1!"))
                 .thenReturn("encoded-password");
-        when(userRepository.save(any(User.class)))
+        when(userRepository.saveAndFlush(any(User.class)))
                 .thenReturn(savedUser);
         when(savedUser.getId()).thenReturn(42L);
         when(savedUser.getNickname()).thenReturn("reader");
@@ -108,7 +108,7 @@ class SignupServiceTest {
         ArgumentCaptor<User> userCaptor =
                 ArgumentCaptor.forClass(User.class);
 
-        verify(userRepository).save(userCaptor.capture());
+        verify(userRepository).saveAndFlush(userCaptor.capture());
 
         User userToSave = userCaptor.getValue();
 

@@ -88,7 +88,7 @@ public class SignupService {
         user.selectGenres(genres);
         user.selectEmotions(emotions);
 
-        User savedUser = userRepository.save(user);
+        User savedUser = userRepository.saveAndFlush(user);
 
         NotificationSettings settings =
                 NotificationSettings.createDefault(savedUser);
