@@ -47,7 +47,12 @@ public enum ErrorCode {
     REVIEW_NOT_FOUND(
             HttpStatus.NOT_FOUND,
             "리뷰를 찾을 수 없습니다."
-    ),    RESOURCE_DELETED(
+    ),
+    BOOK_NOT_FOUND(
+            HttpStatus.NOT_FOUND,
+            "도서를 찾을 수 없습니다."
+    ),
+    RESOURCE_DELETED(
             HttpStatus.GONE,
             "접근할 수 없는 리소스입니다."
     ),

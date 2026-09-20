@@ -1,5 +1,7 @@
 package com.shiori.review.service;
 
+import com.shiori.book.entity.Book;
+import com.shiori.book.repository.BookRepository;
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
 import com.shiori.review.dto.request.ReviewWriteRequest;
@@ -24,13 +26,15 @@ class DraftServiceTest {
 
     private UserRepository userRepository;
     private ReviewRepository reviewRepository;
+    private BookRepository bookRepository;
     private DraftService draftService;
 
     @BeforeEach
     void setUp() {
         userRepository = mock(UserRepository.class);
         reviewRepository = mock(ReviewRepository.class);
-        draftService = new DraftService(userRepository, reviewRepository);
+        bookRepository = mock(BookRepository.class);
+        draftService = new DraftService(userRepository, reviewRepository, bookRepository);
     }
 
     @Test
@@ -108,6 +112,53 @@ class DraftServiceTest {
         assertNull(draft.getTitle());
     }
 
+    @Test
+    void linksExistingBookToOwnDraft() {
+        User author = mock(User.class);
+        Book book = mock(Book.class);
+        when(author.getId()).thenReturn(7L);
+        Review draft = Review.draft(author);
+        when(userRepository.findById(7L)).thenReturn(Optional.of(author));
+        when(reviewRepository.findById(12L)).thenReturn(Optional.of(draft));
+        when(bookRepository.findById(20L)).thenReturn(Optional.of(book));
+
+        draftService.updateBook(7L, 12L, 20L);
+
+        assertEquals(book, draft.getBook());
+    }
+
+    @Test
+    void rejectsUnknownBookWithoutChangingDraft() {
+        User author = mock(User.class);
+        when(author.getId()).thenReturn(7L);
+        Review draft = Review.draft(author);
+        when(userRepository.findById(7L)).thenReturn(Optional.of(author));
+        when(reviewRepository.findById(12L)).thenReturn(Optional.of(draft));
+        when(bookRepository.findById(20L)).thenReturn(Optional.empty());
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> draftService.updateBook(7L, 12L, 20L));
+
+        assertEquals(ErrorCode.BOOK_NOT_FOUND, exception.getErrorCode());
+        assertNull(draft.getBook());
+    }
+
+    @Test
+    void rejectsAnotherUsersBookChange() {
+        User author = mock(User.class);
+        User requester = mock(User.class);
+        when(author.getId()).thenReturn(8L);
+        when(requester.getId()).thenReturn(7L);
+        Review draft = Review.draft(author);
+        when(userRepository.findById(7L)).thenReturn(Optional.of(requester));
+        when(reviewRepository.findById(12L)).thenReturn(Optional.of(draft));
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> draftService.updateBook(7L, 12L, 20L));
+
+        assertEquals(ErrorCode.FORBIDDEN, exception.getErrorCode());
+        verifyNoInteractions(bookRepository);
+    }
     private ReviewWriteRequest textRequest() {
         return new ReviewWriteRequest("작성 중인 제목", "작성 중인 본문", null,
                 null, null, null, null, null, null, ReviewStatus.DRAFT);
