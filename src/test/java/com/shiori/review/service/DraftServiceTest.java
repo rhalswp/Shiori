@@ -2,6 +2,7 @@ package com.shiori.review.service;
 
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
+import com.shiori.review.dto.request.ReviewWriteRequest;
 import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.repository.ReviewRepository;
@@ -14,6 +15,7 @@ import java.time.OffsetDateTime;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -32,20 +34,22 @@ class DraftServiceTest {
     }
 
     @Test
-    void createsDraftForActiveUser() {
+    void createsDraftWithRequestedText() {
         User user = mock(User.class);
         when(userRepository.findById(7L)).thenReturn(Optional.of(user));
         when(reviewRepository.save(any(Review.class))).thenAnswer(invocation -> {
             Review draft = invocation.getArgument(0);
             assertEquals(ReviewStatus.DRAFT, draft.getStatus());
             assertEquals(user, draft.getUser());
+            assertEquals("작성 중인 제목", draft.getTitle());
+            assertEquals("작성 중인 본문", draft.getContent());
             // 저장 결과의 ID를 반환해 서비스의 반환값까지 확인한다.
             Review saved = mock(Review.class);
             when(saved.getId()).thenReturn(12L);
             return saved;
         });
 
-        assertEquals(12L, draftService.create(7L));
+        assertEquals(12L, draftService.create(7L, textRequest()));
     }
 
     @Test
@@ -55,11 +59,24 @@ class DraftServiceTest {
         when(userRepository.findById(7L)).thenReturn(Optional.of(user));
 
         BusinessException exception = assertThrows(BusinessException.class,
-                () -> draftService.create(7L));
+                () -> draftService.create(7L, textRequest()));
 
         assertEquals(ErrorCode.UNAUTHORIZED, exception.getErrorCode());
         verifyNoInteractions(reviewRepository);
     }
+
+    @Test
+    void rejectsFieldsNotYetSupportedByDraftCreation() {
+        ReviewWriteRequest request = new ReviewWriteRequest("제목", "본문", 10L,
+                null, null, null, null, null, null, ReviewStatus.DRAFT);
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> draftService.create(7L, request));
+
+        assertEquals(ErrorCode.INVALID_INPUT, exception.getErrorCode());
+        verifyNoInteractions(reviewRepository);
+    }
+
     @Test
     void updatesOnlyOwnDraftText() {
         User author = mock(User.class);
@@ -88,5 +105,11 @@ class DraftServiceTest {
                 () -> draftService.updateText(7L, 12L, "다른 사람 글", "본문"));
 
         assertEquals(ErrorCode.FORBIDDEN, exception.getErrorCode());
-        assertEquals(null, draft.getTitle());
-    }}
+        assertNull(draft.getTitle());
+    }
+
+    private ReviewWriteRequest textRequest() {
+        return new ReviewWriteRequest("작성 중인 제목", "작성 중인 본문", null,
+                null, null, null, null, null, null, ReviewStatus.DRAFT);
+    }
+}
