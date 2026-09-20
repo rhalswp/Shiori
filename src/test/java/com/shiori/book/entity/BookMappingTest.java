@@ -5,12 +5,15 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @SpringBootTest
 @Transactional
@@ -20,6 +23,8 @@ class BookMappingTest {
     private EntityManager entityManager;
     @Autowired
     private GenreRepository genreRepository;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void savesBookUsingFlywaySchema() {
@@ -38,5 +43,39 @@ class BookMappingTest {
         assertEquals(BookAnalysisStatus.PENDING, saved.getAiAnalysisStatus());
         assertNotNull(saved.getGenre().getId());
         assertNotNull(saved.getCreatedAt());
+    }
+
+    @Test
+    void rejectsNegativeWishCount() {
+        String isbn =
+                "979" + UUID.randomUUID()
+                        .toString()
+                        .substring(0, 10);
+
+        Book book = Book.create(
+                isbn,
+                "찜 수 제약 테스트",
+                "작가",
+                null,
+                null,
+                null,
+                null,
+                genreRepository.findAll().getFirst()
+        );
+
+        entityManager.persist(book);
+        entityManager.flush();
+
+        assertThrows(
+                DataIntegrityViolationException.class,
+                () -> jdbcTemplate.update(
+                        """
+                        UPDATE books
+                        SET wish_count = -1
+                        WHERE id = ?
+                        """,
+                        book.getId()
+                )
+        );
     }
 }

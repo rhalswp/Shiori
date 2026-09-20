@@ -1,0 +1,233 @@
+package com.shiori.book.repository;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@SpringBootTest
+class BookStatsRepositoryTest {
+
+    private static final int CONCURRENT_REQUESTS = 20;
+    private static final short RATING = 8;
+
+    private final BookStatsRepository bookStatsRepository;
+    private final JdbcTemplate jdbcTemplate;
+
+    private Long bookId;
+
+    @Autowired
+    BookStatsRepositoryTest(
+            BookStatsRepository bookStatsRepository,
+            JdbcTemplate jdbcTemplate
+    ) {
+        this.bookStatsRepository = bookStatsRepository;
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    @BeforeEach
+    void setUp() {
+        String isbn =
+                "stats-" + UUID.randomUUID()
+                        .toString()
+                        .substring(0, 12);
+
+        bookId = jdbcTemplate.queryForObject(
+                """
+                INSERT INTO books (
+                    isbn,
+                    title,
+                    genre_id
+                )
+                SELECT ?, ?, id
+                FROM genres
+                ORDER BY display_order
+                LIMIT 1
+                RETURNING id
+                """,
+                Long.class,
+                isbn,
+                "집계 테스트 도서"
+        );
+    }
+
+    @AfterEach
+    void cleanUp() {
+        if (bookId != null) {
+            jdbcTemplate.update(
+                    "DELETE FROM books WHERE id = ?",
+                    bookId
+            );
+        }
+    }
+
+    @Test
+    void incrementsReviewStatsWithoutLostUpdates()
+            throws Exception {
+        List<Integer> results = runConcurrently(
+                CONCURRENT_REQUESTS,
+                () -> bookStatsRepository
+                        .incrementPublishedReviewStats(
+                                bookId,
+                                RATING
+                        )
+        );
+
+        BookStats stats = findStats();
+
+        assertAll(
+                () -> assertTrue(
+                        results.stream()
+                                .allMatch(updated -> updated == 1)
+                ),
+                () -> assertEquals(
+                        CONCURRENT_REQUESTS,
+                        stats.reviewCount()
+                ),
+                () -> assertEquals(
+                        CONCURRENT_REQUESTS,
+                        stats.ratingCount()
+                ),
+                () -> assertEquals(
+                        CONCURRENT_REQUESTS * RATING,
+                        stats.ratingSum()
+                )
+        );
+    }
+
+    @Test
+    void decrementsWishCountOnlyOnceAtZeroBoundary()
+            throws Exception {
+        jdbcTemplate.update(
+                """
+                UPDATE books
+                SET wish_count = 1
+                WHERE id = ?
+                """,
+                bookId
+        );
+
+        List<Integer> results = runConcurrently(
+                2,
+                () -> bookStatsRepository
+                        .decrementWishCountIfPositive(bookId)
+        );
+
+        Integer wishCount = jdbcTemplate.queryForObject(
+                """
+                SELECT wish_count
+                FROM books
+                WHERE id = ?
+                """,
+                Integer.class,
+                bookId
+        );
+
+        assertAll(
+                () -> assertEquals(
+                        1,
+                        results.stream()
+                                .mapToInt(Integer::intValue)
+                                .sum()
+                ),
+                () -> assertEquals(0, wishCount)
+        );
+    }
+
+    private BookStats findStats() {
+        return jdbcTemplate.queryForObject(
+                """
+                SELECT
+                    review_count,
+                    rating_count,
+                    rating_sum
+                FROM books
+                WHERE id = ?
+                """,
+                (resultSet, rowNumber) ->
+                        new BookStats(
+                                resultSet.getInt(
+                                        "review_count"
+                                ),
+                                resultSet.getInt(
+                                        "rating_count"
+                                ),
+                                resultSet.getInt(
+                                        "rating_sum"
+                                )
+                        ),
+                bookId
+        );
+    }
+
+    private List<Integer> runConcurrently(
+            int requestCount,
+            Callable<Integer> operation
+    ) throws Exception {
+        ExecutorService executor =
+                Executors.newFixedThreadPool(requestCount);
+
+        CountDownLatch ready =
+                new CountDownLatch(requestCount);
+        CountDownLatch start = new CountDownLatch(1);
+
+        try {
+            List<Future<Integer>> futures =
+                    new ArrayList<>();
+
+            for (int index = 0;
+                 index < requestCount;
+                 index++) {
+                futures.add(
+                        executor.submit(() -> {
+                            ready.countDown();
+                            start.await();
+
+                            return operation.call();
+                        })
+                );
+            }
+
+            assertTrue(
+                    ready.await(2, TimeUnit.SECONDS)
+            );
+
+            start.countDown();
+
+            List<Integer> results = new ArrayList<>();
+
+            for (Future<Integer> future : futures) {
+                results.add(
+                        future.get(10, TimeUnit.SECONDS)
+                );
+            }
+
+            return results;
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private record BookStats(
+            int reviewCount,
+            int ratingCount,
+            int ratingSum
+    ) {
+    }
+}

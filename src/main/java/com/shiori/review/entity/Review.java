@@ -145,9 +145,6 @@ public class Review {
         OffsetDateTime publishedAt = Objects.requireNonNull(at);
         this.status = ReviewStatus.PUBLISHED;
         this.publishedAt = publishedAt;
-        // 최초 발행에서만 도서 통계와 해시태그 사용 횟수를 반영한다.
-        this.book.addPublishedReview(rating);
-        this.hashtags.forEach(Hashtag::increaseUsage);
     }
 
     public Set<Emotion> getEmotions() {

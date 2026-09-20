@@ -23,7 +23,6 @@ class HashtagDbTest {
         String name = "태그-" + UUID.randomUUID().toString().substring(0, 8);
         Hashtag tag = Hashtag.create(name);
         entityManager.persist(tag);
-        tag.increaseUsage();
 
         // 영속성 캐시를 비워 사용 횟수 변경이 DB에 반영됐는지 확인한다.
         entityManager.flush();
@@ -31,7 +30,7 @@ class HashtagDbTest {
         Hashtag saved = entityManager.find(Hashtag.class, tag.getId());
 
         assertEquals(name, saved.getName());
-        assertEquals(1, saved.getUsageCount());
+        assertEquals(0, saved.getUsageCount());
         assertNotNull(saved.getCreatedAt());
     }
 }

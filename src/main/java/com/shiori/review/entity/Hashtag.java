@@ -34,11 +34,6 @@ public class Hashtag {
         return tag;
     }
 
-    /** 임시저장에는 반영하지 않고 리뷰 발행 시 사용 횟수를 올린다. */
-    public void increaseUsage() {
-        this.usageCount++;
-    }
-
     @PrePersist
     private void prePersist() {
         this.createdAt = OffsetDateTime.now(ZoneOffset.UTC);
