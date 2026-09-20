@@ -60,4 +60,33 @@ class DraftServiceTest {
         assertEquals(ErrorCode.UNAUTHORIZED, exception.getErrorCode());
         verifyNoInteractions(reviewRepository);
     }
-}
+    @Test
+    void updatesOnlyOwnDraftText() {
+        User author = mock(User.class);
+        when(author.getId()).thenReturn(7L);
+        Review draft = Review.draft(author);
+        when(userRepository.findById(7L)).thenReturn(Optional.of(author));
+        when(reviewRepository.findById(12L)).thenReturn(Optional.of(draft));
+
+        draftService.updateText(7L, 12L, "수정한 제목", "수정한 본문");
+
+        assertEquals("수정한 제목", draft.getTitle());
+        assertEquals("수정한 본문", draft.getContent());
+    }
+
+    @Test
+    void rejectsAnotherUsersDraft() {
+        User author = mock(User.class);
+        User requester = mock(User.class);
+        when(author.getId()).thenReturn(8L);
+        when(requester.getId()).thenReturn(7L);
+        Review draft = Review.draft(author);
+        when(userRepository.findById(7L)).thenReturn(Optional.of(requester));
+        when(reviewRepository.findById(12L)).thenReturn(Optional.of(draft));
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> draftService.updateText(7L, 12L, "다른 사람 글", "본문"));
+
+        assertEquals(ErrorCode.FORBIDDEN, exception.getErrorCode());
+        assertEquals(null, draft.getTitle());
+    }}
