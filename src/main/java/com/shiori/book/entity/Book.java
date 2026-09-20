@@ -110,23 +110,6 @@ public class Book {
         return book;
     }
 
-    /** 리뷰가 처음 발행될 때 리뷰 수와 별점 집계를 함께 반영한다. */
-    public void addPublishedReview(short rating) {
-        this.reviewCount++;
-        this.ratingCount++;
-        this.ratingSum += rating;
-    }
-
-    /** 처음 읽음 상태로 전환할 때만 호출하여 중복 집계를 막는다. */
-    public void increaseReadCount() {
-        this.readCount++;
-    }
-
-    /** 읽고 싶은 책에서 읽은 책으로 전환할 때 찜 수를 차감한다. */
-    public void decreaseWishCount() {
-        this.wishCount--;
-    }
-
     @PrePersist
     private void prePersist() {
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
