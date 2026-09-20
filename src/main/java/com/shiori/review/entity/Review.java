@@ -109,6 +109,13 @@ public class Review {
         this.title = title;
         this.content = content;
     }
+    /** 임시글에 기존 도서를 연결하거나 선택을 해제한다. */
+    public void changeDraftBook(Book book) {
+        if (status != ReviewStatus.DRAFT) {
+            throw new IllegalStateException("발행된 리뷰의 도서는 변경할 수 없습니다.");
+        }
+        this.book = book;
+    }
     /** 임시저장 상태에서만 리뷰 내용을 변경한다. */
     public void writeDraft(
             Book book,
