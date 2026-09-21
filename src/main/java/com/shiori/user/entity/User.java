@@ -184,6 +184,14 @@ public class User {
         }
     }
 
+    public void updatePassword(String encodedPassword) {
+        this.password = Objects.requireNonNull(encodedPassword);
+    }
+
+    public void withdraw() {
+        this.deletedAt = OffsetDateTime.now(ZoneOffset.UTC);
+    }
+
     public Set<Genre> getGenres() {
         return Collections.unmodifiableSet(genres);
     }

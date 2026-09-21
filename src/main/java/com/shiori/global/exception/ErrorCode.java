@@ -36,6 +36,10 @@ public enum ErrorCode {
             HttpStatus.UNAUTHORIZED,
             "이메일 또는 비밀번호가 올바르지 않습니다."
     ),
+    PASSWORD_MISMATCH(
+            HttpStatus.BAD_REQUEST,
+            "현재 비밀번호가 일치하지 않습니다."
+    ),
     SOCIAL_ACCOUNT_ONLY(
             HttpStatus.BAD_REQUEST,
             "소셜 로그인으로 가입한 계정입니다."
