@@ -10,8 +10,10 @@ import com.shiori.user.dto.request.UpdateMyProfileRequest;
 import com.shiori.user.dto.response.MyProfileResponse;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
+import com.shiori.auth.dto.response.NicknameCheckResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 
 import java.util.HashSet;
 import java.util.Map;
@@ -37,6 +39,22 @@ public class UserProfileService {
 
     public MyProfileResponse getMyProfile(Long userId) {
         return MyProfileResponse.from(findActiveUser(userId));
+    }
+
+    public NicknameCheckResponse checkNickname(
+            Long userId,
+            String nickname
+    ) {
+        User user = findActiveUser(userId);
+
+        boolean available =
+                nickname.equals(user.getNickname())
+                        || !userRepository.existsByNicknameAndIdNot(
+                        nickname,
+                        userId
+                );
+
+        return new NicknameCheckResponse(available);
     }
 
     @Transactional
