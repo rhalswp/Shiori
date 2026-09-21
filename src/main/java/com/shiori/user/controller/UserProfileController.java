@@ -31,9 +31,11 @@ public class UserProfileController {
     getMyProfile(
             @AuthenticationPrincipal Jwt jwt
     ) {
+        Long userId = Long.parseLong(jwt.getSubject());
+
         MyProfileResponse response =
                 userProfileService.getMyProfile(
-                        jwt.getSubject()
+                        userId
                 );
 
         return ResponseEntity.ok(
@@ -47,9 +49,11 @@ public class UserProfileController {
             @AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody UpdateMyProfileRequest request
     ) {
+        Long userId = Long.parseLong(jwt.getSubject());
+
         MyProfileResponse response =
                 userProfileService.updateMyProfile(
-                        jwt.getSubject(),
+                        userId,
                         request
                 );
 

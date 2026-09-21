@@ -35,16 +35,16 @@ public class UserProfileService {
         this.emotionRepository = emotionRepository;
     }
 
-    public MyProfileResponse getMyProfile(String email) {
-        return MyProfileResponse.from(findActiveUser(email));
+    public MyProfileResponse getMyProfile(Long userId) {
+        return MyProfileResponse.from(findActiveUser(userId));
     }
 
     @Transactional
     public MyProfileResponse updateMyProfile(
-            String email,
+            Long userId,
             UpdateMyProfileRequest request
     ) {
-        User user = findActiveUser(email);
+        User user = findActiveUser(userId);
 
         validateNickname(user, request.nickname());
 
@@ -65,9 +65,9 @@ public class UserProfileService {
         return MyProfileResponse.from(user);
     }
 
-    private User findActiveUser(String email) {
+    private User findActiveUser(Long userId) {
         return userRepository
-                .findByEmailAndDeletedAtIsNull(email)
+                .findByIdAndDeletedAtIsNull(userId)
                 .orElseThrow(
                         () -> new BusinessException(
                                 ErrorCode.USER_NOT_FOUND
