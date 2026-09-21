@@ -30,6 +30,44 @@ class ReviewMappingTest {
     private EmotionRepository emotionRepository;
 
     @Test
+    void connectsExistingBookToDraft() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        User author = User.createLocal("book-draft-" + suffix + "@example.com",
+                "encoded-password", "book-" + suffix, (short) 2000, Gender.NONE, 5);
+        Book book = Book.create("978" + suffix, "선택한 도서", "작가", null,
+                null, null, null, genreRepository.findAll().getFirst());
+        entityManager.persist(author);
+        entityManager.persist(book);
+        Review draft = Review.draft(author);
+        draft.changeDraftBook(book);
+        entityManager.persist(draft);
+
+        // DB에서 다시 읽어도 임시글과 선택한 도서의 연결이 유지되는지 확인한다.
+        entityManager.flush();
+        entityManager.clear();
+        Review saved = entityManager.find(Review.class, draft.getId());
+        assertEquals(ReviewStatus.DRAFT, saved.getStatus());
+        assertEquals(book.getId(), saved.getBook().getId());
+    }
+    @Test
+    void savesDraftTextWithoutPublishFields() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        User author = User.createLocal("text-" + suffix + "@example.com",
+                "encoded-password", "text-" + suffix, (short) 2000, Gender.NONE, 5);
+        entityManager.persist(author);
+        Review draft = Review.draft(author);
+        draft.writeDraftText("읽다 만 책", "나중에 이어서 작성할 본문");
+        entityManager.persist(draft);
+
+        // DB에서 다시 읽어도 임시글 상태와 입력한 글 내용이 유지되는지 확인한다.
+        entityManager.flush();
+        entityManager.clear();
+        Review saved = entityManager.find(Review.class, draft.getId());
+        assertEquals(ReviewStatus.DRAFT, saved.getStatus());
+        assertEquals("읽다 만 책", saved.getTitle());
+        assertEquals("나중에 이어서 작성할 본문", saved.getContent());
+    }
+    @Test
     void savesReviewWithEmotionAndHashtag() {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         User author = User.createLocal("review-" + suffix + "@example.com",
