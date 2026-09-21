@@ -1,0 +1,157 @@
+package com.shiori.user.service;
+
+import com.shiori.emotion.entity.Emotion;
+import com.shiori.emotion.repository.EmotionRepository;
+import com.shiori.genre.entity.Genre;
+import com.shiori.genre.repository.GenreRepository;
+import com.shiori.global.exception.BusinessException;
+import com.shiori.global.exception.ErrorCode;
+import com.shiori.user.dto.request.UpdateMyProfileRequest;
+import com.shiori.user.dto.response.MyProfileResponse;
+import com.shiori.user.entity.User;
+import com.shiori.user.repository.UserRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
+@Service
+@Transactional(readOnly = true)
+public class UserProfileService {
+
+    private final UserRepository userRepository;
+    private final GenreRepository genreRepository;
+    private final EmotionRepository emotionRepository;
+
+    public UserProfileService(
+            UserRepository userRepository,
+            GenreRepository genreRepository,
+            EmotionRepository emotionRepository
+    ) {
+        this.userRepository = userRepository;
+        this.genreRepository = genreRepository;
+        this.emotionRepository = emotionRepository;
+    }
+
+    public MyProfileResponse getMyProfile(String email) {
+        return MyProfileResponse.from(findActiveUser(email));
+    }
+
+    @Transactional
+    public MyProfileResponse updateMyProfile(
+            String email,
+            UpdateMyProfileRequest request
+    ) {
+        User user = findActiveUser(email);
+
+        validateNickname(user, request.nickname());
+
+        if (request.genreIds() != null) {
+            user.selectGenres(findGenres(request.genreIds()));
+        }
+
+        if (request.emotionIds() != null) {
+            user.selectEmotions(findEmotions(request.emotionIds()));
+        }
+
+        user.updateProfile(
+                request.nickname(),
+                request.bio(),
+                request.monthlyGoal()
+        );
+
+        return MyProfileResponse.from(user);
+    }
+
+    private User findActiveUser(String email) {
+        return userRepository
+                .findByEmailAndDeletedAtIsNull(email)
+                .orElseThrow(
+                        () -> new BusinessException(
+                                ErrorCode.USER_NOT_FOUND
+                        )
+                );
+    }
+
+    private void validateNickname(User user, String nickname) {
+        if (nickname == null) {
+            return;
+        }
+
+        if (nickname.isBlank()) {
+            throw invalidField(
+                    "nickname",
+                    "닉네임을 입력해 주세요."
+            );
+        }
+
+        if (nickname.equals(user.getNickname())) {
+            return;
+        }
+
+        if (userRepository.existsByNicknameAndIdNot(
+                nickname,
+                user.getId()
+        )) {
+            throw new BusinessException(
+                    ErrorCode.DUPLICATE_NICKNAME,
+                    Map.of(
+                            "nickname",
+                            ErrorCode.DUPLICATE_NICKNAME.getMessage()
+                    )
+            );
+        }
+    }
+
+    private Set<Genre> findGenres(Set<Long> genreIds) {
+        Set<Genre> genres = new HashSet<>(
+                genreRepository.findAllById(genreIds)
+        );
+
+        if (genres.size() != genreIds.size()) {
+            throw invalidField(
+                    "genreIds",
+                    "존재하지 않는 장르가 포함되어 있습니다."
+            );
+        }
+
+        boolean containsUnclassified = genres.stream()
+                .anyMatch(genre -> genre.getCode() == -1);
+
+        if (containsUnclassified) {
+            throw invalidField(
+                    "genreIds",
+                    "미분류 장르는 선택할 수 없습니다."
+            );
+        }
+
+        return genres;
+    }
+
+    private Set<Emotion> findEmotions(Set<Long> emotionIds) {
+        Set<Emotion> emotions = new HashSet<>(
+                emotionRepository.findAllById(emotionIds)
+        );
+
+        if (emotions.size() != emotionIds.size()) {
+            throw invalidField(
+                    "emotionIds",
+                    "존재하지 않는 감정이 포함되어 있습니다."
+            );
+        }
+
+        return emotions;
+    }
+
+    private BusinessException invalidField(
+            String field,
+            String message
+    ) {
+        return new BusinessException(
+                ErrorCode.INVALID_INPUT,
+                Map.of(field, message)
+        );
+    }
+}

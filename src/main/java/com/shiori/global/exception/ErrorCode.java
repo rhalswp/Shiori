@@ -16,6 +16,10 @@ public enum ErrorCode {
             HttpStatus.CONFLICT,
             "이미 사용 중인 닉네임입니다."
     ),
+    USER_NOT_FOUND(
+            HttpStatus.NOT_FOUND,
+            "사용자를 찾을 수 없습니다."
+    ),
     EMAIL_NOT_VERIFIED(
             HttpStatus.BAD_REQUEST,
             "이메일 인증이 필요합니다."
