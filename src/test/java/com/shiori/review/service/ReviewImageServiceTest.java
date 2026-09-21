@@ -2,6 +2,7 @@ package com.shiori.review.service;
 
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
+import com.shiori.global.storage.ImageStorage;
 import com.shiori.review.entity.ReviewImage;
 import com.shiori.review.repository.ReviewImageRepository;
 import com.shiori.user.entity.Gender;
@@ -12,8 +13,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -21,6 +27,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.times;
 
 @ExtendWith(MockitoExtension.class)
 class ReviewImageServiceTest {
@@ -31,37 +38,161 @@ class ReviewImageServiceTest {
     @Mock
     private ReviewImageRepository imageRepository;
 
+    @Mock
+    private ImageStorage imageStorage;
+
     private ReviewImageService imageService;
 
     @BeforeEach
     void setUp() {
         imageService = new ReviewImageService(
                 userRepository,
-                imageRepository
+                imageRepository,
+                imageStorage
         );
     }
 
     @Test
-    void registersUploadedImage() {
+    void uploadsImagesAndSavesTheirUrls() {
         User user = createUser();
+        MultipartFile first = image(
+                "first.jpg",
+                "image/jpeg",
+                "first"
+        );
+        MultipartFile second = image(
+                "second.png",
+                "image/png",
+                "second"
+        );
 
         when(userRepository.findById(1L))
                 .thenReturn(Optional.of(user));
+        when(imageStorage.upload(first))
+                .thenReturn("https://s3.example/reviews/first.jpg");
+        when(imageStorage.upload(second))
+                .thenReturn("https://s3.example/reviews/second.png");
 
+        AtomicLong sequence = new AtomicLong(10L);
         when(imageRepository.save(any(ReviewImage.class)))
                 .thenAnswer(invocation -> {
                     ReviewImage image = invocation.getArgument(0);
-                    setImageId(image, 10L);
+                    setImageId(image, sequence.getAndIncrement());
                     return image;
                 });
 
-        Long imageId = imageService.registerUploadedImage(
-                1L,
-                " https://example.com/review-image.jpg "
+        List<ImageUploadResult> result =
+                imageService.uploadImages(
+                        1L,
+                        List.of(first, second)
+                );
+
+        assertEquals(2, result.size());
+        assertEquals(10L, result.get(0).id());
+        assertEquals(
+                "https://s3.example/reviews/first.jpg",
+                result.get(0).imageUrl()
+        );
+        assertEquals(11L, result.get(1).id());
+        verify(
+                imageRepository,
+                times(2)
+        ).save(any(ReviewImage.class));
+    }
+
+    @Test
+    void rejectsEmptyFileList() {
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.of(createUser()));
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> imageService.uploadImages(
+                        1L,
+                        Collections.emptyList()
+                )
         );
 
-        assertEquals(10L, imageId);
-        verify(imageRepository).save(any(ReviewImage.class));
+        assertInvalidFiles(
+                exception,
+                "업로드할 이미지를 선택해 주세요."
+        );
+        verify(imageStorage, never()).upload(any());
+    }
+
+    @Test
+    void rejectsMoreThanTenImages() {
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.of(createUser()));
+
+        List<MultipartFile> files = Collections.nCopies(
+                11,
+                image("review.jpg", "image/jpeg", "image")
+        );
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> imageService.uploadImages(1L, files)
+        );
+
+        assertInvalidFiles(
+                exception,
+                "이미지는 최대 10장까지 업로드할 수 있습니다."
+        );
+        verify(imageStorage, never()).upload(any());
+    }
+
+    @Test
+    void rejectsImageLargerThanFiveMegabytes() {
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.of(createUser()));
+
+        MultipartFile file = new MockMultipartFile(
+                "files",
+                "large.png",
+                "image/png",
+                new byte[(5 * 1024 * 1024) + 1]
+        );
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> imageService.uploadImages(
+                        1L,
+                        List.of(file)
+                )
+        );
+
+        assertInvalidFiles(
+                exception,
+                "이미지 한 장의 크기는 5MB 이하여야 합니다."
+        );
+        verify(imageStorage, never()).upload(any());
+    }
+
+    @Test
+    void rejectsUnsupportedImageType() {
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.of(createUser()));
+
+        MultipartFile file = image(
+                "review.gif",
+                "image/gif",
+                "image"
+        );
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> imageService.uploadImages(
+                        1L,
+                        List.of(file)
+                )
+        );
+
+        assertInvalidFiles(
+                exception,
+                "jpg, jpeg, png, webp 이미지만 업로드할 수 있습니다."
+        );
+        verify(imageStorage, never()).upload(any());
     }
 
     @Test
@@ -71,9 +202,15 @@ class ReviewImageServiceTest {
 
         BusinessException exception = assertThrows(
                 BusinessException.class,
-                () -> imageService.registerUploadedImage(
+                () -> imageService.uploadImages(
                         1L,
-                        "https://example.com/review-image.jpg"
+                        List.of(
+                                image(
+                                        "review.jpg",
+                                        "image/jpeg",
+                                        "image"
+                                )
+                        )
                 )
         );
 
@@ -81,30 +218,20 @@ class ReviewImageServiceTest {
                 ErrorCode.UNAUTHORIZED,
                 exception.getErrorCode()
         );
-        verify(imageRepository, never()).save(any());
+        verify(imageStorage, never()).upload(any());
     }
 
-    @Test
-    void rejectsBlankImageUrl() {
-        User user = createUser();
-
-        when(userRepository.findById(1L))
-                .thenReturn(Optional.of(user));
-
-        BusinessException exception = assertThrows(
-                BusinessException.class,
-                () -> imageService.registerUploadedImage(1L, " ")
+    private MockMultipartFile image(
+            String filename,
+            String contentType,
+            String content
+    ) {
+        return new MockMultipartFile(
+                "files",
+                filename,
+                contentType,
+                content.getBytes()
         );
-
-        assertEquals(
-                ErrorCode.INVALID_INPUT,
-                exception.getErrorCode()
-        );
-        assertEquals(
-                "이미지 주소가 필요합니다.",
-                exception.getFields().get("imageUrl")
-        );
-        verify(imageRepository, never()).save(any());
     }
 
     private User createUser() {
@@ -115,6 +242,20 @@ class ReviewImageServiceTest {
                 (short) 2000,
                 Gender.NONE,
                 5
+        );
+    }
+
+    private void assertInvalidFiles(
+            BusinessException exception,
+            String message
+    ) {
+        assertEquals(
+                ErrorCode.INVALID_INPUT,
+                exception.getErrorCode()
+        );
+        assertEquals(
+                message,
+                exception.getFields().get("files")
         );
     }
 
