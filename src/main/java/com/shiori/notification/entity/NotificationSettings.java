@@ -59,4 +59,28 @@ public class NotificationSettings {
     public static NotificationSettings createDefault(User user) {
         return new NotificationSettings(user);
     }
+
+    public void update(
+            Boolean likeEnabled,
+            Boolean commentEnabled,
+            Boolean replyEnabled,
+            Boolean followEnabled,
+            Boolean newReviewEnabled
+    ) {
+        if (likeEnabled != null) {
+            this.likeEnabled = likeEnabled;
+        }
+        if (commentEnabled != null) {
+            this.commentEnabled = commentEnabled;
+        }
+        if (replyEnabled != null) {
+            this.replyEnabled = replyEnabled;
+        }
+        if (followEnabled != null) {
+            this.followEnabled = followEnabled;
+        }
+        if (newReviewEnabled != null) {
+            this.newReviewEnabled = newReviewEnabled;
+        }
+    }
 }
