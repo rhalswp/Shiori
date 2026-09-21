@@ -18,6 +18,10 @@ shiori:
 spring:
   application:
     name: shiori
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 55MB
 
   mail:
     host: ${MAIL_HOST:smtp.gmail.com}
