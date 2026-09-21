@@ -11,6 +11,10 @@ shiori:
   mail:
     from: ${MAIL_FROM:${MAIL_USERNAME:}}
 
+  s3:
+    region: ${AWS_REGION:ap-northeast-2}
+    bucket: ${AWS_S3_BUCKET:}
+
 spring:
   application:
     name: shiori
