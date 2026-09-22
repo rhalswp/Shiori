@@ -2,6 +2,7 @@ package com.shiori.review.service;
 
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
+import com.shiori.global.storage.ImageContentValidator;
 import com.shiori.global.storage.ImageStorage;
 import com.shiori.review.entity.ReviewImage;
 import com.shiori.review.repository.ReviewImageRepository;
@@ -25,9 +26,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.times;
 
 @ExtendWith(MockitoExtension.class)
 class ReviewImageServiceTest {
@@ -41,6 +42,9 @@ class ReviewImageServiceTest {
     @Mock
     private ImageStorage imageStorage;
 
+    @Mock
+    private ImageContentValidator imageContentValidator;
+
     private ReviewImageService imageService;
 
     @BeforeEach
@@ -48,13 +52,15 @@ class ReviewImageServiceTest {
         imageService = new ReviewImageService(
                 userRepository,
                 imageRepository,
-                imageStorage
+                imageStorage,
+                imageContentValidator
         );
     }
 
     @Test
-    void uploadsImagesAndSavesTheirUrls() {
+    void uploadsAndSavesImages() {
         User user = createUser();
+
         MultipartFile first = image(
                 "first.jpg",
                 "image/jpeg",
@@ -68,16 +74,32 @@ class ReviewImageServiceTest {
 
         when(userRepository.findById(1L))
                 .thenReturn(Optional.of(user));
+
+        when(imageContentValidator.isValid(first))
+                .thenReturn(true);
+        when(imageContentValidator.isValid(second))
+                .thenReturn(true);
+
         when(imageStorage.upload(first))
-                .thenReturn("https://s3.example/reviews/first.jpg");
+                .thenReturn(
+                        "https://s3.example/reviews/first.jpg"
+                );
         when(imageStorage.upload(second))
-                .thenReturn("https://s3.example/reviews/second.png");
+                .thenReturn(
+                        "https://s3.example/reviews/second.png"
+                );
 
         AtomicLong sequence = new AtomicLong(10L);
+
         when(imageRepository.save(any(ReviewImage.class)))
                 .thenAnswer(invocation -> {
-                    ReviewImage image = invocation.getArgument(0);
-                    setImageId(image, sequence.getAndIncrement());
+                    ReviewImage image =
+                            invocation.getArgument(0);
+
+                    setImageId(
+                            image,
+                            sequence.getAndIncrement()
+                    );
                     return image;
                 });
 
@@ -94,6 +116,7 @@ class ReviewImageServiceTest {
                 result.get(0).imageUrl()
         );
         assertEquals(11L, result.get(1).id());
+
         verify(
                 imageRepository,
                 times(2)
@@ -102,7 +125,7 @@ class ReviewImageServiceTest {
     }
 
     @Test
-    void rejectsEmptyFileList() {
+    void rejectsEmptyFiles() {
         when(userRepository.findById(1L))
                 .thenReturn(Optional.of(createUser()));
 
@@ -122,13 +145,17 @@ class ReviewImageServiceTest {
     }
 
     @Test
-    void rejectsMoreThanTenImages() {
+    void rejectsOverTenImages() {
         when(userRepository.findById(1L))
                 .thenReturn(Optional.of(createUser()));
 
         List<MultipartFile> files = Collections.nCopies(
                 11,
-                image("review.jpg", "image/jpeg", "image")
+                image(
+                        "review.jpg",
+                        "image/jpeg",
+                        "image"
+                )
         );
 
         BusinessException exception = assertThrows(
@@ -144,7 +171,7 @@ class ReviewImageServiceTest {
     }
 
     @Test
-    void rejectsImageLargerThanFiveMegabytes() {
+    void rejectsOversizedImage() {
         when(userRepository.findById(1L))
                 .thenReturn(Optional.of(createUser()));
 
@@ -171,7 +198,7 @@ class ReviewImageServiceTest {
     }
 
     @Test
-    void rejectsUnsupportedImageType() {
+    void rejectsUnsupportedType() {
         when(userRepository.findById(1L))
                 .thenReturn(Optional.of(createUser()));
 
@@ -222,6 +249,152 @@ class ReviewImageServiceTest {
         verify(imageStorage, never()).upload(any());
     }
 
+    @Test
+    void rejectsInvalidImageContent() {
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.of(createUser()));
+
+        MultipartFile file = image(
+                "fake.png",
+                "image/png",
+                "this is not an image"
+        );
+
+        when(imageContentValidator.isValid(file))
+                .thenReturn(false);
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> imageService.uploadImages(
+                        1L,
+                        List.of(file)
+                )
+        );
+
+        assertInvalidFiles(
+                exception,
+                "손상되었거나 올바르지 않은 이미지 파일입니다."
+        );
+        verify(imageStorage, never()).upload(any());
+    }
+
+    @Test
+    void cleansUpWhenUploadFails() {
+        User user = createUser();
+
+        MultipartFile first = image(
+                "first.jpg",
+                "image/jpeg",
+                "first"
+        );
+        MultipartFile second = image(
+                "second.png",
+                "image/png",
+                "second"
+        );
+
+        String firstUrl =
+                "https://s3.example/reviews/first.jpg";
+
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.of(user));
+
+        when(imageContentValidator.isValid(first))
+                .thenReturn(true);
+        when(imageContentValidator.isValid(second))
+                .thenReturn(true);
+
+        when(imageStorage.upload(first))
+                .thenReturn(firstUrl);
+        when(imageStorage.upload(second))
+                .thenThrow(
+                        new IllegalStateException(
+                                "S3 upload failed"
+                        )
+                );
+
+        when(imageRepository.save(any(ReviewImage.class)))
+                .thenAnswer(invocation -> {
+                    ReviewImage image =
+                            invocation.getArgument(0);
+
+                    setImageId(image, 10L);
+                    return image;
+                });
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> imageService.uploadImages(
+                        1L,
+                        List.of(first, second)
+                )
+        );
+
+        verify(imageStorage).delete(firstUrl);
+        verify(imageRepository, never()).flush();
+    }
+
+    @Test
+    void cleansUpWhenSaveFails() {
+        User user = createUser();
+
+        MultipartFile first = image(
+                "first.jpg",
+                "image/jpeg",
+                "first"
+        );
+        MultipartFile second = image(
+                "second.png",
+                "image/png",
+                "second"
+        );
+
+        String firstUrl =
+                "https://s3.example/reviews/first.jpg";
+        String secondUrl =
+                "https://s3.example/reviews/second.png";
+
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.of(user));
+
+        when(imageContentValidator.isValid(first))
+                .thenReturn(true);
+        when(imageContentValidator.isValid(second))
+                .thenReturn(true);
+
+        when(imageStorage.upload(first))
+                .thenReturn(firstUrl);
+        when(imageStorage.upload(second))
+                .thenReturn(secondUrl);
+
+        when(imageRepository.save(any(ReviewImage.class)))
+                .thenAnswer(invocation -> {
+                    ReviewImage image =
+                            invocation.getArgument(0);
+
+                    if (secondUrl.equals(image.getImageUrl())) {
+                        throw new IllegalStateException(
+                                "Database save failed"
+                        );
+                    }
+
+                    setImageId(image, 10L);
+                    return image;
+                });
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> imageService.uploadImages(
+                        1L,
+                        List.of(first, second)
+                )
+        );
+
+        verify(imageStorage).delete(firstUrl);
+        verify(imageStorage).delete(secondUrl);
+        verify(imageRepository, never()).flush();
+    }
+
     private MockMultipartFile image(
             String filename,
             String contentType,
@@ -260,110 +433,18 @@ class ReviewImageServiceTest {
         );
     }
 
-    private void setImageId(ReviewImage image, Long id) {
+    private void setImageId(
+            ReviewImage image,
+            Long id
+    ) {
         try {
-            var field = ReviewImage.class.getDeclaredField("id");
+            var field =
+                    ReviewImage.class.getDeclaredField("id");
+
             field.setAccessible(true);
             field.set(image, id);
         } catch (ReflectiveOperationException exception) {
             throw new IllegalStateException(exception);
         }
-    }
-    @Test
-    void deletesFirstImageWhenSecondUploadFails() {
-        User user = createUser();
-        MultipartFile first = image(
-                "first.jpg",
-                "image/jpeg",
-                "first"
-        );
-        MultipartFile second = image(
-                "second.png",
-                "image/png",
-                "second"
-        );
-
-        String firstUrl =
-                "https://s3.example/reviews/first.jpg";
-
-        when(userRepository.findById(1L))
-                .thenReturn(Optional.of(user));
-        when(imageStorage.upload(first))
-                .thenReturn(firstUrl);
-        when(imageStorage.upload(second))
-                .thenThrow(
-                        new IllegalStateException(
-                                "S3 upload failed"
-                        )
-                );
-        when(imageRepository.save(any(ReviewImage.class)))
-                .thenAnswer(invocation -> {
-                    ReviewImage image = invocation.getArgument(0);
-                    setImageId(image, 10L);
-                    return image;
-                });
-
-        assertThrows(
-                IllegalStateException.class,
-                () -> imageService.uploadImages(
-                        1L,
-                        List.of(first, second)
-                )
-        );
-
-        verify(imageStorage).delete(firstUrl);
-        verify(imageRepository, never()).flush();
-    }
-    @Test
-    void deletesUploadedImagesWhenDatabaseSaveFails() {
-        User user = createUser();
-        MultipartFile first = image(
-                "first.jpg",
-                "image/jpeg",
-                "first"
-        );
-        MultipartFile second = image(
-                "second.png",
-                "image/png",
-                "second"
-        );
-
-        String firstUrl =
-                "https://s3.example/reviews/first.jpg";
-        String secondUrl =
-                "https://s3.example/reviews/second.png";
-
-        when(userRepository.findById(1L))
-                .thenReturn(Optional.of(user));
-        when(imageStorage.upload(first))
-                .thenReturn(firstUrl);
-        when(imageStorage.upload(second))
-                .thenReturn(secondUrl);
-
-        when(imageRepository.save(any(ReviewImage.class)))
-                .thenAnswer(invocation -> {
-                    ReviewImage image = invocation.getArgument(0);
-
-                    if (secondUrl.equals(image.getImageUrl())) {
-                        throw new IllegalStateException(
-                                "Database save failed"
-                        );
-                    }
-
-                    setImageId(image, 10L);
-                    return image;
-                });
-
-        assertThrows(
-                IllegalStateException.class,
-                () -> imageService.uploadImages(
-                        1L,
-                        List.of(first, second)
-                )
-        );
-
-        verify(imageStorage).delete(firstUrl);
-        verify(imageStorage).delete(secondUrl);
-        verify(imageRepository, never()).flush();
     }
 }

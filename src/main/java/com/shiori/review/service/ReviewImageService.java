@@ -7,6 +7,7 @@ import com.shiori.review.entity.ReviewImage;
 import com.shiori.review.repository.ReviewImageRepository;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
+import com.shiori.global.storage.ImageContentValidator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -16,9 +17,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.ArrayList;
 
+
+
 @Service
 public class ReviewImageService {
-
+    private final ImageContentValidator imageContentValidator;
     private static final int MAX_IMAGE_COUNT = 10;
     private static final long MAX_IMAGE_SIZE =
             5L * 1024L * 1024L;
@@ -37,11 +40,13 @@ public class ReviewImageService {
     public ReviewImageService(
             UserRepository userRepository,
             ReviewImageRepository imageRepository,
-            ImageStorage imageStorage
+            ImageStorage imageStorage,
+            ImageContentValidator imageContentValidator
     ) {
         this.userRepository = userRepository;
         this.imageRepository = imageRepository;
         this.imageStorage = imageStorage;
+        this.imageContentValidator = imageContentValidator;
     }
 
     @Transactional
@@ -131,6 +136,11 @@ public class ReviewImageService {
         )) {
             throw invalidFiles(
                     "jpg, jpeg, png, webp 이미지만 업로드할 수 있습니다."
+            );
+        }
+        if (!imageContentValidator.isValid(file)) {
+            throw invalidFiles(
+                    "손상되었거나 올바르지 않은 이미지 파일입니다."
             );
         }
     }
