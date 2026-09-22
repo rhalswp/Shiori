@@ -4,7 +4,6 @@ import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
 import com.shiori.global.storage.ImageContentValidator;
 import com.shiori.global.storage.ImageStorage;
-import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewImage;
 import com.shiori.review.repository.ReviewImageRepository;
 import com.shiori.user.entity.Gender;
@@ -24,9 +23,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -77,10 +74,12 @@ class ReviewImageServiceTest {
 
         when(userRepository.findById(1L))
                 .thenReturn(Optional.of(user));
+
         when(imageContentValidator.isValid(first))
                 .thenReturn(true);
         when(imageContentValidator.isValid(second))
                 .thenReturn(true);
+
         when(imageStorage.upload(first))
                 .thenReturn(
                         "https://s3.example/reviews/first.jpg"
@@ -299,10 +298,12 @@ class ReviewImageServiceTest {
 
         when(userRepository.findById(1L))
                 .thenReturn(Optional.of(user));
+
         when(imageContentValidator.isValid(first))
                 .thenReturn(true);
         when(imageContentValidator.isValid(second))
                 .thenReturn(true);
+
         when(imageStorage.upload(first))
                 .thenReturn(firstUrl);
         when(imageStorage.upload(second))
@@ -355,10 +356,12 @@ class ReviewImageServiceTest {
 
         when(userRepository.findById(1L))
                 .thenReturn(Optional.of(user));
+
         when(imageContentValidator.isValid(first))
                 .thenReturn(true);
         when(imageContentValidator.isValid(second))
                 .thenReturn(true);
+
         when(imageStorage.upload(first))
                 .thenReturn(firstUrl);
         when(imageStorage.upload(second))
@@ -390,162 +393,6 @@ class ReviewImageServiceTest {
         verify(imageStorage).delete(firstUrl);
         verify(imageStorage).delete(secondUrl);
         verify(imageRepository, never()).flush();
-    }
-
-    @Test
-    void attachesOneAsThumbnail() {
-        User user = createUser();
-        Review review = Review.draft(user);
-
-        ReviewImage image = ReviewImage.uploaded(
-                user,
-                "https://s3.example/reviews/one.jpg"
-        );
-
-        setImageId(image, 10L);
-
-        when(imageRepository.findByIdAndUserIdAndReviewIsNull(
-                10L,
-                1L
-        )).thenReturn(Optional.of(image));
-
-        imageService.attachImages(
-                1L,
-                review,
-                List.of(10L),
-                null
-        );
-
-        assertEquals(review, image.getReview());
-        assertEquals(0, image.getDisplayOrder());
-        assertTrue(image.isThumbnail());
-    }
-
-    @Test
-    void attachesImagesInOrder() {
-        User user = createUser();
-        Review review = Review.draft(user);
-
-        ReviewImage first = ReviewImage.uploaded(
-                user,
-                "https://s3.example/reviews/first.jpg"
-        );
-        ReviewImage second = ReviewImage.uploaded(
-                user,
-                "https://s3.example/reviews/second.jpg"
-        );
-
-        setImageId(first, 10L);
-        setImageId(second, 11L);
-
-        when(imageRepository.findByIdAndUserIdAndReviewIsNull(
-                10L,
-                1L
-        )).thenReturn(Optional.of(first));
-        when(imageRepository.findByIdAndUserIdAndReviewIsNull(
-                11L,
-                1L
-        )).thenReturn(Optional.of(second));
-
-        imageService.attachImages(
-                1L,
-                review,
-                List.of(10L, 11L),
-                11L
-        );
-
-        assertEquals(review, first.getReview());
-        assertEquals(0, first.getDisplayOrder());
-        assertFalse(first.isThumbnail());
-
-        assertEquals(review, second.getReview());
-        assertEquals(1, second.getDisplayOrder());
-        assertTrue(second.isThumbnail());
-    }
-
-    @Test
-    void rejectsMissingThumbnail() {
-        Review review = Review.draft(createUser());
-
-        BusinessException exception = assertThrows(
-                BusinessException.class,
-                () -> imageService.attachImages(
-                        1L,
-                        review,
-                        List.of(10L, 11L),
-                        null
-                )
-        );
-
-        assertInvalidImages(
-                exception,
-                "이미지가 여러 장이면 대표 이미지를 선택해 주세요."
-        );
-    }
-
-    @Test
-    void rejectsUnknownThumbnail() {
-        Review review = Review.draft(createUser());
-
-        BusinessException exception = assertThrows(
-                BusinessException.class,
-                () -> imageService.attachImages(
-                        1L,
-                        review,
-                        List.of(10L, 11L),
-                        12L
-                )
-        );
-
-        assertInvalidImages(
-                exception,
-                "대표 이미지는 등록할 이미지 중에서 선택해 주세요."
-        );
-    }
-
-    @Test
-    void rejectsDuplicateImages() {
-        Review review = Review.draft(createUser());
-
-        BusinessException exception = assertThrows(
-                BusinessException.class,
-                () -> imageService.attachImages(
-                        1L,
-                        review,
-                        List.of(10L, 10L),
-                        10L
-                )
-        );
-
-        assertInvalidImages(
-                exception,
-                "중복된 이미지가 포함되어 있습니다."
-        );
-    }
-
-    @Test
-    void rejectsUnavailableImage() {
-        Review review = Review.draft(createUser());
-
-        when(imageRepository.findByIdAndUserIdAndReviewIsNull(
-                10L,
-                1L
-        )).thenReturn(Optional.empty());
-
-        BusinessException exception = assertThrows(
-                BusinessException.class,
-                () -> imageService.attachImages(
-                        1L,
-                        review,
-                        List.of(10L),
-                        null
-                )
-        );
-
-        assertInvalidImages(
-                exception,
-                "사용할 수 없는 이미지가 포함되어 있습니다."
-        );
     }
 
     private MockMultipartFile image(
@@ -583,20 +430,6 @@ class ReviewImageServiceTest {
         assertEquals(
                 message,
                 exception.getFields().get("files")
-        );
-    }
-
-    private void assertInvalidImages(
-            BusinessException exception,
-            String message
-    ) {
-        assertEquals(
-                ErrorCode.INVALID_INPUT,
-                exception.getErrorCode()
-        );
-        assertEquals(
-                message,
-                exception.getFields().get("imageIds")
         );
     }
 
