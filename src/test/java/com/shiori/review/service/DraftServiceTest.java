@@ -207,6 +207,42 @@ class DraftServiceTest {
         );
         assertNull(draft.getRating());
     }
+    @Test
+    void createsDraftWithRating() {
+        User user = mock(User.class);
+
+        when(userRepository.findById(7L))
+                .thenReturn(Optional.of(user));
+
+        when(reviewRepository.save(any(Review.class)))
+                .thenAnswer(invocation -> {
+                    Review draft = invocation.getArgument(0);
+
+                    assertEquals((short) 9, draft.getRating());
+
+                    Review saved = mock(Review.class);
+                    when(saved.getId()).thenReturn(12L);
+                    return saved;
+                });
+
+        ReviewWriteRequest request = new ReviewWriteRequest(
+                "별점을 입력한 리뷰",
+                "작성 중인 본문",
+                null,
+                null,
+                (short) 9,
+                null,
+                null,
+                null,
+                null,
+                ReviewStatus.DRAFT
+        );
+
+        assertEquals(
+                12L,
+                draftService.create(7L, request)
+        );
+    }
     private ReviewWriteRequest textRequest() {
         return new ReviewWriteRequest("작성 중인 제목", "작성 중인 본문", null,
                 null, null, null, null, null, null, ReviewStatus.DRAFT);

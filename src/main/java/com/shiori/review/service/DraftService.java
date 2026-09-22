@@ -29,19 +29,37 @@ public class DraftService {
 
     /** 제목과 본문만 입력한 요청으로 활성 사용자의 임시글을 만든다. */
     @Transactional
-    public Long create(Long userId, ReviewWriteRequest request) {
-        if (request == null || request.status() != ReviewStatus.DRAFT
-                || request.title() != null && request.title().length() > 200
-                || request.bookId() != null || request.isbn() != null || request.rating() != null
-                || request.emotionIds() != null && !request.emotionIds().isEmpty()
-                || request.hashtags() != null && !request.hashtags().isEmpty()
-                || request.imageIds() != null && !request.imageIds().isEmpty()
+    public Long create(
+            Long userId,
+            ReviewWriteRequest request
+    ) {
+        if (request == null
+                || request.status() != ReviewStatus.DRAFT
+                || request.title() != null
+                && request.title().length() > 200
+                || request.bookId() != null
+                || request.isbn() != null
+                || request.emotionIds() != null
+                && !request.emotionIds().isEmpty()
+                || request.hashtags() != null
+                && !request.hashtags().isEmpty()
+                || request.imageIds() != null
+                && !request.imageIds().isEmpty()
                 || request.thumbnailImageId() != null) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT);
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT
+            );
         }
+
         User user = activeUser(userId);
         Review draft = Review.draft(user);
-        draft.writeDraftText(request.title(), request.content());
+
+        draft.writeDraftText(
+                request.title(),
+                request.content()
+        );
+        draft.changeDraftRating(request.rating());
+
         return reviewRepository.save(draft).getId();
     }
 
