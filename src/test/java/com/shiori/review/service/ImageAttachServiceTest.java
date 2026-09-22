@@ -15,12 +15,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Collections;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class ImageAttachServiceTest {
@@ -242,6 +244,59 @@ class ImageAttachServiceTest {
                 exception.getFields().get("imageIds")
         );
     }
+    @Test
+    void allowsNoImages() {
+        Review review = Review.draft(createUser());
+
+        imageService.attach(
+                1L,
+                review,
+                null,
+                null
+        );
+
+        verifyNoInteractions(imageRepository);
+    }
+
+    @Test
+    void rejectsThumbnailWithoutImages() {
+        Review review = Review.draft(createUser());
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> imageService.attach(
+                        1L,
+                        review,
+                        null,
+                        10L
+                )
+        );
+
+        assertInvalidImages(
+                exception,
+                "등록된 이미지가 없어 대표 이미지를 선택할 수 없습니다."
+        );
+    }
+
+    @Test
+    void rejectsOverTenImages() {
+        Review review = Review.draft(createUser());
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> imageService.attach(
+                        1L,
+                        review,
+                        Collections.nCopies(11, 10L),
+                        10L
+                )
+        );
+
+        assertInvalidImages(
+                exception,
+                "이미지는 최대 10장까지 등록할 수 있습니다."
+        );
+    }
 
     private void setImageId(
             ReviewImage image,
@@ -257,4 +312,5 @@ class ImageAttachServiceTest {
             throw new IllegalStateException(exception);
         }
     }
+
 }
