@@ -8,6 +8,7 @@ import com.shiori.review.repository.ReviewImageRepository;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
 import com.shiori.global.storage.ImageContentValidator;
+import com.shiori.review.entity.Review;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.ArrayList;
+import java.util.HashSet;
 
 
 
@@ -169,6 +171,13 @@ public class ReviewImageService {
                 Map.of("files", message)
         );
     }
+
+    private BusinessException invalidImages(String message) {
+        return new BusinessException(
+                ErrorCode.INVALID_INPUT,
+                Map.of("imageIds", message)
+        );
+    }
     private void deleteUploadedImages(
             List<String> uploadedUrls,
             RuntimeException originalException
@@ -187,4 +196,70 @@ public class ReviewImageService {
             }
         }
     }
+    @Transactional
+    public void attachImages(
+            Long userId,
+            Review review,
+            List<Long> imageIds,
+            Long thumbnailImageId
+    ) {
+        if (imageIds == null || imageIds.isEmpty()) {
+            if (thumbnailImageId != null) {
+                throw invalidImages(
+                        "등록된 이미지가 없어 대표 이미지를 선택할 수 없습니다."
+                );
+            }
+            return;
+        }
+
+        if (imageIds.size() > MAX_IMAGE_COUNT) {
+            throw invalidImages(
+                    "이미지는 최대 10장까지 등록할 수 있습니다."
+            );
+        }
+
+        if (new HashSet<>(imageIds).size() != imageIds.size()) {
+            throw invalidImages(
+                    "중복된 이미지가 포함되어 있습니다."
+            );
+        }
+
+        if (thumbnailImageId != null
+                && !imageIds.contains(thumbnailImageId)) {
+            throw invalidImages(
+                    "대표 이미지는 등록할 이미지 중에서 선택해 주세요."
+            );
+        }
+
+        if (imageIds.size() > 1 && thumbnailImageId == null) {
+            throw invalidImages(
+                    "이미지가 여러 장이면 대표 이미지를 선택해 주세요."
+            );
+        }
+
+        Long selectedThumbnailId =
+                imageIds.size() == 1
+                        ? imageIds.getFirst()
+                        : thumbnailImageId;
+
+        for (int index = 0; index < imageIds.size(); index++) {
+            Long imageId = imageIds.get(index);
+
+            ReviewImage image = imageRepository
+                    .findByIdAndUserIdAndReviewIsNull(
+                            imageId,
+                            userId
+                    )
+                    .orElseThrow(() -> invalidImages(
+                            "사용할 수 없는 이미지가 포함되어 있습니다."
+                    ));
+
+            image.attachTo(
+                    review,
+                    index,
+                    imageId.equals(selectedThumbnailId)
+            );
+        }
+    }
+
 }
