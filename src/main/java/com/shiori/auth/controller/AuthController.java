@@ -2,10 +2,7 @@ package com.shiori.auth.controller;
 
 import com.shiori.auth.dto.request.*;
 import com.shiori.auth.dto.response.*;
-import com.shiori.auth.service.EmailVerificationService;
-import com.shiori.auth.service.LoginResult;
-import com.shiori.auth.service.LoginService;
-import com.shiori.auth.service.SignupService;
+import com.shiori.auth.service.*;
 import com.shiori.auth.support.RefreshTokenCookieFactory;
 import com.shiori.global.response.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,6 +11,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -24,19 +22,23 @@ public class AuthController {
     private final EmailVerificationService emailVerificationService;
     private final LoginService loginService;
     private final RefreshTokenCookieFactory refreshTokenCookieFactory;
+    private final TokenReissueService tokenReissueService;
+    private final LogoutService logoutService;
 
     public AuthController(
             SignupService signupService,
             EmailVerificationService emailVerificationService,
             LoginService loginService,
-            RefreshTokenCookieFactory refreshTokenCookieFactory
+            RefreshTokenCookieFactory refreshTokenCookieFactory,
+            TokenReissueService tokenReissueService,
+            LogoutService logoutService
     ) {
         this.signupService = signupService;
-        this.emailVerificationService =
-                emailVerificationService;
+        this.emailVerificationService = emailVerificationService;
         this.loginService = loginService;
-        this.refreshTokenCookieFactory =
-                refreshTokenCookieFactory;
+        this.refreshTokenCookieFactory = refreshTokenCookieFactory;
+        this.tokenReissueService = tokenReissueService;
+        this.logoutService = logoutService;
     }
 
     @PostMapping("/signup")
@@ -118,5 +120,45 @@ public class AuthController {
                                 result.response()
                         )
                 );
+    }
+
+    @PostMapping("/reissue")
+    public ResponseEntity<ApiResponse<TokenReissueResponse>>
+    reissue(
+            @CookieValue(
+                    name = RefreshTokenCookieFactory.COOKIE_NAME,
+                    required = false
+            )
+            String refreshToken
+    ) {
+        TokenReissueResponse response =
+                tokenReissueService.reissue(
+                        refreshToken
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(response)
+        );
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<ApiResponse<Void>> logout(
+            JwtAuthenticationToken authentication
+    ) {
+        Long userId = Long.valueOf(
+                authentication.getName()
+        );
+
+        logoutService.logout(userId);
+
+        ResponseCookie expiredCookie =
+                refreshTokenCookieFactory.delete();
+
+        return ResponseEntity.ok()
+                .header(
+                        HttpHeaders.SET_COOKIE,
+                        expiredCookie.toString()
+                )
+                .body(ApiResponse.success(null));
     }
 }

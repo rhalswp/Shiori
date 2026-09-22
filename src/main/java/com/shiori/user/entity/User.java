@@ -160,6 +160,38 @@ public class User {
         this.emotions.addAll(emotions);
     }
 
+    public void updateProfile(
+            String nickname,
+            String bio,
+            Integer monthlyGoal
+    ) {
+        if (nickname != null) {
+            this.nickname = nickname;
+        }
+
+        if (bio != null) {
+            this.bio = bio;
+        }
+
+        if (monthlyGoal != null) {
+            if (monthlyGoal < 1 || monthlyGoal > 99) {
+                throw new IllegalArgumentException(
+                        "월간 독서 목표는 1권 이상 99권 이하여야 합니다."
+                );
+            }
+
+            this.monthlyGoal = monthlyGoal;
+        }
+    }
+
+    public void updatePassword(String encodedPassword) {
+        this.password = Objects.requireNonNull(encodedPassword);
+    }
+
+    public void withdraw() {
+        this.deletedAt = OffsetDateTime.now(ZoneOffset.UTC);
+    }
+
     public Set<Genre> getGenres() {
         return Collections.unmodifiableSet(genres);
     }
