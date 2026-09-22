@@ -10,11 +10,14 @@ import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.repository.ReviewRepository;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
+import com.shiori.review.entity.Hashtag;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.OffsetDateTime;
 import java.util.Optional;
+import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -28,13 +31,24 @@ class DraftServiceTest {
     private ReviewRepository reviewRepository;
     private BookRepository bookRepository;
     private DraftService draftService;
+    private HashtagService hashtagService;
 
     @BeforeEach
     void setUp() {
         userRepository = mock(UserRepository.class);
         reviewRepository = mock(ReviewRepository.class);
         bookRepository = mock(BookRepository.class);
-        draftService = new DraftService(userRepository, reviewRepository, bookRepository);
+        hashtagService = mock(HashtagService.class);
+
+        when(hashtagService.resolve(anyList()))
+                .thenReturn(Set.of());
+
+        draftService = new DraftService(
+                userRepository,
+                reviewRepository,
+                bookRepository,
+                hashtagService
+        );
     }
 
     @Test
@@ -158,6 +172,49 @@ class DraftServiceTest {
 
         assertEquals(ErrorCode.FORBIDDEN, exception.getErrorCode());
         verifyNoInteractions(bookRepository);
+    }
+    @Test
+    void createsDraftWithHashtags() {
+        User user = mock(User.class);
+        Hashtag novel = Hashtag.create("소설");
+        Hashtag growth = Hashtag.create("성장");
+
+        when(userRepository.findById(7L))
+                .thenReturn(Optional.of(user));
+        when(hashtagService.resolve(List.of("소설", "성장")))
+                .thenReturn(Set.of(novel, growth));
+
+        when(reviewRepository.save(any(Review.class)))
+                .thenAnswer(invocation -> {
+                    Review draft = invocation.getArgument(0);
+
+                    assertEquals(
+                            Set.of(novel, growth),
+                            draft.getHashtags()
+                    );
+
+                    Review saved = mock(Review.class);
+                    when(saved.getId()).thenReturn(12L);
+                    return saved;
+                });
+
+        ReviewWriteRequest request = new ReviewWriteRequest(
+                "제목",
+                "본문",
+                null,
+                null,
+                null,
+                null,
+                List.of("소설", "성장"),
+                null,
+                null,
+                ReviewStatus.DRAFT
+        );
+
+        assertEquals(12L, draftService.create(7L, request));
+
+        verify(hashtagService)
+                .resolve(List.of("소설", "성장"));
     }
     private ReviewWriteRequest textRequest() {
         return new ReviewWriteRequest("작성 중인 제목", "작성 중인 본문", null,

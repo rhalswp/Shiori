@@ -116,6 +116,26 @@ public class Review {
         }
         this.book = book;
     }
+    /** 임시글의 해시태그를 전달받은 목록으로 교체한다. */
+    public void changeDraftHashtags(Set<Hashtag> hashtags) {
+        if (status != ReviewStatus.DRAFT) {
+            throw new IllegalStateException(
+                    "발행된 리뷰의 해시태그는 변경할 수 없습니다."
+            );
+        }
+
+        Set<Hashtag> newHashtags =
+                Objects.requireNonNull(hashtags);
+
+        if (newHashtags.size() > 10) {
+            throw new IllegalArgumentException(
+                    "해시태그는 최대 10개까지 등록할 수 있습니다."
+            );
+        }
+
+        this.hashtags.clear();
+        this.hashtags.addAll(newHashtags);
+    }
     /** 임시저장 상태에서만 리뷰 내용을 변경한다. */
     public void writeDraft(
             Book book,

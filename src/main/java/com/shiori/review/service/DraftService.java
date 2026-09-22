@@ -19,12 +19,18 @@ public class DraftService {
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
     private final BookRepository bookRepository;
+    private final HashtagService hashtagService;
 
-    public DraftService(UserRepository userRepository, ReviewRepository reviewRepository,
-                        BookRepository bookRepository) {
+    public DraftService(
+            UserRepository userRepository,
+            ReviewRepository reviewRepository,
+            BookRepository bookRepository,
+            HashtagService hashtagService
+    ) {
         this.userRepository = userRepository;
         this.reviewRepository = reviewRepository;
         this.bookRepository = bookRepository;
+        this.hashtagService = hashtagService;
     }
 
     /** 제목과 본문만 입력한 요청으로 활성 사용자의 임시글을 만든다. */
@@ -34,7 +40,6 @@ public class DraftService {
                 || request.title() != null && request.title().length() > 200
                 || request.bookId() != null || request.isbn() != null || request.rating() != null
                 || request.emotionIds() != null && !request.emotionIds().isEmpty()
-                || request.hashtags() != null && !request.hashtags().isEmpty()
                 || request.imageIds() != null && !request.imageIds().isEmpty()
                 || request.thumbnailImageId() != null) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
@@ -42,6 +47,15 @@ public class DraftService {
         User user = activeUser(userId);
         Review draft = Review.draft(user);
         draft.writeDraftText(request.title(), request.content());
+
+        draft.changeDraftHashtags(
+                hashtagService.resolve(
+                        request.hashtags() == null
+                                ? java.util.List.of()
+                                : request.hashtags()
+                )
+        );
+
         return reviewRepository.save(draft).getId();
     }
 
