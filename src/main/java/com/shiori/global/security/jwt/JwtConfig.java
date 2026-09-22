@@ -3,6 +3,7 @@ package com.shiori.global.security.jwt;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -50,9 +51,34 @@ public class JwtConfig {
     }
 
     @Bean
+    @Primary
     public JwtDecoder jwtDecoder(
             SecretKey jwtSecretKey,
             JwtProperties properties
+    ) {
+        return createDecoder(
+                jwtSecretKey,
+                properties,
+                "access"
+        );
+    }
+
+    @Bean
+    public JwtDecoder refreshTokenDecoder(
+            SecretKey jwtSecretKey,
+            JwtProperties properties
+    ) {
+        return createDecoder(
+                jwtSecretKey,
+                properties,
+                "refresh"
+        );
+    }
+
+    private JwtDecoder createDecoder(
+            SecretKey jwtSecretKey,
+            JwtProperties properties,
+            String tokenType
     ) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder
                 .withSecretKey(jwtSecretKey)
@@ -67,7 +93,7 @@ public class JwtConfig {
         OAuth2TokenValidator<Jwt> tokenTypeValidator =
                 new JwtClaimValidator<String>(
                         "token_type",
-                        "access"::equals
+                        tokenType::equals
                 );
 
         decoder.setJwtValidator(
