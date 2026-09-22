@@ -11,6 +11,8 @@ import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectResponse;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
+import software.amazon.awssdk.services.s3.model.DeleteObjectResponse;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -118,6 +120,56 @@ class S3ImageStorageTest {
 
         assertEquals(
                 "AWS S3 bucket is not configured.",
+                exception.getMessage()
+        );
+    }
+
+    @Test
+    void deletesUploadedReviewImage() {
+        String imageUrl =
+                "https://shiori-test.s3.ap-northeast-2.amazonaws.com/"
+                        + "reviews/image-id.jpg";
+
+        when(s3Client.deleteObject(
+                any(DeleteObjectRequest.class)
+        )).thenReturn(
+                DeleteObjectResponse.builder().build()
+        );
+
+        imageStorage.delete(imageUrl);
+
+        ArgumentCaptor<DeleteObjectRequest> requestCaptor =
+                ArgumentCaptor.forClass(
+                        DeleteObjectRequest.class
+                );
+
+        verify(s3Client).deleteObject(
+                requestCaptor.capture()
+        );
+
+        DeleteObjectRequest request =
+                requestCaptor.getValue();
+
+        assertEquals("shiori-test", request.bucket());
+        assertEquals(
+                "reviews/image-id.jpg",
+                request.key()
+        );
+    }
+
+    @Test
+    void rejectsImageUrlFromDifferentBucket() {
+        String imageUrl =
+                "https://other-bucket.s3.ap-northeast-2.amazonaws.com/"
+                        + "reviews/image-id.jpg";
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class,
+                () -> imageStorage.delete(imageUrl)
+        );
+
+        assertEquals(
+                "S3 이미지 주소가 올바르지 않습니다.",
                 exception.getMessage()
         );
     }

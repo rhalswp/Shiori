@@ -6,9 +6,11 @@ import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 
 import java.io.IOException;
 import java.util.UUID;
+import java.net.URI;
 
 @Component
 public class S3ImageStorage implements ImageStorage {
@@ -67,6 +69,59 @@ public class S3ImageStorage implements ImageStorage {
                 + properties.region()
                 + ".amazonaws.com/"
                 + key;
+    }
+
+    @Override
+    public void delete(String imageUrl) {
+        if (imageUrl == null || imageUrl.isBlank()) {
+            throw new IllegalArgumentException(
+                    "S3 이미지 주소가 필요합니다."
+            );
+        }
+
+        String expectedHost = properties.bucket()
+                + ".s3."
+                + properties.region()
+                + ".amazonaws.com";
+
+        URI uri;
+
+        try {
+            uri = URI.create(imageUrl);
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException(
+                    "S3 이미지 주소가 올바르지 않습니다.",
+                    exception
+            );
+        }
+
+        if (!expectedHost.equalsIgnoreCase(uri.getHost())) {
+            throw new IllegalArgumentException(
+                    "S3 이미지 주소가 올바르지 않습니다."
+            );
+        }
+
+        String path = uri.getPath();
+
+        if (path == null
+                || path.length() <= 1
+                || !path.substring(1).startsWith(
+                DIRECTORY + "/"
+        )) {
+            throw new IllegalArgumentException(
+                    "S3 이미지 주소가 올바르지 않습니다."
+            );
+        }
+
+        String key = path.substring(1);
+
+        DeleteObjectRequest request =
+                DeleteObjectRequest.builder()
+                        .bucket(properties.bucket())
+                        .key(key)
+                        .build();
+
+        s3Client.deleteObject(request);
     }
 
     private String findExtension(String contentType) {
