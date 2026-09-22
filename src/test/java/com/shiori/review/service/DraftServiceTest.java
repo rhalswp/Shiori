@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.OffsetDateTime;
 import java.util.Optional;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -28,13 +29,22 @@ class DraftServiceTest {
     private ReviewRepository reviewRepository;
     private BookRepository bookRepository;
     private DraftService draftService;
+    private ImageAttachService imageService;
+
 
     @BeforeEach
     void setUp() {
         userRepository = mock(UserRepository.class);
         reviewRepository = mock(ReviewRepository.class);
         bookRepository = mock(BookRepository.class);
-        draftService = new DraftService(userRepository, reviewRepository, bookRepository);
+        imageService = mock(ImageAttachService.class);
+
+        draftService = new DraftService(
+                userRepository,
+                reviewRepository,
+                bookRepository,
+                imageService
+        );
     }
 
     @Test
@@ -158,6 +168,42 @@ class DraftServiceTest {
 
         assertEquals(ErrorCode.FORBIDDEN, exception.getErrorCode());
         verifyNoInteractions(bookRepository);
+    }
+    @Test
+    void createsDraftWithImages() {
+        User user = mock(User.class);
+        Review saved = mock(Review.class);
+
+        ReviewWriteRequest request =
+                new ReviewWriteRequest(
+                        "이미지가 있는 제목",
+                        "이미지가 있는 본문",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        List.of(30L, 31L),
+                        31L,
+                        ReviewStatus.DRAFT
+                );
+
+        when(userRepository.findById(7L))
+                .thenReturn(Optional.of(user));
+        when(reviewRepository.save(any(Review.class)))
+                .thenReturn(saved);
+        when(saved.getId()).thenReturn(12L);
+
+        Long reviewId = draftService.create(7L, request);
+
+        assertEquals(12L, reviewId);
+
+        verify(imageService).attach(
+                7L,
+                saved,
+                List.of(30L, 31L),
+                31L
+        );
     }
     private ReviewWriteRequest textRequest() {
         return new ReviewWriteRequest("작성 중인 제목", "작성 중인 본문", null,
