@@ -16,6 +16,10 @@ public enum ErrorCode {
             HttpStatus.CONFLICT,
             "이미 사용 중인 닉네임입니다."
     ),
+    USER_NOT_FOUND(
+            HttpStatus.NOT_FOUND,
+            "사용자를 찾을 수 없습니다."
+    ),
     EMAIL_NOT_VERIFIED(
             HttpStatus.BAD_REQUEST,
             "이메일 인증이 필요합니다."
@@ -32,6 +36,10 @@ public enum ErrorCode {
             HttpStatus.UNAUTHORIZED,
             "이메일 또는 비밀번호가 올바르지 않습니다."
     ),
+    PASSWORD_MISMATCH(
+            HttpStatus.BAD_REQUEST,
+            "현재 비밀번호가 일치하지 않습니다."
+    ),
     SOCIAL_ACCOUNT_ONLY(
             HttpStatus.BAD_REQUEST,
             "소셜 로그인으로 가입한 계정입니다."
@@ -43,6 +51,14 @@ public enum ErrorCode {
     FORBIDDEN(
             HttpStatus.FORBIDDEN,
             "접근 권한이 없습니다."
+    ),
+    REVIEW_NOT_FOUND(
+            HttpStatus.NOT_FOUND,
+            "리뷰를 찾을 수 없습니다."
+    ),
+    BOOK_NOT_FOUND(
+            HttpStatus.NOT_FOUND,
+            "도서를 찾을 수 없습니다."
     ),
     RESOURCE_DELETED(
             HttpStatus.GONE,
