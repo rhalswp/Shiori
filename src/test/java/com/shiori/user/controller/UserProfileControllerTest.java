@@ -1,5 +1,6 @@
 package com.shiori.user.controller;
 
+import com.shiori.auth.dto.response.NicknameCheckResponse;
 import com.shiori.user.dto.request.UpdateMyProfileRequest;
 import com.shiori.user.dto.response.MyProfileResponse;
 import com.shiori.user.dto.response.PreferenceResponse;
@@ -70,6 +71,31 @@ class UserProfileControllerTest {
     @AfterEach
     void clearJwt() {
         SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void checksNicknameByUserId() throws Exception {
+        when(userProfileService.checkNickname(
+                USER_ID,
+                "newReader"
+        )).thenReturn(
+                new NicknameCheckResponse(
+                        true
+                )
+        );
+
+        mockMvc.perform(
+                        get("/api/v1/users/me/nickname/check")
+                                .param("nickname", "newReader")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.available").value(true))
+                .andExpect(jsonPath("$.data.message")
+                        .value("사용 가능합니다."));
+
+        verify(userProfileService)
+                .checkNickname(USER_ID, "newReader");
     }
 
     @Test

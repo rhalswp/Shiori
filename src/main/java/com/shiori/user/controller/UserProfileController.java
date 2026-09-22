@@ -13,6 +13,9 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import com.shiori.auth.dto.request.NicknameCheckRequest;
+import com.shiori.auth.dto.response.NicknameCheckResponse;
+import org.springframework.web.bind.annotation.ModelAttribute;
 
 @RestController
 @RequestMapping("/api/v1/users")
@@ -24,6 +27,25 @@ public class UserProfileController {
             UserProfileService userProfileService
     ) {
         this.userProfileService = userProfileService;
+    }
+
+    @GetMapping("/me/nickname/check")
+    public ResponseEntity<ApiResponse<NicknameCheckResponse>>
+    checkNickname(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @ModelAttribute NicknameCheckRequest request
+    ) {
+        Long userId = Long.parseLong(jwt.getSubject());
+
+        NicknameCheckResponse response =
+                userProfileService.checkNickname(
+                        userId,
+                        request.nickname()
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(response)
+        );
     }
 
     @GetMapping("/me")
