@@ -5,10 +5,12 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
+
 @Component
 public class RefreshTokenCookieFactory {
 
-    private static final String COOKIE_NAME =
+    public static final String COOKIE_NAME =
             "refreshToken";
 
     private final JwtProperties jwtProperties;
@@ -34,6 +36,17 @@ public class RefreshTokenCookieFactory {
                         jwtProperties
                                 .refreshTokenExpiration()
                 )
+                .build();
+    }
+
+    public ResponseCookie delete() {
+        return ResponseCookie
+                .from(COOKIE_NAME, "")
+                .httpOnly(true)
+                .secure(secure)
+                .sameSite("Lax")
+                .path("/api/v1/auth")
+                .maxAge(Duration.ZERO)
                 .build();
     }
 }
