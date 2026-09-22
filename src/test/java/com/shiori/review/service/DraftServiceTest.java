@@ -159,6 +159,54 @@ class DraftServiceTest {
         assertEquals(ErrorCode.FORBIDDEN, exception.getErrorCode());
         verifyNoInteractions(bookRepository);
     }
+    @Test
+    void updatesOwnDraftRating() {
+        User author = mock(User.class);
+        when(author.getId()).thenReturn(7L);
+
+        Review draft = Review.draft(author);
+
+        when(userRepository.findById(7L))
+                .thenReturn(Optional.of(author));
+        when(reviewRepository.findById(12L))
+                .thenReturn(Optional.of(draft));
+
+        draftService.updateRating(7L, 12L, (short) 9);
+
+        assertEquals((short) 9, draft.getRating());
+
+        draftService.updateRating(7L, 12L, null);
+
+        assertNull(draft.getRating());
+    }
+
+    @Test
+    void rejectsInvalidDraftRating() {
+        User author = mock(User.class);
+        when(author.getId()).thenReturn(7L);
+
+        Review draft = Review.draft(author);
+
+        when(userRepository.findById(7L))
+                .thenReturn(Optional.of(author));
+        when(reviewRepository.findById(12L))
+                .thenReturn(Optional.of(draft));
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> draftService.updateRating(
+                        7L,
+                        12L,
+                        (short) 11
+                )
+        );
+
+        assertEquals(
+                ErrorCode.INVALID_INPUT,
+                exception.getErrorCode()
+        );
+        assertNull(draft.getRating());
+    }
     private ReviewWriteRequest textRequest() {
         return new ReviewWriteRequest("작성 중인 제목", "작성 중인 본문", null,
                 null, null, null, null, null, null, ReviewStatus.DRAFT);

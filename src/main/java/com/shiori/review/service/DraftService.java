@@ -67,6 +67,22 @@ public class DraftService {
         review.changeDraftBook(book);
     }
 
+    /** 작성자 본인의 임시글 별점을 변경하거나 선택을 해제한다. */
+    @Transactional
+    public void updateRating(
+            Long userId,
+            Long reviewId,
+            Short rating
+    ) {
+        Review review = ownDraft(userId, reviewId);
+
+        if (rating != null && (rating < 1 || rating > 10)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+
+        review.changeDraftRating(rating);
+    }
+
     private Review ownDraft(Long userId, Long reviewId) {
         User user = activeUser(userId);
         Review review = reviewRepository.findById(reviewId)
