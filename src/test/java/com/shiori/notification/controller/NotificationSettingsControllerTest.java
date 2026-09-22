@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 class NotificationSettingsControllerTest {
 
-    private static final String EMAIL = "test@example.com";
+    private static final Long USER_ID = 1L;
 
     @Autowired
     private MockMvc mockMvc;
@@ -40,13 +40,13 @@ class NotificationSettingsControllerTest {
 
     @Test
     void getsNotificationSettings() throws Exception {
-        when(notificationSettingsService.getNotificationSettings(EMAIL))
+        when(notificationSettingsService.getNotificationSettings(USER_ID))
                 .thenReturn(settingsResponse());
 
         mockMvc.perform(
                         get("/api/v1/users/me/notification-settings")
                                 .with(jwt().jwt(token ->
-                                        token.subject(EMAIL)
+                                        token.subject(USER_ID.toString())
                                 ))
                 )
                 .andExpect(status().isOk())
@@ -59,14 +59,14 @@ class NotificationSettingsControllerTest {
                 .andExpect(jsonPath("$.error").value(nullValue()));
 
         verify(notificationSettingsService)
-                .getNotificationSettings(EMAIL);
+                .getNotificationSettings(USER_ID);
     }
 
     @Test
     void updatesNotificationSettings() throws Exception {
         when(
                 notificationSettingsService.updateNotificationSettings(
-                        eq(EMAIL),
+                        eq(USER_ID),
                         any(UpdateNotificationSettingsRequest.class)
                 )
         ).thenReturn(
@@ -82,7 +82,7 @@ class NotificationSettingsControllerTest {
         mockMvc.perform(
                         patch("/api/v1/users/me/notification-settings")
                                 .with(jwt().jwt(token ->
-                                        token.subject(EMAIL)
+                                        token.subject(USER_ID.toString())
                                 ))
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
@@ -103,7 +103,7 @@ class NotificationSettingsControllerTest {
 
         verify(notificationSettingsService)
                 .updateNotificationSettings(
-                        eq(EMAIL),
+                        eq(USER_ID),
                         any(UpdateNotificationSettingsRequest.class)
                 );
     }

@@ -32,9 +32,11 @@ public class NotificationSettingsController {
             > getNotificationSettings(
             @AuthenticationPrincipal Jwt jwt
     ) {
+        Long userId = Long.parseLong(jwt.getSubject());
+
         NotificationSettingsResponse response =
                 notificationSettingsService.getNotificationSettings(
-                        jwt.getSubject()
+                        userId
                 );
 
         return ResponseEntity.ok(
@@ -49,9 +51,11 @@ public class NotificationSettingsController {
             @AuthenticationPrincipal Jwt jwt,
             @RequestBody UpdateNotificationSettingsRequest request
     ) {
+        Long userId = Long.parseLong(jwt.getSubject());
+
         NotificationSettingsResponse response =
                 notificationSettingsService.updateNotificationSettings(
-                        jwt.getSubject(),
+                        userId,
                         request
                 );
 

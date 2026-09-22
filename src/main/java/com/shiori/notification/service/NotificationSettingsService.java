@@ -29,9 +29,9 @@ public class NotificationSettingsService {
 
     @Transactional
     public NotificationSettingsResponse getNotificationSettings(
-            String email
+            Long userId
     ) {
-        User user = findActiveUser(email);
+        User user = findActiveUser(userId);
         NotificationSettings settings = findSettings(user);
 
         return NotificationSettingsResponse.from(settings);
@@ -39,10 +39,10 @@ public class NotificationSettingsService {
 
     @Transactional
     public NotificationSettingsResponse updateNotificationSettings(
-            String email,
+            Long userId,
             UpdateNotificationSettingsRequest request
     ) {
-        User user = findActiveUser(email);
+        User user = findActiveUser(userId);
         NotificationSettings settings = findSettings(user);
 
         settings.update(
@@ -56,9 +56,9 @@ public class NotificationSettingsService {
         return NotificationSettingsResponse.from(settings);
     }
 
-    private User findActiveUser(String email) {
+    private User findActiveUser(Long userId) {
         return userRepository
-                .findByEmailAndDeletedAtIsNull(email)
+                .findByIdAndDeletedAtIsNull(userId)
                 .orElseThrow(
                         () -> new BusinessException(
                                 ErrorCode.USER_NOT_FOUND
