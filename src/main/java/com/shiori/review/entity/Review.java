@@ -116,6 +116,22 @@ public class Review {
         }
         this.book = book;
     }
+    /** 임시글의 별점을 변경하거나 선택을 해제한다. */
+    public void changeDraftRating(Short rating) {
+        if (status != ReviewStatus.DRAFT) {
+            throw new IllegalStateException(
+                    "발행된 리뷰의 별점은 변경할 수 없습니다."
+            );
+        }
+
+        if (rating != null && (rating < 1 || rating > 10)) {
+            throw new IllegalArgumentException(
+                    "별점은 1점 이상 10점 이하여야 합니다."
+            );
+        }
+
+        this.rating = rating;
+    }
     /** 임시저장 상태에서만 리뷰 내용을 변경한다. */
     public void writeDraft(
             Book book,
