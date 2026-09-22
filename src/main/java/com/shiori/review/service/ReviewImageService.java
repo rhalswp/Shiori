@@ -14,6 +14,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.ArrayList;
 
 @Service
 public class ReviewImageService {
@@ -43,9 +44,6 @@ public class ReviewImageService {
         this.imageStorage = imageStorage;
     }
 
-    /**
-     * 모든 파일을 먼저 검증한 뒤 S3 업로드와 DB 저장을 수행한다.
-     */
     @Transactional
     public List<ImageUploadResult> uploadImages(
             Long userId,
@@ -54,9 +52,34 @@ public class ReviewImageService {
         User user = findActiveUser(userId);
         validateFiles(files);
 
-        return files.stream()
-                .map(file -> uploadImage(user, file))
-                .toList();
+        List<String> uploadedUrls = new ArrayList<>();
+        List<ImageUploadResult> results = new ArrayList<>();
+
+        try {
+            for (MultipartFile file : files) {
+                results.add(
+                        uploadImage(
+                                user,
+                                file,
+                                uploadedUrls
+                        )
+                );
+            }
+
+            /*
+             * DB 오류를 트랜잭션 종료 시점까지 미루지 않고
+             * 보상 삭제가 가능한 try 블록 안에서 확인한다.
+             */
+            imageRepository.flush();
+
+            return List.copyOf(results);
+        } catch (RuntimeException exception) {
+            deleteUploadedImages(
+                    uploadedUrls,
+                    exception
+            );
+            throw exception;
+        }
     }
 
     private User findActiveUser(Long userId) {
@@ -114,9 +137,11 @@ public class ReviewImageService {
 
     private ImageUploadResult uploadImage(
             User user,
-            MultipartFile file
+            MultipartFile file,
+            List<String> uploadedUrls
     ) {
         String imageUrl = imageStorage.upload(file);
+        uploadedUrls.add(imageUrl);
 
         ReviewImage image = imageRepository.save(
                 ReviewImage.uploaded(user, imageUrl)
@@ -133,5 +158,23 @@ public class ReviewImageService {
                 ErrorCode.INVALID_INPUT,
                 Map.of("files", message)
         );
+    }
+    private void deleteUploadedImages(
+            List<String> uploadedUrls,
+            RuntimeException originalException
+    ) {
+        for (String imageUrl : uploadedUrls) {
+            try {
+                imageStorage.delete(imageUrl);
+            } catch (RuntimeException cleanupException) {
+                /*
+                 * 삭제 실패가 원래 업로드·DB 오류를 가리지 않도록
+                 * 보조 예외로 기록한다.
+                 */
+                originalException.addSuppressed(
+                        cleanupException
+                );
+            }
+        }
     }
 }
