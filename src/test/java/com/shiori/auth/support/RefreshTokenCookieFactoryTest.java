@@ -42,4 +42,38 @@ class RefreshTokenCookieFactoryTest {
         assertThat(cookie.getMaxAge())
                 .isEqualTo(Duration.ofDays(14));
     }
+
+    @Test
+    void createsExpiredCookieForLogout() {
+        JwtProperties jwtProperties =
+                new JwtProperties(
+                        "test-secret",
+                        "shiori-test",
+                        Duration.ofMinutes(30),
+                        Duration.ofDays(14)
+                );
+
+        RefreshTokenCookieFactory factory =
+                new RefreshTokenCookieFactory(
+                        jwtProperties,
+                        false
+                );
+
+        ResponseCookie cookie = factory.delete();
+
+        assertThat(cookie.getName())
+                .isEqualTo("refreshToken");
+        assertThat(cookie.getValue())
+                .isEmpty();
+        assertThat(cookie.isHttpOnly())
+                .isTrue();
+        assertThat(cookie.isSecure())
+                .isFalse();
+        assertThat(cookie.getSameSite())
+                .isEqualTo("Lax");
+        assertThat(cookie.getPath())
+                .isEqualTo("/api/v1/auth");
+        assertThat(cookie.getMaxAge())
+                .isZero();
+    }
 }

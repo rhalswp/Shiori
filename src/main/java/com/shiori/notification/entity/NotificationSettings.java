@@ -9,6 +9,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.MapsId;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.AccessLevel;
 import lombok.Getter;
 
@@ -18,6 +19,10 @@ import java.util.Objects;
 @Entity
 @Table(name = "notification_settings")
 public class NotificationSettings {
+
+    @Version
+    @Column(nullable = false)
+    private Long version;
 
     @Id
     @Column(name = "user_id")
@@ -83,4 +88,5 @@ public class NotificationSettings {
             this.newReviewEnabled = newReviewEnabled;
         }
     }
+
 }

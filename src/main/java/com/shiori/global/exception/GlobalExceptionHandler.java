@@ -4,6 +4,7 @@ import com.shiori.global.response.ApiError;
 import com.shiori.global.response.ApiResponse;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
+import jakarta.persistence.OptimisticLockException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -14,6 +15,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import com.shiori.user.entity.User;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -30,6 +33,35 @@ public class GlobalExceptionHandler {
     private static final String USERS_NICKNAME_CONSTRAINT =
             "ux_users_nickname";
 
+    @ExceptionHandler({
+            OptimisticLockException.class,
+            ObjectOptimisticLockingFailureException.class
+    })
+    public ResponseEntity<ApiResponse<Void>>
+    handleOptimisticLockingFailure(
+            Exception exception
+    ) {
+        return createErrorResponse(
+                resolveOptimisticLockErrorCode(exception),
+                null
+        );
+    }
+
+    private ErrorCode resolveOptimisticLockErrorCode(
+            Exception exception
+    ) {
+        if (exception instanceof ObjectOptimisticLockingFailureException lockingException
+                && User.class.equals(lockingException.getPersistentClass())) {
+            return ErrorCode.PROFILE_OPTIMISTIC_LOCK_CONFLICT;
+        }
+
+        if (exception instanceof OptimisticLockException optimisticLockException
+                && optimisticLockException.getEntity() instanceof User) {
+            return ErrorCode.PROFILE_OPTIMISTIC_LOCK_CONFLICT;
+        }
+
+        return ErrorCode.OPTIMISTIC_LOCK_CONFLICT;
+    }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiResponse<Void>>
