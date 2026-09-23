@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import com.shiori.user.entity.User;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -41,9 +42,25 @@ public class GlobalExceptionHandler {
             Exception exception
     ) {
         return createErrorResponse(
-                ErrorCode.OPTIMISTIC_LOCK_CONFLICT,
+                resolveOptimisticLockErrorCode(exception),
                 null
         );
+    }
+
+    private ErrorCode resolveOptimisticLockErrorCode(
+            Exception exception
+    ) {
+        if (exception instanceof ObjectOptimisticLockingFailureException lockingException
+                && User.class.equals(lockingException.getPersistentClass())) {
+            return ErrorCode.PROFILE_OPTIMISTIC_LOCK_CONFLICT;
+        }
+
+        if (exception instanceof OptimisticLockException optimisticLockException
+                && optimisticLockException.getEntity() instanceof User) {
+            return ErrorCode.PROFILE_OPTIMISTIC_LOCK_CONFLICT;
+        }
+
+        return ErrorCode.OPTIMISTIC_LOCK_CONFLICT;
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
