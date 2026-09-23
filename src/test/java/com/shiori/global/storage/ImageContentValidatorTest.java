@@ -82,11 +82,41 @@ class ImageContentValidatorTest {
                         .hasNext()
         );
     }
+    @Test
+    void acceptsPortraitFhdImage() throws IOException {
+        MockMultipartFile file = new MockMultipartFile(
+                "files",
+                "portrait.png",
+                "image/png",
+                createPng(1080, 1920)
+        );
+
+        assertTrue(validator.isValid(file));
+    }
+
+    @Test
+    void rejectsOversizedImage() throws IOException {
+        MockMultipartFile file = new MockMultipartFile(
+                "files",
+                "oversized.png",
+                "image/png",
+                createPng(1921, 1080)
+        );
+
+        assertFalse(validator.isValid(file));
+    }
 
     private byte[] createPng() throws IOException {
+        return createPng(2, 2);
+    }
+
+    private byte[] createPng(
+            int width,
+            int height
+    ) throws IOException {
         BufferedImage image = new BufferedImage(
-                2,
-                2,
+                width,
+                height,
                 BufferedImage.TYPE_INT_RGB
         );
 

@@ -15,6 +15,11 @@ import java.util.Map;
 @Component
 public class ImageContentValidator {
 
+    private static final int MAX_LONG_SIDE = 1920;
+    private static final int MAX_SHORT_SIDE = 1080;
+    private static final long MAX_PIXEL_COUNT =
+            1920L * 1080L;
+
     private static final Map<String, String> EXPECTED_FORMATS =
             Map.of(
                     "image/jpeg", "JPEG",
@@ -57,16 +62,38 @@ public class ImageContentValidator {
 
                 reader.setInput(imageInput, true, true);
 
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+
+                if (!hasAllowedDimensions(width, height)) {
+                    return false;
+                }
+
                 BufferedImage image = reader.read(0);
 
-                return image != null
-                        && image.getWidth() > 0
-                        && image.getHeight() > 0;
+                return image != null;
             } finally {
                 reader.dispose();
             }
         } catch (IOException | RuntimeException exception) {
             return false;
         }
+    }
+
+    private boolean hasAllowedDimensions(
+            int width,
+            int height
+    ) {
+        if (width <= 0 || height <= 0) {
+            return false;
+        }
+
+        int longSide = Math.max(width, height);
+        int shortSide = Math.min(width, height);
+        long pixelCount = (long) width * height;
+
+        return longSide <= MAX_LONG_SIDE
+                && shortSide <= MAX_SHORT_SIDE
+                && pixelCount <= MAX_PIXEL_COUNT;
     }
 }
