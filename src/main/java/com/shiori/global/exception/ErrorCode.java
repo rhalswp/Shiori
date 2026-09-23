@@ -8,6 +8,10 @@ public enum ErrorCode {
             HttpStatus.BAD_REQUEST,
             "입력값을 확인해 주세요."
     ),
+    OPTIMISTIC_LOCK_CONFLICT(
+            HttpStatus.CONFLICT,
+            "다른 기기에서 설정이 변경되었습니다. 다시 시도해 주세요."
+    ),
     DUPLICATE_EMAIL(
             HttpStatus.CONFLICT,
             "이미 사용 중인 이메일입니다."
@@ -51,6 +55,14 @@ public enum ErrorCode {
     FORBIDDEN(
             HttpStatus.FORBIDDEN,
             "접근 권한이 없습니다."
+    ),
+    REVIEW_NOT_FOUND(
+            HttpStatus.NOT_FOUND,
+            "리뷰를 찾을 수 없습니다."
+    ),
+    BOOK_NOT_FOUND(
+            HttpStatus.NOT_FOUND,
+            "도서를 찾을 수 없습니다."
     ),
     RESOURCE_DELETED(
             HttpStatus.GONE,

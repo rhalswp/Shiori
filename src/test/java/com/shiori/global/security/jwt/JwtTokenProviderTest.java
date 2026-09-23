@@ -23,6 +23,7 @@ class JwtTokenProviderTest {
     private JwtTokenProvider tokenProvider;
     private JwtDecoder jwtDecoder;
     private JwtProperties properties;
+    private JwtDecoder refreshTokenDecoder;
 
     @BeforeEach
     void setUp() {
@@ -43,6 +44,11 @@ class JwtTokenProviderTest {
         JwtEncoder jwtEncoder = jwtConfig.jwtEncoder(secretKey);
 
         jwtDecoder = jwtConfig.jwtDecoder(secretKey, properties);
+        refreshTokenDecoder =
+                jwtConfig.refreshTokenDecoder(
+                        secretKey,
+                        properties
+                );
         tokenProvider = new JwtTokenProvider(jwtEncoder, properties);
     }
 
@@ -87,6 +93,39 @@ class JwtTokenProviderTest {
 
         assertThatThrownBy(
                 () -> jwtDecoder.decode(refreshToken)
+        ).isInstanceOf(JwtValidationException.class);
+    }
+
+    @Test
+    void validatesRefreshTokenWithRefreshTokenDecoder() {
+        String refreshToken =
+                tokenProvider.createRefreshToken("1");
+
+        Jwt jwt = refreshTokenDecoder.decode(refreshToken);
+
+        assertThat(jwt.getSubject()).isEqualTo("1");
+        assertThat(jwt.getClaimAsString("token_type"))
+                .isEqualTo("refresh");
+        assertThat(jwt.getExpiresAt())
+                .isEqualTo(
+                        jwt.getIssuedAt()
+                                .plus(
+                                        properties
+                                                .refreshTokenExpiration()
+                                )
+                );
+    }
+
+    @Test
+    void rejectsAccessTokenAsRefreshToken() {
+        String accessToken =
+                tokenProvider.createAccessToken(
+                        "1",
+                        "USER"
+                );
+
+        assertThatThrownBy(
+                () -> refreshTokenDecoder.decode(accessToken)
         ).isInstanceOf(JwtValidationException.class);
     }
 }
