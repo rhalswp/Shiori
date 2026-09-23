@@ -19,17 +19,15 @@ public class DraftService {
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
     private final BookRepository bookRepository;
+    private final ImageAttachService imageService;
     private final HashtagService hashtagService;
 
-    public DraftService(
-            UserRepository userRepository,
-            ReviewRepository reviewRepository,
-            BookRepository bookRepository,
-            HashtagService hashtagService
-    ) {
+    public DraftService(UserRepository userRepository, ReviewRepository reviewRepository,
+                        BookRepository bookRepository, ImageAttachService imageService, HashtagService hashtagService) {
         this.userRepository = userRepository;
         this.reviewRepository = reviewRepository;
         this.bookRepository = bookRepository;
+        this.imageService = imageService;
         this.hashtagService = hashtagService;
     }
 
@@ -39,14 +37,16 @@ public class DraftService {
         if (request == null || request.status() != ReviewStatus.DRAFT
                 || request.title() != null && request.title().length() > 200
                 || request.bookId() != null || request.isbn() != null || request.rating() != null
-                || request.emotionIds() != null && !request.emotionIds().isEmpty()
-                || request.imageIds() != null && !request.imageIds().isEmpty()
-                || request.thumbnailImageId() != null) {
+                || request.emotionIds() != null && !request.emotionIds().isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
         User user = activeUser(userId);
         Review draft = Review.draft(user);
-        draft.writeDraftText(request.title(), request.content());
+
+        draft.writeDraftText(
+                request.title(),
+                request.content()
+        );
 
         draft.changeDraftHashtags(
                 hashtagService.resolve(
@@ -56,7 +56,16 @@ public class DraftService {
                 )
         );
 
-        return reviewRepository.save(draft).getId();
+        Review saved = reviewRepository.save(draft);
+
+        imageService.attach(
+                userId,
+                saved,
+                request.imageIds(),
+                request.thumbnailImageId()
+        );
+
+        return saved.getId();
     }
 
     /** 작성자 본인의 임시글에서 제목과 본문만 수정한다. */
