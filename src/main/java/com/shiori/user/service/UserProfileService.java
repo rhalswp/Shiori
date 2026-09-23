@@ -64,7 +64,7 @@ public class UserProfileService {
     ) {
         User user = findActiveUser(userId);
 
-        validateNickname(user, request.nickname());
+        validateNickname(userId, user, request.nickname());
 
         if (request.genreIds() != null) {
             user.selectGenres(findGenres(request.genreIds()));
@@ -93,7 +93,7 @@ public class UserProfileService {
                 );
     }
 
-    private void validateNickname(User user, String nickname) {
+    private void validateNickname(Long userId, User user, String nickname) {
         if (nickname == null) {
             return;
         }
@@ -111,7 +111,7 @@ public class UserProfileService {
 
         if (userRepository.existsByNicknameAndIdNot(
                 nickname,
-                user.getId()
+                userId
         )) {
             throw new BusinessException(
                     ErrorCode.DUPLICATE_NICKNAME,

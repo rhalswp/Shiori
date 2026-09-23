@@ -12,6 +12,10 @@ public enum ErrorCode {
             HttpStatus.CONFLICT,
             "다른 기기에서 설정이 변경되었습니다. 다시 시도해 주세요."
     ),
+    PROFILE_OPTIMISTIC_LOCK_CONFLICT(
+            HttpStatus.CONFLICT,
+            "다른 기기에서 프로필이 변경되었습니다. 다시 시도해 주세요."
+    ),
     DUPLICATE_EMAIL(
             HttpStatus.CONFLICT,
             "이미 사용 중인 이메일입니다."

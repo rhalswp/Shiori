@@ -6,6 +6,9 @@ import com.shiori.genre.repository.GenreRepository;
 import com.shiori.user.entity.Gender;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
+import com.shiori.global.exception.BusinessException;
+import com.shiori.global.exception.ErrorCode;
+import com.shiori.user.dto.request.UpdateMyProfileRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -18,6 +21,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -108,5 +112,83 @@ class UserProfileServiceTest {
 
         verify(userRepository)
                 .existsByNicknameAndIdNot("alreadyUsed", USER_ID);
+    }
+
+    @Test
+    void updatesProfileFields() {
+        UpdateMyProfileRequest request =
+                new UpdateMyProfileRequest(
+                        "newReader",
+                        "책을 좋아하는 사람",
+                        20,
+                        null,
+                        null
+                );
+
+        userProfileService.updateMyProfile(
+                USER_ID,
+                request
+        );
+
+        assertEquals("newReader", user.getNickname());
+        assertEquals("책을 좋아하는 사람", user.getBio());
+        assertEquals(20, user.getMonthlyGoal());
+    }
+
+    @Test
+    void rejectsBlankNicknameWhenUpdatingProfile() {
+        UpdateMyProfileRequest request =
+                new UpdateMyProfileRequest(
+                        "   ",
+                        null,
+                        null,
+                        null,
+                        null
+                );
+
+        BusinessException exception =
+                assertThrows(
+                        BusinessException.class,
+                        () -> userProfileService.updateMyProfile(
+                                USER_ID,
+                                request
+                        )
+                );
+
+        assertEquals(
+                ErrorCode.INVALID_INPUT,
+                exception.getErrorCode()
+        );
+    }
+
+    @Test
+    void rejectsDuplicateNicknameWhenUpdatingProfile() {
+        when(userRepository.existsByNicknameAndIdNot(
+                "alreadyUsed",
+                USER_ID
+        )).thenReturn(true);
+
+        UpdateMyProfileRequest request =
+                new UpdateMyProfileRequest(
+                        "alreadyUsed",
+                        null,
+                        null,
+                        null,
+                        null
+                );
+
+        BusinessException exception =
+                assertThrows(
+                        BusinessException.class,
+                        () -> userProfileService.updateMyProfile(
+                                USER_ID,
+                                request
+                        )
+                );
+
+        assertEquals(
+                ErrorCode.DUPLICATE_NICKNAME,
+                exception.getErrorCode()
+        );
     }
 }
