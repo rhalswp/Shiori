@@ -13,7 +13,6 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -32,34 +31,42 @@ class HashtagServiceTest {
     }
 
     @Test
-    void reusesAndCreatesHashtags() {
-        Hashtag existing = Hashtag.create("소설");
+    void resolvesHashtagsByName() {
+        Hashtag novel = Hashtag.create("소설");
+        Hashtag growth = Hashtag.create("성장");
 
         when(hashtagRepository.findAllByNameIn(
                 Set.of("소설", "성장")
-        )).thenReturn(List.of(existing));
-
-        when(hashtagRepository.saveAll(anyList()))
-                .thenAnswer(invocation -> invocation.getArgument(0));
+        )).thenReturn(
+                List.of(novel, growth)
+        );
 
         Set<Hashtag> result = hashtagService.resolve(
                 List.of("#소설", " 성장 ", "소설")
         );
 
         assertEquals(2, result.size());
+
         assertEquals(
                 Set.of("소설", "성장"),
                 result.stream()
                         .map(Hashtag::getName)
-                        .collect(java.util.stream.Collectors.toSet())
+                        .collect(
+                                java.util.stream.Collectors.toSet()
+                        )
         );
 
         verify(hashtagRepository)
-                .findAllByNameIn(Set.of("소설", "성장"));
-        verify(hashtagRepository)
-                .saveAll(anyList());
-    }
+                .insertIfAbsent("소설");
 
+        verify(hashtagRepository)
+                .insertIfAbsent("성장");
+
+        verify(hashtagRepository)
+                .findAllByNameIn(
+                        Set.of("소설", "성장")
+                );
+    }
     @Test
     void returnsEmptyForNoNames() {
         Set<Hashtag> result = hashtagService.resolve(List.of());

@@ -57,4 +57,28 @@ class HashtagRepositoryTest {
                         .isPresent()
         );
     }
+    @Test
+    void insertsHashtagOnce() {
+        String name = "동시성-"
+                + UUID.randomUUID()
+                .toString()
+                .substring(0, 8);
+
+        int first =
+                hashtagRepository.insertIfAbsent(name);
+
+        int second =
+                hashtagRepository.insertIfAbsent(name);
+
+        assertEquals(1, first);
+        assertEquals(0, second);
+
+        List<Hashtag> found =
+                hashtagRepository.findAllByNameIn(
+                        Set.of(name)
+                );
+
+        assertEquals(1, found.size());
+        assertEquals(name, found.getFirst().getName());
+    }
 }
