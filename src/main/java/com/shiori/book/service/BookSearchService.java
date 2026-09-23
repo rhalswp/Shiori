@@ -8,28 +8,22 @@ import com.shiori.book.external.NationalLibraryClient;
 import com.shiori.book.repository.BookRepository;
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class BookSearchService {
 
     private final NationalLibraryClient libraryClient;
     private final BookRepository bookRepository;
 
-    public BookSearchService(
-            NationalLibraryClient libraryClient,
-            BookRepository bookRepository
-    ) {
-        this.libraryClient = libraryClient;
-        this.bookRepository = bookRepository;
-    }
-
-    /** 리뷰 작성 화면에서 사용할 외부 도서를 제목으로 검색한다. */
     @Transactional(readOnly = true)
     public ExternalBookSearchResponse searchExternal(
             String keyword
@@ -60,10 +54,16 @@ public class BookSearchService {
                 continue;
             }
 
-            byIsbn.putIfAbsent(
-                    book.isbn().trim(),
-                    book
-            );
+            String isbn = book.isbn()
+                    .replaceAll("[^0-9Xx]", "")
+                    .toUpperCase();
+
+            if (isbn.length() != 10
+                    && isbn.length() != 13) {
+                continue;
+            }
+
+            byIsbn.putIfAbsent(isbn, book);
         }
 
         if (byIsbn.isEmpty()) {
@@ -74,10 +74,12 @@ public class BookSearchService {
 
         Map<String, Long> existingIds =
                 bookRepository
-                        .findAllByIsbnIn(byIsbn.keySet())
+                        .findAllByIsbnIn(
+                                byIsbn.keySet()
+                        )
                         .stream()
                         .collect(
-                                java.util.stream.Collectors.toMap(
+                                Collectors.toMap(
                                         Book::getIsbn,
                                         Book::getId
                                 )

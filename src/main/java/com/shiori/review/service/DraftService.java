@@ -35,7 +35,6 @@ public class DraftService {
     }
 
     /** 제목과 본문만 입력한 요청으로 활성 사용자의 임시글을 만든다. */
-    /** 제목, 본문, 선택한 도서로 활성 사용자의 임시글을 만든다. */
     @Transactional
     public Long create(
             Long userId,
