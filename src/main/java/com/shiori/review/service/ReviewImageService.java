@@ -46,17 +46,19 @@ public class ReviewImageService {
     private final ReviewImageRepository imageRepository;
     private final ImageStorage imageStorage;
     private final ImageContentValidator imageContentValidator;
+    private final ImageCleanupTaskService cleanupTaskService;
 
     public ReviewImageService(
             UserRepository userRepository,
             ReviewImageRepository imageRepository,
             ImageStorage imageStorage,
-            ImageContentValidator imageContentValidator
+            ImageContentValidator imageContentValidator, ImageCleanupTaskService cleanupTaskService
     ) {
         this.userRepository = userRepository;
         this.imageRepository = imageRepository;
         this.imageStorage = imageStorage;
         this.imageContentValidator = imageContentValidator;
+        this.cleanupTaskService = cleanupTaskService;
     }
 
     @Transactional
@@ -267,17 +269,47 @@ public class ReviewImageService {
                 continue;
             }
 
+            recordFailedCleanup(
+                    imageUrl,
+                    cleanupException,
+                    originalException
+            );
+        }
+    }
+    private void recordFailedCleanup(
+            String imageUrl,
+            RuntimeException cleanupException,
+            RuntimeException originalException
+    ) {
+        try {
+            cleanupTaskService.enqueue(
+                    imageUrl,
+                    cleanupException
+            );
+        } catch (RuntimeException recordException) {
             if (originalException != null) {
                 originalException.addSuppressed(
-                        cleanupException
+                        recordException
                 );
             } else {
                 log.error(
-                        "재시도 후에도 S3 이미지 삭제에 실패했습니다: {}",
+                        "이미지 정리 재시도 작업 저장에 실패했습니다: {}",
                         imageUrl,
-                        cleanupException
+                        recordException
                 );
             }
+        }
+
+        if (originalException != null) {
+            originalException.addSuppressed(
+                    cleanupException
+            );
+        } else {
+            log.error(
+                    "S3 이미지 삭제에 실패해 재시도 작업으로 저장했습니다: {}",
+                    imageUrl,
+                    cleanupException
+            );
         }
     }
 

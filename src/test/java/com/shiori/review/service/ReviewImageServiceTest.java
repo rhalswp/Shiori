@@ -49,6 +49,9 @@ class ReviewImageServiceTest {
     @Mock
     private ImageContentValidator imageContentValidator;
 
+    @Mock
+    private ImageCleanupTaskService cleanupTaskService;
+
     private ReviewImageService imageService;
 
     @BeforeEach
@@ -57,7 +60,8 @@ class ReviewImageServiceTest {
                 userRepository,
                 imageRepository,
                 imageStorage,
-                imageContentValidator
+                imageContentValidator,
+                cleanupTaskService
         );
     }
 
@@ -519,6 +523,59 @@ class ReviewImageServiceTest {
                 "연결되지 않은 이미지는 최대 10장까지 보관할 수 있습니다."
         );
         verify(imageStorage, never()).upload(any());
+    }
+
+    @Test
+    void recordsFailedCleanup() {
+        User user = createUser();
+
+        MultipartFile file = image(
+                "review.jpg",
+                "image/jpeg",
+                "image"
+        );
+
+        String imageUrl =
+                "https://s3.example/reviews/review.jpg";
+
+        when(userRepository.findByIdForUpdate(1L))
+                .thenReturn(Optional.of(user));
+
+        when(imageContentValidator.isValid(file))
+                .thenReturn(true);
+
+        when(imageStorage.upload(file))
+                .thenReturn(imageUrl);
+
+        when(imageRepository.save(
+                any(ReviewImage.class)
+        )).thenThrow(
+                new IllegalStateException(
+                        "Database save failed"
+                )
+        );
+
+        doThrow(new IllegalStateException("delete failed"))
+                .when(imageStorage)
+                .delete(imageUrl);
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> imageService.uploadImages(
+                        1L,
+                        List.of(file)
+                )
+        );
+
+        verify(
+                imageStorage,
+                times(3)
+        ).delete(imageUrl);
+
+        verify(cleanupTaskService).enqueue(
+                org.mockito.ArgumentMatchers.eq(imageUrl),
+                any(RuntimeException.class)
+        );
     }
 
     private MockMultipartFile image(
