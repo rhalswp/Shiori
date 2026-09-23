@@ -7,12 +7,28 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
+import java.time.OffsetDateTime;
+import java.util.List;
 
 public interface ImageCleanupTaskRepository
         extends JpaRepository<ImageCleanupTask, Long> {
 
     Optional<ImageCleanupTask> findByImageUrl(
             String imageUrl
+    );
+    @Query(
+            value = """
+                SELECT *
+                FROM image_cleanup_tasks
+                WHERE next_attempt_at <= :now
+                ORDER BY next_attempt_at, id
+                LIMIT 100
+                FOR UPDATE SKIP LOCKED
+                """,
+            nativeQuery = true
+    )
+    List<ImageCleanupTask> findPendingForUpdate(
+            @Param("now") OffsetDateTime now
     );
 
     @Modifying

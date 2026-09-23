@@ -59,4 +59,13 @@ public class ImageCleanupTask {
             nullable = false
     )
     private OffsetDateTime updatedAt;
+    public void reschedule(
+            String lastError,
+            OffsetDateTime nextAttemptAt
+    ) {
+        this.attemptCount++;
+        this.lastError = lastError;
+        this.nextAttemptAt = nextAttemptAt;
+        this.updatedAt = OffsetDateTime.now();
+    }
 }
