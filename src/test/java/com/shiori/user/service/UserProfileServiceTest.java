@@ -3,21 +3,25 @@ package com.shiori.user.service;
 import com.shiori.auth.dto.response.NicknameCheckResponse;
 import com.shiori.emotion.repository.EmotionRepository;
 import com.shiori.genre.repository.GenreRepository;
+import com.shiori.user.dto.request.UpdatePasswordRequest;
 import com.shiori.user.entity.Gender;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
 import com.shiori.user.dto.request.UpdateMyProfileRequest;
+import com.shiori.auth.service.LogoutService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -29,6 +33,12 @@ import static org.mockito.Mockito.when;
 class UserProfileServiceTest {
 
     private static final Long USER_ID = Long.valueOf(1);
+
+    @Mock
+    private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private LogoutService logoutService;
 
     @Mock
     private UserRepository userRepository;
@@ -190,5 +200,71 @@ class UserProfileServiceTest {
                 ErrorCode.DUPLICATE_NICKNAME,
                 exception.getErrorCode()
         );
+    }
+
+    @Test
+    void updatesPasswordAfterVerifyingCurrentPassword() {
+        when(passwordEncoder.matches(
+                "oldPassword!1",
+                "encoded-password"
+        )).thenReturn(true);
+
+        when(passwordEncoder.encode(
+                "newPassword!1"
+        )).thenReturn("new-encoded-password");
+
+        UpdatePasswordRequest request =
+                new UpdatePasswordRequest(
+                        "oldPassword!1",
+                        "newPassword!1"
+                );
+
+        userProfileService.updatePassword(
+                USER_ID,
+                request
+        );
+
+        assertEquals(
+                "new-encoded-password",
+                user.getPassword()
+        );
+    }
+
+    @Test
+    void rejectsPasswordUpdateWhenCurrentPasswordDoesNotMatch() {
+        when(passwordEncoder.matches(
+                "wrongPassword!1",
+                "encoded-password"
+        )).thenReturn(false);
+
+        UpdatePasswordRequest request =
+                new UpdatePasswordRequest(
+                        "wrongPassword!1",
+                        "newPassword!1"
+                );
+
+        BusinessException exception =
+                assertThrows(
+                        BusinessException.class,
+                        () -> userProfileService.updatePassword(
+                                USER_ID,
+                                request
+                        )
+                );
+
+        assertEquals(
+                ErrorCode.PASSWORD_MISMATCH,
+                exception.getErrorCode()
+        );
+    }
+
+    @Test
+    void withdrawsUserAndDeletesRefreshToken() {
+        userProfileService.withdraw(USER_ID);
+
+        assertNotNull(user.getDeletedAt());
+
+        verify(logoutService)
+                .logout(USER_ID);
     }
 }

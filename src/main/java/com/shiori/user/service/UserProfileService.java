@@ -11,6 +11,10 @@ import com.shiori.user.dto.response.MyProfileResponse;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
 import com.shiori.auth.dto.response.NicknameCheckResponse;
+import com.shiori.auth.service.LogoutService;
+import com.shiori.user.dto.request.UpdatePasswordRequest;
+import com.shiori.user.entity.AuthProvider;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +27,9 @@ import java.util.Set;
 @Transactional(readOnly = true)
 public class UserProfileService {
 
+    private final PasswordEncoder passwordEncoder;
+    private final LogoutService logoutService;
+
     private final UserRepository userRepository;
     private final GenreRepository genreRepository;
     private final EmotionRepository emotionRepository;
@@ -30,11 +37,15 @@ public class UserProfileService {
     public UserProfileService(
             UserRepository userRepository,
             GenreRepository genreRepository,
-            EmotionRepository emotionRepository
+            EmotionRepository emotionRepository,
+            PasswordEncoder passwordEncoder,
+            LogoutService logoutService
     ) {
         this.userRepository = userRepository;
         this.genreRepository = genreRepository;
         this.emotionRepository = emotionRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.logoutService = logoutService;
     }
 
     public MyProfileResponse getMyProfile(Long userId) {
@@ -81,6 +92,43 @@ public class UserProfileService {
         );
 
         return MyProfileResponse.from(user);
+    }
+
+    @Transactional
+    public void updatePassword(
+            Long userId,
+            UpdatePasswordRequest request
+    ) {
+        User user = findActiveUser(userId);
+
+        if (user.getProvider() != AuthProvider.LOCAL) {
+            throw new BusinessException(
+                    ErrorCode.SOCIAL_ACCOUNT_ONLY
+            );
+        }
+
+        if (!passwordEncoder.matches(
+                request.currentPassword(),
+                user.getPassword()
+        )) {
+            throw new BusinessException(
+                    ErrorCode.PASSWORD_MISMATCH
+            );
+        }
+
+        user.updatePassword(
+                passwordEncoder.encode(
+                        request.newPassword()
+                )
+        );
+    }
+
+    @Transactional
+    public void withdraw(Long userId) {
+        User user = findActiveUser(userId);
+
+        user.withdraw();
+        logoutService.logout(userId);
     }
 
     private User findActiveUser(Long userId) {

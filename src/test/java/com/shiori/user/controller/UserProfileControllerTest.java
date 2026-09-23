@@ -7,6 +7,7 @@ import com.shiori.user.dto.response.PreferenceResponse;
 import com.shiori.user.entity.AuthProvider;
 import com.shiori.user.entity.Gender;
 import com.shiori.user.service.UserProfileService;
+import com.shiori.user.dto.request.UpdatePasswordRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 
+
 import java.util.List;
 
 import static org.hamcrest.Matchers.nullValue;
@@ -31,6 +33,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.mockito.ArgumentMatchers.eq;
@@ -186,5 +189,41 @@ class UserProfileControllerTest {
                 0,
                 0
         );
+    }
+
+    @Test
+    void updatesPassword() throws Exception {
+        mockMvc.perform(
+                        patch("/api/v1/users/me/password")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                {
+                                  "currentPassword": "oldPassword!1",
+                                  "newPassword": "newPassword!1"
+                                }
+                                """)
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.error").value(nullValue()));
+
+        verify(userProfileService)
+                .updatePassword(
+                        eq(USER_ID),
+                        any(UpdatePasswordRequest.class)
+                );
+    }
+
+    @Test
+    void withdrawsMyAccount() throws Exception {
+        mockMvc.perform(
+                        delete("/api/v1/users/me")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.error").value(nullValue()));
+
+        verify(userProfileService)
+                .withdraw(USER_ID);
     }
 }

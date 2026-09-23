@@ -15,7 +15,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.shiori.auth.dto.request.NicknameCheckRequest;
 import com.shiori.auth.dto.response.NicknameCheckResponse;
+import com.shiori.user.dto.request.UpdatePasswordRequest;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.DeleteMapping;
 
 @RestController
 @RequestMapping("/api/v1/users")
@@ -81,6 +83,38 @@ public class UserProfileController {
 
         return ResponseEntity.ok(
                 ApiResponse.success(response)
+        );
+    }
+
+    @PatchMapping("/me/password")
+    public ResponseEntity<ApiResponse<Void>>
+    updatePassword(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody UpdatePasswordRequest request
+    ) {
+        Long userId = Long.parseLong(jwt.getSubject());
+
+        userProfileService.updatePassword(
+                userId,
+                request
+        );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(null)
+        );
+    }
+
+    @DeleteMapping("/me")
+    public ResponseEntity<ApiResponse<Void>>
+    withdraw(
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        Long userId = Long.parseLong(jwt.getSubject());
+
+        userProfileService.withdraw(userId);
+
+        return ResponseEntity.ok(
+                ApiResponse.success(null)
         );
     }
 }
