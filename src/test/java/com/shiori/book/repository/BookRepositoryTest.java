@@ -9,8 +9,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
+import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import static java.util.stream.Collectors.toSet;
 
 @SpringBootTest
 @Transactional
@@ -38,5 +42,63 @@ class BookRepositoryTest {
         Book found = bookRepository.findById(book.getId()).orElseThrow();
 
         assertEquals(isbn, found.getIsbn());
+    }
+    @Test
+    void findsBooksByIsbnList() {
+        String firstIsbn =
+                "978" + UUID.randomUUID()
+                        .toString()
+                        .substring(0, 10);
+        String secondIsbn =
+                "979" + UUID.randomUUID()
+                        .toString()
+                        .substring(0, 10);
+
+        Book first = Book.create(
+                firstIsbn,
+                "첫 번째 도서",
+                "첫 번째 작가",
+                null,
+                null,
+                null,
+                null,
+                genreRepository.findAll().getFirst()
+        );
+
+        Book second = Book.create(
+                secondIsbn,
+                "두 번째 도서",
+                "두 번째 작가",
+                null,
+                null,
+                null,
+                null,
+                genreRepository.findAll().getFirst()
+        );
+
+        bookRepository.saveAll(
+                List.of(first, second)
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        List<Book> found =
+                bookRepository.findAllByIsbnIn(
+                        List.of(
+                                firstIsbn,
+                                secondIsbn,
+                                "없는 ISBN"
+                        )
+                );
+
+        Set<String> foundIsbns = found.stream()
+                .map(Book::getIsbn)
+                .collect(toSet());
+
+        assertEquals(
+                Set.of(firstIsbn, secondIsbn),
+                foundIsbns
+        );
     }
 }
