@@ -101,4 +101,48 @@ class BookRepositoryTest {
                 foundIsbns
         );
     }
+
+    @Test
+    void insertsBookOnlyOnceByIsbn() {
+        String isbn =
+                "978" + UUID.randomUUID()
+                        .toString()
+                        .substring(0, 10);
+
+        Long genreId = genreRepository
+                .findAll()
+                .getFirst()
+                .getId();
+
+        int firstInsert =
+                bookRepository.insertIfAbsent(
+                        isbn,
+                        "동시 저장 도서",
+                        "테스트 작가",
+                        "테스트 출판사",
+                        null,
+                        genreId
+                );
+
+        int secondInsert =
+                bookRepository.insertIfAbsent(
+                        isbn,
+                        "동시 저장 도서",
+                        "테스트 작가",
+                        "테스트 출판사",
+                        null,
+                        genreId
+                );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Book saved = bookRepository
+                .findByIsbn(isbn)
+                .orElseThrow();
+
+        assertEquals(1, firstInsert);
+        assertEquals(0, secondInsert);
+        assertEquals("동시 저장 도서", saved.getTitle());
+    }
 }
