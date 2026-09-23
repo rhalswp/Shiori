@@ -29,6 +29,10 @@ spring:
             enable: true
             required: true
 
+  national-library:
+    base-url: ${NL_API_BASE_URL:https://www.nl.go.kr/seoji}
+    api-key: ${NL_API_KEY:}
+
   datasource:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:shiori}
     username: ${DB_USERNAME:shiori}
