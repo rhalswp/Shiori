@@ -16,6 +16,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Collections;
 import java.util.List;
@@ -393,6 +395,56 @@ class ReviewImageServiceTest {
         verify(imageStorage).delete(firstUrl);
         verify(imageStorage).delete(secondUrl);
         verify(imageRepository, never()).flush();
+    }
+    @Test
+    void cleansUpAfterRollback() {
+        User user = createUser();
+        MultipartFile file = image(
+                "review.jpg",
+                "image/jpeg",
+                "image"
+        );
+        String imageUrl =
+                "https://s3.example/reviews/review.jpg";
+
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.of(user));
+        when(imageContentValidator.isValid(file))
+                .thenReturn(true);
+        when(imageStorage.upload(file))
+                .thenReturn(imageUrl);
+        when(imageRepository.save(any(ReviewImage.class)))
+                .thenAnswer(invocation -> {
+                    ReviewImage image = invocation.getArgument(0);
+                    setImageId(image, 10L);
+                    return image;
+                });
+
+        TransactionSynchronizationManager
+                .initSynchronization();
+
+        try {
+            imageService.uploadImages(
+                    1L,
+                    List.of(file)
+            );
+
+            verify(imageStorage, never())
+                    .delete(imageUrl);
+
+            for (TransactionSynchronization synchronization
+                    : TransactionSynchronizationManager
+                    .getSynchronizations()) {
+                synchronization.afterCompletion(
+                        TransactionSynchronization.STATUS_ROLLED_BACK
+                );
+            }
+
+            verify(imageStorage).delete(imageUrl);
+        } finally {
+            TransactionSynchronizationManager
+                    .clearSynchronization();
+        }
     }
 
     private MockMultipartFile image(

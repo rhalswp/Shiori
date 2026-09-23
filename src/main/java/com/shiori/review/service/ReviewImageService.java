@@ -11,11 +11,16 @@ import com.shiori.global.storage.ImageContentValidator;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.ArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 
 
@@ -25,6 +30,7 @@ public class ReviewImageService {
     private static final int MAX_IMAGE_COUNT = 10;
     private static final long MAX_IMAGE_SIZE =
             5L * 1024L * 1024L;
+    private static final Logger log = LoggerFactory.getLogger(ReviewImageService.class);
 
     private static final Set<String> ALLOWED_CONTENT_TYPES =
             Set.of(
@@ -59,6 +65,12 @@ public class ReviewImageService {
 
         List<String> uploadedUrls = new ArrayList<>();
         List<ImageUploadResult> results = new ArrayList<>();
+        AtomicBoolean cleanupStarted = new AtomicBoolean();
+
+        registerRollbackCleanup(
+                uploadedUrls,
+                cleanupStarted
+        );
 
         try {
             for (MultipartFile file : files) {
@@ -71,22 +83,18 @@ public class ReviewImageService {
                 );
             }
 
-            /*
-             * DB 오류를 트랜잭션 종료 시점까지 미루지 않고
-             * 보상 삭제가 가능한 try 블록 안에서 확인한다.
-             */
             imageRepository.flush();
 
             return List.copyOf(results);
         } catch (RuntimeException exception) {
-            deleteUploadedImages(
+            cleanupOnce(
                     uploadedUrls,
+                    cleanupStarted,
                     exception
             );
             throw exception;
         }
     }
-
     private User findActiveUser(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() ->
@@ -169,21 +177,56 @@ public class ReviewImageService {
                 Map.of("files", message)
         );
     }
-    private void deleteUploadedImages(
+    private void registerRollbackCleanup(
             List<String> uploadedUrls,
+            AtomicBoolean cleanupStarted
+    ) {
+        if (!TransactionSynchronizationManager
+                .isSynchronizationActive()) {
+            return;
+        }
+
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCompletion(int status) {
+                        if (status
+                                == TransactionSynchronization.STATUS_ROLLED_BACK) {
+                            cleanupOnce(
+                                    uploadedUrls,
+                                    cleanupStarted,
+                                    null
+                            );
+                        }
+                    }
+                }
+        );
+    }
+
+    private void cleanupOnce(
+            List<String> uploadedUrls,
+            AtomicBoolean cleanupStarted,
             RuntimeException originalException
     ) {
+        if (!cleanupStarted.compareAndSet(false, true)) {
+            return;
+        }
+
         for (String imageUrl : uploadedUrls) {
             try {
                 imageStorage.delete(imageUrl);
             } catch (RuntimeException cleanupException) {
-                /*
-                 * 삭제 실패가 원래 업로드·DB 오류를 가리지 않도록
-                 * 보조 예외로 기록한다.
-                 */
-                originalException.addSuppressed(
-                        cleanupException
-                );
+                if (originalException != null) {
+                    originalException.addSuppressed(
+                            cleanupException
+                    );
+                } else {
+                    log.error(
+                            "트랜잭션 롤백 후 S3 이미지 삭제에 실패했습니다: {}",
+                            imageUrl,
+                            cleanupException
+                    );
+                }
             }
         }
     }
