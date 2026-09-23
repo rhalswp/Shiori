@@ -76,7 +76,7 @@ class ReviewImageServiceTest {
                 "second"
         );
 
-        when(userRepository.findById(1L))
+        when(userRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(user));
 
         when(imageContentValidator.isValid(first))
@@ -130,7 +130,7 @@ class ReviewImageServiceTest {
 
     @Test
     void rejectsEmptyFiles() {
-        when(userRepository.findById(1L))
+        when(userRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(createUser()));
 
         BusinessException exception = assertThrows(
@@ -150,7 +150,7 @@ class ReviewImageServiceTest {
 
     @Test
     void rejectsOverTenImages() {
-        when(userRepository.findById(1L))
+        when(userRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(createUser()));
 
         List<MultipartFile> files = Collections.nCopies(
@@ -176,7 +176,7 @@ class ReviewImageServiceTest {
 
     @Test
     void rejectsOversizedImage() {
-        when(userRepository.findById(1L))
+        when(userRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(createUser()));
 
         MultipartFile file = new MockMultipartFile(
@@ -203,7 +203,7 @@ class ReviewImageServiceTest {
 
     @Test
     void rejectsUnsupportedType() {
-        when(userRepository.findById(1L))
+        when(userRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(createUser()));
 
         MultipartFile file = image(
@@ -229,7 +229,7 @@ class ReviewImageServiceTest {
 
     @Test
     void rejectsUnknownUser() {
-        when(userRepository.findById(1L))
+        when(userRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.empty());
 
         BusinessException exception = assertThrows(
@@ -255,7 +255,7 @@ class ReviewImageServiceTest {
 
     @Test
     void rejectsInvalidImageContent() {
-        when(userRepository.findById(1L))
+        when(userRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(createUser()));
 
         MultipartFile file = image(
@@ -300,7 +300,7 @@ class ReviewImageServiceTest {
         String firstUrl =
                 "https://s3.example/reviews/first.jpg";
 
-        when(userRepository.findById(1L))
+        when(userRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(user));
 
         when(imageContentValidator.isValid(first))
@@ -358,7 +358,7 @@ class ReviewImageServiceTest {
         String secondUrl =
                 "https://s3.example/reviews/second.png";
 
-        when(userRepository.findById(1L))
+        when(userRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(user));
 
         when(imageContentValidator.isValid(first))
@@ -409,7 +409,7 @@ class ReviewImageServiceTest {
         String imageUrl =
                 "https://s3.example/reviews/review.jpg";
 
-        when(userRepository.findById(1L))
+        when(userRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(user));
         when(imageContentValidator.isValid(file))
                 .thenReturn(true);
@@ -459,7 +459,7 @@ class ReviewImageServiceTest {
         String imageUrl =
                 "https://s3.example/reviews/review.jpg";
 
-        when(userRepository.findById(1L))
+        when(userRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(user));
         when(imageContentValidator.isValid(file))
                 .thenReturn(true);
@@ -488,6 +488,37 @@ class ReviewImageServiceTest {
 
         verify(imageStorage, times(3))
                 .delete(imageUrl);
+    }
+    @Test
+    void rejectsUnattachedImageOverflow() {
+        User user = createUser();
+        MultipartFile file = image(
+                "review.jpg",
+                "image/jpeg",
+                "image"
+        );
+
+        when(userRepository.findByIdForUpdate(1L))
+                .thenReturn(Optional.of(user));
+        when(imageContentValidator.isValid(file))
+                .thenReturn(true);
+        when(imageRepository
+                .countByUserIdAndReviewIsNull(1L))
+                .thenReturn(8L);
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> imageService.uploadImages(
+                        1L,
+                        List.of(file, file, file)
+                )
+        );
+
+        assertInvalidFiles(
+                exception,
+                "연결되지 않은 이미지는 최대 10장까지 보관할 수 있습니다."
+        );
+        verify(imageStorage, never()).upload(any());
     }
 
     private MockMultipartFile image(
