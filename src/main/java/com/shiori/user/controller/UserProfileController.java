@@ -1,23 +1,24 @@
 package com.shiori.user.controller;
 
+import com.shiori.auth.dto.request.NicknameCheckRequest;
+import com.shiori.auth.dto.response.NicknameCheckResponse;
 import com.shiori.global.response.ApiResponse;
 import com.shiori.user.dto.request.UpdateMyProfileRequest;
+import com.shiori.user.dto.request.UpdatePasswordRequest;
 import com.shiori.user.dto.response.MyProfileResponse;
 import com.shiori.user.service.UserProfileService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import com.shiori.auth.dto.request.NicknameCheckRequest;
-import com.shiori.auth.dto.response.NicknameCheckResponse;
-import com.shiori.user.dto.request.UpdatePasswordRequest;
-import org.springframework.web.bind.annotation.ModelAttribute;
-import org.springframework.web.bind.annotation.DeleteMapping;
 
 @RestController
 @RequestMapping("/api/v1/users")
@@ -58,9 +59,7 @@ public class UserProfileController {
         Long userId = Long.parseLong(jwt.getSubject());
 
         MyProfileResponse response =
-                userProfileService.getMyProfile(
-                        userId
-                );
+                userProfileService.getMyProfile(userId);
 
         return ResponseEntity.ok(
                 ApiResponse.success(response)
@@ -90,13 +89,15 @@ public class UserProfileController {
     public ResponseEntity<ApiResponse<Void>>
     updatePassword(
             @AuthenticationPrincipal Jwt jwt,
-            @Valid @RequestBody UpdatePasswordRequest request
+            @Valid @RequestBody UpdatePasswordRequest request,
+            HttpServletRequest httpRequest
     ) {
         Long userId = Long.parseLong(jwt.getSubject());
 
         userProfileService.updatePassword(
                 userId,
-                request
+                request,
+                httpRequest.getRemoteAddr()
         );
 
         return ResponseEntity.ok(

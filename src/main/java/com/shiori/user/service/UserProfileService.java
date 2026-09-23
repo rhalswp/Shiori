@@ -1,5 +1,7 @@
 package com.shiori.user.service;
 
+import com.shiori.auth.dto.response.NicknameCheckResponse;
+import com.shiori.auth.service.LogoutService;
 import com.shiori.emotion.entity.Emotion;
 import com.shiori.emotion.repository.EmotionRepository;
 import com.shiori.genre.entity.Genre;
@@ -7,17 +9,15 @@ import com.shiori.genre.repository.GenreRepository;
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
 import com.shiori.user.dto.request.UpdateMyProfileRequest;
-import com.shiori.user.dto.response.MyProfileResponse;
-import com.shiori.user.entity.User;
-import com.shiori.user.repository.UserRepository;
-import com.shiori.auth.dto.response.NicknameCheckResponse;
-import com.shiori.auth.service.LogoutService;
 import com.shiori.user.dto.request.UpdatePasswordRequest;
+import com.shiori.user.dto.response.MyProfileResponse;
 import com.shiori.user.entity.AuthProvider;
+import com.shiori.user.entity.User;
+import com.shiori.user.repository.PasswordChangeAttemptRepository;
+import com.shiori.user.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 
 import java.util.HashSet;
 import java.util.Map;
@@ -33,19 +33,24 @@ public class UserProfileService {
     private final UserRepository userRepository;
     private final GenreRepository genreRepository;
     private final EmotionRepository emotionRepository;
+    private final PasswordChangeAttemptRepository
+            passwordChangeAttemptRepository;
 
     public UserProfileService(
             UserRepository userRepository,
             GenreRepository genreRepository,
             EmotionRepository emotionRepository,
             PasswordEncoder passwordEncoder,
-            LogoutService logoutService
+            LogoutService logoutService,
+            PasswordChangeAttemptRepository passwordChangeAttemptRepository
     ) {
         this.userRepository = userRepository;
         this.genreRepository = genreRepository;
         this.emotionRepository = emotionRepository;
         this.passwordEncoder = passwordEncoder;
         this.logoutService = logoutService;
+        this.passwordChangeAttemptRepository =
+                passwordChangeAttemptRepository;
     }
 
     public MyProfileResponse getMyProfile(Long userId) {
@@ -97,7 +102,8 @@ public class UserProfileService {
     @Transactional
     public void updatePassword(
             Long userId,
-            UpdatePasswordRequest request
+            UpdatePasswordRequest request,
+            String clientIp
     ) {
         User user = findActiveUser(userId);
 
@@ -107,10 +113,31 @@ public class UserProfileService {
             );
         }
 
+        if (passwordChangeAttemptRepository.isBlocked(
+                userId,
+                clientIp
+        )) {
+            throw new BusinessException(
+                    ErrorCode.TOO_MANY_REQUESTS
+            );
+        }
+
         if (!passwordEncoder.matches(
                 request.currentPassword(),
                 user.getPassword()
         )) {
+            boolean blocked =
+                    passwordChangeAttemptRepository.recordFailure(
+                            userId,
+                            clientIp
+                    );
+
+            if (blocked) {
+                throw new BusinessException(
+                        ErrorCode.TOO_MANY_REQUESTS
+                );
+            }
+
             throw new BusinessException(
                     ErrorCode.PASSWORD_MISMATCH
             );
@@ -121,6 +148,9 @@ public class UserProfileService {
                         request.newPassword()
                 )
         );
+
+        passwordChangeAttemptRepository.clearUserFailures(userId);
+        logoutService.logout(userId);
     }
 
     @Transactional
@@ -141,7 +171,11 @@ public class UserProfileService {
                 );
     }
 
-    private void validateNickname(Long userId, User user, String nickname) {
+    private void validateNickname(
+            Long userId,
+            User user,
+            String nickname
+    ) {
         if (nickname == null) {
             return;
         }

@@ -2,12 +2,12 @@ package com.shiori.user.controller;
 
 import com.shiori.auth.dto.response.NicknameCheckResponse;
 import com.shiori.user.dto.request.UpdateMyProfileRequest;
+import com.shiori.user.dto.request.UpdatePasswordRequest;
 import com.shiori.user.dto.response.MyProfileResponse;
 import com.shiori.user.dto.response.PreferenceResponse;
 import com.shiori.user.entity.AuthProvider;
 import com.shiori.user.entity.Gender;
 import com.shiori.user.service.UserProfileService;
-import com.shiori.user.dto.request.UpdatePasswordRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,20 +23,19 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-
-
 import java.util.List;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.mockito.ArgumentMatchers.eq;
 
 @WebMvcTest(UserProfileController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -210,7 +209,8 @@ class UserProfileControllerTest {
         verify(userProfileService)
                 .updatePassword(
                         eq(USER_ID),
-                        any(UpdatePasswordRequest.class)
+                        any(UpdatePasswordRequest.class),
+                        anyString()
                 );
     }
 
