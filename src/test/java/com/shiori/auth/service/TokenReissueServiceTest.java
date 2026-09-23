@@ -120,6 +120,33 @@ class TokenReissueServiceTest {
     }
 
     @Test
+    void rejectsRefreshTokenAfterPasswordChangeRevokesStoredToken() {
+        when(refreshTokenDecoder.decode("old-refresh-token"))
+                .thenReturn(jwt);
+
+        when(jwt.getSubject())
+                .thenReturn("12");
+
+        when(refreshTokenRepository.findByUserId(12L))
+                .thenReturn(Optional.empty());
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> tokenReissueService.reissue(
+                        "old-refresh-token"
+                )
+        );
+
+        assertThat(exception.getErrorCode())
+                .isEqualTo(ErrorCode.UNAUTHORIZED);
+
+        verifyNoInteractions(
+                userRepository,
+                jwtTokenProvider
+        );
+    }
+
+    @Test
     void rejectsMissingRefreshToken() {
         BusinessException exception = assertThrows(
                 BusinessException.class,

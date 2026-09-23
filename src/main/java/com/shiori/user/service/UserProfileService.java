@@ -1,5 +1,7 @@
 package com.shiori.user.service;
 
+import com.shiori.auth.dto.response.NicknameCheckResponse;
+import com.shiori.auth.service.LogoutService;
 import com.shiori.emotion.entity.Emotion;
 import com.shiori.emotion.repository.EmotionRepository;
 import com.shiori.genre.entity.Genre;
@@ -7,13 +9,15 @@ import com.shiori.genre.repository.GenreRepository;
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
 import com.shiori.user.dto.request.UpdateMyProfileRequest;
+import com.shiori.user.dto.request.UpdatePasswordRequest;
 import com.shiori.user.dto.response.MyProfileResponse;
+import com.shiori.user.entity.AuthProvider;
 import com.shiori.user.entity.User;
+import com.shiori.user.repository.PasswordChangeAttemptRepository;
 import com.shiori.user.repository.UserRepository;
-import com.shiori.auth.dto.response.NicknameCheckResponse;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 
 import java.util.HashSet;
 import java.util.Map;
@@ -23,18 +27,30 @@ import java.util.Set;
 @Transactional(readOnly = true)
 public class UserProfileService {
 
+    private final PasswordEncoder passwordEncoder;
+    private final LogoutService logoutService;
+
     private final UserRepository userRepository;
     private final GenreRepository genreRepository;
     private final EmotionRepository emotionRepository;
+    private final PasswordChangeAttemptRepository
+            passwordChangeAttemptRepository;
 
     public UserProfileService(
             UserRepository userRepository,
             GenreRepository genreRepository,
-            EmotionRepository emotionRepository
+            EmotionRepository emotionRepository,
+            PasswordEncoder passwordEncoder,
+            LogoutService logoutService,
+            PasswordChangeAttemptRepository passwordChangeAttemptRepository
     ) {
         this.userRepository = userRepository;
         this.genreRepository = genreRepository;
         this.emotionRepository = emotionRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.logoutService = logoutService;
+        this.passwordChangeAttemptRepository =
+                passwordChangeAttemptRepository;
     }
 
     public MyProfileResponse getMyProfile(Long userId) {
@@ -64,7 +80,7 @@ public class UserProfileService {
     ) {
         User user = findActiveUser(userId);
 
-        validateNickname(user, request.nickname());
+        validateNickname(userId, user, request.nickname());
 
         if (request.genreIds() != null) {
             user.selectGenres(findGenres(request.genreIds()));
@@ -83,6 +99,68 @@ public class UserProfileService {
         return MyProfileResponse.from(user);
     }
 
+    @Transactional
+    public void updatePassword(
+            Long userId,
+            UpdatePasswordRequest request,
+            String clientIp
+    ) {
+        User user = findActiveUser(userId);
+
+        if (user.getProvider() != AuthProvider.LOCAL) {
+            throw new BusinessException(
+                    ErrorCode.SOCIAL_ACCOUNT_ONLY
+            );
+        }
+
+        if (passwordChangeAttemptRepository.isBlocked(
+                userId,
+                clientIp
+        )) {
+            throw new BusinessException(
+                    ErrorCode.TOO_MANY_REQUESTS
+            );
+        }
+
+        if (!passwordEncoder.matches(
+                request.currentPassword(),
+                user.getPassword()
+        )) {
+            boolean blocked =
+                    passwordChangeAttemptRepository.recordFailure(
+                            userId,
+                            clientIp
+                    );
+
+            if (blocked) {
+                throw new BusinessException(
+                        ErrorCode.TOO_MANY_REQUESTS
+                );
+            }
+
+            throw new BusinessException(
+                    ErrorCode.PASSWORD_MISMATCH
+            );
+        }
+
+        user.updatePassword(
+                passwordEncoder.encode(
+                        request.newPassword()
+                )
+        );
+
+        passwordChangeAttemptRepository.clearUserFailures(userId);
+        logoutService.logout(userId);
+    }
+
+    @Transactional
+    public void withdraw(Long userId) {
+        User user = findActiveUser(userId);
+
+        user.withdraw();
+        logoutService.logout(userId);
+    }
+
     private User findActiveUser(Long userId) {
         return userRepository
                 .findByIdAndDeletedAtIsNull(userId)
@@ -93,7 +171,11 @@ public class UserProfileService {
                 );
     }
 
-    private void validateNickname(User user, String nickname) {
+    private void validateNickname(
+            Long userId,
+            User user,
+            String nickname
+    ) {
         if (nickname == null) {
             return;
         }
@@ -111,7 +193,7 @@ public class UserProfileService {
 
         if (userRepository.existsByNicknameAndIdNot(
                 nickname,
-                user.getId()
+                userId
         )) {
             throw new BusinessException(
                     ErrorCode.DUPLICATE_NICKNAME,

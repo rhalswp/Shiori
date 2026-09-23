@@ -1,6 +1,8 @@
 package com.shiori.user.controller;
 
+import com.shiori.auth.dto.response.NicknameCheckResponse;
 import com.shiori.user.dto.request.UpdateMyProfileRequest;
+import com.shiori.user.dto.request.UpdatePasswordRequest;
 import com.shiori.user.dto.response.MyProfileResponse;
 import com.shiori.user.dto.response.PreferenceResponse;
 import com.shiori.user.entity.AuthProvider;
@@ -21,18 +23,19 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-
 import java.util.List;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.mockito.ArgumentMatchers.eq;
 
 @WebMvcTest(UserProfileController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -70,6 +73,31 @@ class UserProfileControllerTest {
     @AfterEach
     void clearJwt() {
         SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void checksNicknameByUserId() throws Exception {
+        when(userProfileService.checkNickname(
+                USER_ID,
+                "newReader"
+        )).thenReturn(
+                new NicknameCheckResponse(
+                        true
+                )
+        );
+
+        mockMvc.perform(
+                        get("/api/v1/users/me/nickname/check")
+                                .param("nickname", "newReader")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.available").value(true))
+                .andExpect(jsonPath("$.data.message")
+                        .value("사용 가능합니다."));
+
+        verify(userProfileService)
+                .checkNickname(USER_ID, "newReader");
     }
 
     @Test
@@ -160,5 +188,42 @@ class UserProfileControllerTest {
                 0,
                 0
         );
+    }
+
+    @Test
+    void updatesPassword() throws Exception {
+        mockMvc.perform(
+                        patch("/api/v1/users/me/password")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                {
+                                  "currentPassword": "oldPassword!1",
+                                  "newPassword": "newPassword!1"
+                                }
+                                """)
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.error").value(nullValue()));
+
+        verify(userProfileService)
+                .updatePassword(
+                        eq(USER_ID),
+                        any(UpdatePasswordRequest.class),
+                        anyString()
+                );
+    }
+
+    @Test
+    void withdrawsMyAccount() throws Exception {
+        mockMvc.perform(
+                        delete("/api/v1/users/me")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.error").value(nullValue()));
+
+        verify(userProfileService)
+                .withdraw(USER_ID);
     }
 }
