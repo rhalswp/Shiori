@@ -10,6 +10,7 @@ import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.repository.ReviewRepository;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
+import com.shiori.book.service.BookSelectionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -28,13 +29,25 @@ class DraftServiceTest {
     private ReviewRepository reviewRepository;
     private BookRepository bookRepository;
     private DraftService draftService;
+    private BookSelectionService bookSelectionService;
 
     @BeforeEach
     void setUp() {
-        userRepository = mock(UserRepository.class);
-        reviewRepository = mock(ReviewRepository.class);
-        bookRepository = mock(BookRepository.class);
-        draftService = new DraftService(userRepository, reviewRepository, bookRepository);
+        userRepository =
+                mock(UserRepository.class);
+        reviewRepository =
+                mock(ReviewRepository.class);
+        bookRepository =
+                mock(BookRepository.class);
+        bookSelectionService =
+                mock(BookSelectionService.class);
+
+        draftService = new DraftService(
+                userRepository,
+                reviewRepository,
+                bookRepository,
+                bookSelectionService
+        );
     }
 
     @Test
@@ -71,13 +84,34 @@ class DraftServiceTest {
 
     @Test
     void rejectsFieldsNotYetSupportedByDraftCreation() {
-        ReviewWriteRequest request = new ReviewWriteRequest("제목", "본문", 10L,
-                null, null, null, null, null, null, ReviewStatus.DRAFT);
+        ReviewWriteRequest request =
+                new ReviewWriteRequest(
+                        "제목",
+                        "본문",
+                        null,
+                        null,
+                        (short) 5,
+                        null,
+                        null,
+                        null,
+                        null,
+                        ReviewStatus.DRAFT
+                );
 
-        BusinessException exception = assertThrows(BusinessException.class,
-                () -> draftService.create(7L, request));
+        BusinessException exception =
+                assertThrows(
+                        BusinessException.class,
+                        () -> draftService.create(
+                                7L,
+                                request
+                        )
+                );
 
-        assertEquals(ErrorCode.INVALID_INPUT, exception.getErrorCode());
+        assertEquals(
+                ErrorCode.INVALID_INPUT,
+                exception.getErrorCode()
+        );
+
         verifyNoInteractions(reviewRepository);
     }
 
@@ -162,5 +196,60 @@ class DraftServiceTest {
     private ReviewWriteRequest textRequest() {
         return new ReviewWriteRequest("작성 중인 제목", "작성 중인 본문", null,
                 null, null, null, null, null, null, ReviewStatus.DRAFT);
+    }
+    @Test
+    void createsDraftWithSelectedBook() {
+        User user = mock(User.class);
+        Book selectedBook = mock(Book.class);
+        String isbn = "9788954699914";
+
+        when(userRepository.findById(7L))
+                .thenReturn(Optional.of(user));
+
+        when(bookSelectionService.resolve(
+                null,
+                isbn
+        )).thenReturn(selectedBook);
+
+        when(reviewRepository.save(
+                any(Review.class)
+        )).thenAnswer(invocation -> {
+            Review draft =
+                    invocation.getArgument(0);
+
+            assertEquals(
+                    selectedBook,
+                    draft.getBook()
+            );
+
+            Review saved = mock(Review.class);
+
+            when(saved.getId())
+                    .thenReturn(12L);
+
+            return saved;
+        });
+
+        ReviewWriteRequest request =
+                new ReviewWriteRequest(
+                        "도서를 선택한 리뷰",
+                        "본문",
+                        null,
+                        isbn,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        ReviewStatus.DRAFT
+                );
+
+        Long reviewId =
+                draftService.create(7L, request);
+
+        assertEquals(12L, reviewId);
+
+        verify(bookSelectionService)
+                .resolve(null, isbn);
     }
 }

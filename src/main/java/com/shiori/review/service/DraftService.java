@@ -10,6 +10,7 @@ import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.repository.ReviewRepository;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
+import com.shiori.book.service.BookSelectionService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,30 +20,64 @@ public class DraftService {
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
     private final BookRepository bookRepository;
+    private final BookSelectionService bookSelectionService;
 
-    public DraftService(UserRepository userRepository, ReviewRepository reviewRepository,
-                        BookRepository bookRepository) {
+    public DraftService(
+            UserRepository userRepository,
+            ReviewRepository reviewRepository,
+            BookRepository bookRepository,
+            BookSelectionService bookSelectionService
+    ) {
         this.userRepository = userRepository;
         this.reviewRepository = reviewRepository;
         this.bookRepository = bookRepository;
+        this.bookSelectionService = bookSelectionService;
     }
 
     /** 제목과 본문만 입력한 요청으로 활성 사용자의 임시글을 만든다. */
+    /** 제목, 본문, 선택한 도서로 활성 사용자의 임시글을 만든다. */
     @Transactional
-    public Long create(Long userId, ReviewWriteRequest request) {
-        if (request == null || request.status() != ReviewStatus.DRAFT
-                || request.title() != null && request.title().length() > 200
-                || request.bookId() != null || request.isbn() != null || request.rating() != null
-                || request.emotionIds() != null && !request.emotionIds().isEmpty()
-                || request.hashtags() != null && !request.hashtags().isEmpty()
-                || request.imageIds() != null && !request.imageIds().isEmpty()
+    public Long create(
+            Long userId,
+            ReviewWriteRequest request
+    ) {
+        if (request == null
+                || request.status() != ReviewStatus.DRAFT
+                || request.title() != null
+                && request.title().length() > 200
+                || request.rating() != null
+                || request.emotionIds() != null
+                && !request.emotionIds().isEmpty()
+                || request.hashtags() != null
+                && !request.hashtags().isEmpty()
+                || request.imageIds() != null
+                && !request.imageIds().isEmpty()
                 || request.thumbnailImageId() != null) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT);
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT
+            );
         }
+
         User user = activeUser(userId);
+
+        Book selectedBook =
+                bookSelectionService.resolve(
+                        request.bookId(),
+                        request.isbn()
+                );
+
         Review draft = Review.draft(user);
-        draft.writeDraftText(request.title(), request.content());
-        return reviewRepository.save(draft).getId();
+
+        draft.writeDraftText(
+                request.title(),
+                request.content()
+        );
+
+        draft.changeDraftBook(selectedBook);
+
+        return reviewRepository
+                .save(draft)
+                .getId();
     }
 
     /** 작성자 본인의 임시글에서 제목과 본문만 수정한다. */
