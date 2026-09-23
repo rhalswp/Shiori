@@ -20,17 +20,15 @@ public class DraftService {
     private final ReviewRepository reviewRepository;
     private final BookRepository bookRepository;
     private final ImageAttachService imageService;
+    private final HashtagService hashtagService;
 
-    public DraftService(
-            UserRepository userRepository,
-            ReviewRepository reviewRepository,
-            BookRepository bookRepository,
-            ImageAttachService imageService
-    ) {
+    public DraftService(UserRepository userRepository, ReviewRepository reviewRepository,
+                        BookRepository bookRepository, ImageAttachService imageService, HashtagService hashtagService) {
         this.userRepository = userRepository;
         this.reviewRepository = reviewRepository;
         this.bookRepository = bookRepository;
         this.imageService = imageService;
+        this.hashtagService = hashtagService;
     }
 
     /** 제목과 본문만 입력한 요청으로 활성 사용자의 임시글을 만든다. */
@@ -39,13 +37,25 @@ public class DraftService {
         if (request == null || request.status() != ReviewStatus.DRAFT
                 || request.title() != null && request.title().length() > 200
                 || request.bookId() != null || request.isbn() != null || request.rating() != null
-                || request.emotionIds() != null && !request.emotionIds().isEmpty()
-                || request.hashtags() != null && !request.hashtags().isEmpty()) {
+                || request.emotionIds() != null && !request.emotionIds().isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
         User user = activeUser(userId);
         Review draft = Review.draft(user);
-        draft.writeDraftText(request.title(), request.content());
+
+        draft.writeDraftText(
+                request.title(),
+                request.content()
+        );
+
+        draft.changeDraftHashtags(
+                hashtagService.resolve(
+                        request.hashtags() == null
+                                ? java.util.List.of()
+                                : request.hashtags()
+                )
+        );
+
         Review saved = reviewRepository.save(draft);
 
         imageService.attach(
