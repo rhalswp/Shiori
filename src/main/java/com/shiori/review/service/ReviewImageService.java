@@ -42,6 +42,7 @@ public class ReviewImageService {
     private final UserRepository userRepository;
     private final ReviewImageRepository imageRepository;
     private final ImageStorage imageStorage;
+    private static final int MAX_CLEANUP_ATTEMPTS = 3;
 
     public ReviewImageService(
             UserRepository userRepository,
@@ -213,21 +214,49 @@ public class ReviewImageService {
         }
 
         for (String imageUrl : uploadedUrls) {
-            try {
-                imageStorage.delete(imageUrl);
-            } catch (RuntimeException cleanupException) {
-                if (originalException != null) {
-                    originalException.addSuppressed(
-                            cleanupException
-                    );
-                } else {
-                    log.error(
-                            "트랜잭션 롤백 후 S3 이미지 삭제에 실패했습니다: {}",
-                            imageUrl,
-                            cleanupException
-                    );
-                }
+            RuntimeException cleanupException =
+                    deleteWithRetry(imageUrl);
+
+            if (cleanupException == null) {
+                continue;
+            }
+
+            if (originalException != null) {
+                originalException.addSuppressed(
+                        cleanupException
+                );
+            } else {
+                log.error(
+                        "재시도 후에도 S3 이미지 삭제에 실패했습니다: {}",
+                        imageUrl,
+                        cleanupException
+                );
             }
         }
+    }
+    private RuntimeException deleteWithRetry(
+            String imageUrl
+    ) {
+        RuntimeException lastException = null;
+
+        for (int attempt = 1;
+             attempt <= MAX_CLEANUP_ATTEMPTS;
+             attempt++) {
+            try {
+                imageStorage.delete(imageUrl);
+                return null;
+            } catch (RuntimeException exception) {
+                lastException = exception;
+
+                log.warn(
+                        "S3 이미지 삭제 실패 ({}/{}): {}",
+                        attempt,
+                        MAX_CLEANUP_ATTEMPTS,
+                        imageUrl
+                );
+            }
+        }
+
+        return lastException;
     }
 }

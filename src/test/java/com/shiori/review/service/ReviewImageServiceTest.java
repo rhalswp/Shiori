@@ -18,6 +18,8 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
 
 import java.util.Collections;
 import java.util.List;
@@ -445,6 +447,47 @@ class ReviewImageServiceTest {
             TransactionSynchronizationManager
                     .clearSynchronization();
         }
+    }
+    @Test
+    void retriesFailedCleanup() {
+        User user = createUser();
+        MultipartFile file = image(
+                "review.jpg",
+                "image/jpeg",
+                "image"
+        );
+        String imageUrl =
+                "https://s3.example/reviews/review.jpg";
+
+        when(userRepository.findById(1L))
+                .thenReturn(Optional.of(user));
+        when(imageContentValidator.isValid(file))
+                .thenReturn(true);
+        when(imageStorage.upload(file))
+                .thenReturn(imageUrl);
+        when(imageRepository.save(any(ReviewImage.class)))
+                .thenThrow(
+                        new IllegalStateException(
+                                "Database save failed"
+                        )
+                );
+
+        doThrow(new IllegalStateException("delete failed"))
+                .doThrow(new IllegalStateException("delete failed"))
+                .doNothing()
+                .when(imageStorage)
+                .delete(imageUrl);
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> imageService.uploadImages(
+                        1L,
+                        List.of(file)
+                )
+        );
+
+        verify(imageStorage, times(3))
+                .delete(imageUrl);
     }
 
     private MockMultipartFile image(
