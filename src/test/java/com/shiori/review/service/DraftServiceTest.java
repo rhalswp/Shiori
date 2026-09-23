@@ -10,11 +10,14 @@ import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.repository.ReviewRepository;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
+import com.shiori.emotion.entity.Emotion;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.OffsetDateTime;
 import java.util.Optional;
+import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -28,13 +31,21 @@ class DraftServiceTest {
     private ReviewRepository reviewRepository;
     private BookRepository bookRepository;
     private DraftService draftService;
+    private EmotionService emotionService;
 
     @BeforeEach
     void setUp() {
         userRepository = mock(UserRepository.class);
         reviewRepository = mock(ReviewRepository.class);
         bookRepository = mock(BookRepository.class);
-        draftService = new DraftService(userRepository, reviewRepository, bookRepository);
+        emotionService = mock(EmotionService.class);
+
+        draftService = new DraftService(
+                userRepository,
+                reviewRepository,
+                bookRepository,
+                emotionService
+        );
     }
 
     @Test
@@ -158,6 +169,47 @@ class DraftServiceTest {
 
         assertEquals(ErrorCode.FORBIDDEN, exception.getErrorCode());
         verifyNoInteractions(bookRepository);
+    }
+    @Test
+    void createsDraftWithEmotions() {
+        User user = mock(User.class);
+        Emotion comfort = mock(Emotion.class);
+        Emotion empathy = mock(Emotion.class);
+        Set<Emotion> emotions = Set.of(comfort, empathy);
+
+        when(userRepository.findById(7L))
+                .thenReturn(Optional.of(user));
+        when(emotionService.resolve(List.of(1L, 2L)))
+                .thenReturn(emotions);
+
+        when(reviewRepository.save(any(Review.class)))
+                .thenAnswer(invocation -> {
+                    Review draft = invocation.getArgument(0);
+
+                    assertEquals(emotions, draft.getEmotions());
+
+                    Review saved = mock(Review.class);
+                    when(saved.getId()).thenReturn(12L);
+                    return saved;
+                });
+
+        ReviewWriteRequest request = new ReviewWriteRequest(
+                "감정이 있는 리뷰",
+                "본문",
+                null,
+                null,
+                null,
+                List.of(1L, 2L),
+                null,
+                null,
+                null,
+                ReviewStatus.DRAFT
+        );
+
+        Long reviewId = draftService.create(7L, request);
+
+        assertEquals(12L, reviewId);
+        verify(emotionService).resolve(List.of(1L, 2L));
     }
     private ReviewWriteRequest textRequest() {
         return new ReviewWriteRequest("작성 중인 제목", "작성 중인 본문", null,
