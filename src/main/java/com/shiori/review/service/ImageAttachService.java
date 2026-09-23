@@ -11,6 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class ImageAttachService {
@@ -45,17 +48,32 @@ public class ImageAttachService {
                         ? imageIds.getFirst()
                         : thumbnailImageId;
 
-        for (int index = 0; index < imageIds.size(); index++) {
-            Long imageId = imageIds.get(index);
+        Set<Long> requestedIds =
+                new HashSet<>(imageIds);
 
-            ReviewImage image = imageRepository
-                    .findByIdAndUserIdAndReviewIsNull(
-                            imageId,
-                            userId
-                    )
-                    .orElseThrow(() -> invalidImages(
-                            "사용할 수 없는 이미지가 포함되어 있습니다."
-                    ));
+        Map<Long, ReviewImage> availableImages =
+                imageRepository.findAvailableForUpdate(
+                                requestedIds,
+                                userId
+                        )
+                        .stream()
+                        .collect(Collectors.toMap(
+                                ReviewImage::getId,
+                                Function.identity()
+                        ));
+
+        if (availableImages.size() != imageIds.size()) {
+            throw invalidImages(
+                    "사용할 수 없는 이미지가 포함되어 있습니다."
+            );
+        }
+
+        for (int index = 0;
+             index < imageIds.size();
+             index++) {
+            Long imageId = imageIds.get(index);
+            ReviewImage image =
+                    availableImages.get(imageId);
 
             image.attachTo(
                     review,
@@ -65,7 +83,9 @@ public class ImageAttachService {
         }
     }
 
-    private void validateEmptyImages(Long thumbnailImageId) {
+    private void validateEmptyImages(
+            Long thumbnailImageId
+    ) {
         if (thumbnailImageId != null) {
             throw invalidImages(
                     "등록된 이미지가 없어 대표 이미지를 선택할 수 없습니다."
@@ -73,7 +93,9 @@ public class ImageAttachService {
         }
     }
 
-    private void validateImageIds(List<Long> imageIds) {
+    private void validateImageIds(
+            List<Long> imageIds
+    ) {
         if (imageIds.size() > MAX_IMAGE_COUNT) {
             throw invalidImages(
                     "이미지는 최대 10장까지 등록할 수 있습니다."
@@ -115,7 +137,9 @@ public class ImageAttachService {
         }
     }
 
-    private BusinessException invalidImages(String message) {
+    private BusinessException invalidImages(
+            String message
+    ) {
         return new BusinessException(
                 ErrorCode.INVALID_INPUT,
                 Map.of("imageIds", message)

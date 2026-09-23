@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 import java.util.Optional;
 import java.util.Collections;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -45,12 +46,10 @@ class ImageAttachServiceTest {
         Review review = Review.draft(user);
         ReviewImage image = createImage(user, 10L);
 
-        when(imageRepository
-                .findByIdAndUserIdAndReviewIsNull(
-                        10L,
-                        1L
-                ))
-                .thenReturn(Optional.of(image));
+        when(imageRepository.findAvailableForUpdate(
+                Set.of(10L),
+                1L
+        )).thenReturn(List.of(image));
 
         imageService.attach(
                 1L,
@@ -72,20 +71,10 @@ class ImageAttachServiceTest {
         ReviewImage first = createImage(user, 10L);
         ReviewImage second = createImage(user, 11L);
 
-        when(imageRepository
-                .findByIdAndUserIdAndReviewIsNull(
-                        10L,
-                        1L
-                ))
-                .thenReturn(Optional.of(first));
-
-        when(imageRepository
-                .findByIdAndUserIdAndReviewIsNull(
-                        11L,
-                        1L
-                ))
-                .thenReturn(Optional.of(second));
-
+        when(imageRepository.findAvailableForUpdate(
+                Set.of(10L, 11L),
+                1L
+        )).thenReturn(List.of(first, second));
         imageService.attach(
                 1L,
                 review,
@@ -184,12 +173,10 @@ class ImageAttachServiceTest {
     void rejectsUnavailableImage() {
         Review review = Review.draft(createUser());
 
-        when(imageRepository
-                .findByIdAndUserIdAndReviewIsNull(
-                        10L,
-                        1L
-                ))
-                .thenReturn(Optional.empty());
+        when(imageRepository.findAvailableForUpdate(
+                Set.of(10L),
+                1L
+        )).thenReturn(List.of());
 
         BusinessException exception = assertThrows(
                 BusinessException.class,

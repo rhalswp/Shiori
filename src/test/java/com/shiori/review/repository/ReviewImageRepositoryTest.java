@@ -12,6 +12,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
+import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -45,15 +47,17 @@ class ReviewImageRepositoryTest {
 
         entityManager.flush();
         entityManager.clear();
-
-        ReviewImage found = imageRepository
-                .findByIdAndUserIdAndReviewIsNull(
-                        image.getId(),
+        List<ReviewImage> found =
+                imageRepository.findAvailableForUpdate(
+                        Set.of(image.getId()),
                         user.getId()
-                )
-                .orElseThrow();
+                );
 
-        assertEquals(image.getId(), found.getId());
+        assertEquals(1, found.size());
+        assertEquals(
+                image.getId(),
+                found.getFirst().getId()
+        );
     }
 
     @Test
@@ -72,12 +76,10 @@ class ReviewImageRepositoryTest {
         entityManager.clear();
 
         assertTrue(
-                imageRepository
-                        .findByIdAndUserIdAndReviewIsNull(
-                                image.getId(),
-                                requester.getId()
-                        )
-                        .isEmpty()
+                imageRepository.findAvailableForUpdate(
+                        Set.of(image.getId()),
+                        requester.getId()
+                ).isEmpty()
         );
     }
 
@@ -100,12 +102,10 @@ class ReviewImageRepositoryTest {
         entityManager.clear();
 
         assertTrue(
-                imageRepository
-                        .findByIdAndUserIdAndReviewIsNull(
-                                image.getId(),
-                                user.getId()
-                        )
-                        .isEmpty()
+                imageRepository.findAvailableForUpdate(
+                        Set.of(image.getId()),
+                        user.getId()
+                ).isEmpty()
         );
     }
 
