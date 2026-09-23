@@ -27,6 +27,20 @@ public class NationalLibraryClient {
     public List<NationalLibraryBook> searchByTitle(
             String keyword
     ) {
+        return search("title", keyword);
+    }
+
+    /** 국립중앙도서관에서 ISBN이 일치하는 도서를 검색한다. */
+    public List<NationalLibraryBook> searchByIsbn(
+            String isbn
+    ) {
+        return search("isbn", isbn);
+    }
+
+    private List<NationalLibraryBook> search(
+            String parameter,
+            String value
+    ) {
         if (properties.apiKey() == null
                 || properties.apiKey().isBlank()) {
             throw new IllegalStateException(
@@ -51,7 +65,7 @@ public class NationalLibraryClient {
                                 "page_size",
                                 PAGE_SIZE
                         )
-                        .queryParam("title", keyword)
+                        .queryParam(parameter, value)
                         .build())
                 .retrieve()
                 .body(NationalLibraryResponse.class);

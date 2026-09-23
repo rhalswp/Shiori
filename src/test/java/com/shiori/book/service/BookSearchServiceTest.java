@@ -45,7 +45,8 @@ class BookSearchServiceTest {
                         "데미안",
                         "헤르만 헤세",
                         "민음사",
-                        "https://image.example/demian.jpg"
+                        "https://image.example/demian.jpg",
+                        "8"
                 );
 
         NationalLibraryBook newBook =
@@ -54,7 +55,8 @@ class BookSearchServiceTest {
                         "새로운 책",
                         "새 작가",
                         "새 출판사",
-                        null
+                        null,
+                        "8"
                 );
 
         Book savedBook = mock(Book.class);
@@ -95,7 +97,6 @@ class BookSearchServiceTest {
         verify(libraryClient)
                 .searchByTitle("데미안");
     }
-
     @Test
     void rejectsBlankKeyword() {
         BusinessException exception =

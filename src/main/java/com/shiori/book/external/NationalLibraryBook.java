@@ -19,6 +19,9 @@ public record NationalLibraryBook(
         String publisher,
 
         @JsonProperty("TITLE_URL")
-        String thumbnailUrl
+        String thumbnailUrl,
+
+        @JsonProperty("SUBJECT")
+        String subject
 ) {
 }

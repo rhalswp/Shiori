@@ -101,4 +101,47 @@ class NationalLibraryClientTest {
                 () -> noKeyClient.searchByTitle("데미안")
         );
     }
+
+    @Test
+    void searchesBookByIsbn() {
+        server.expect(requestTo(
+                "https://library.example/SearchApi.do"
+                        + "?cert_key=test-key"
+                        + "&result_style=json"
+                        + "&page_no=1"
+                        + "&page_size=10"
+                        + "&isbn=9788954699914"
+        )).andRespond(withSuccess(
+                """
+                {
+                  "docs": [
+                    {
+                      "EA_ISBN": "9788954699914",
+                      "TITLE": "데미안",
+                      "AUTHOR": "헤르만 헤세",
+                      "PUBLISHER": "민음사",
+                      "TITLE_URL": "https://image.example/demian.jpg",
+                      "SUBJECT": "8"
+                    }
+                  ]
+                }
+                """,
+                MediaType.APPLICATION_JSON
+        ));
+
+        List<NationalLibraryBook> result =
+                client.searchByIsbn("9788954699914");
+
+        assertEquals(1, result.size());
+        assertEquals(
+                "9788954699914",
+                result.getFirst().isbn()
+        );
+        assertEquals(
+                "8",
+                result.getFirst().subject()
+        );
+
+        server.verify();
+    }
 }
