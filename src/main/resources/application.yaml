@@ -1,4 +1,6 @@
 shiori:
+  review-image:
+    cleanup-cron: "${REVIEW_IMAGE_CLEANUP_CRON:0 0 * * * *}"
   jwt:
     secret-base64: ${JWT_SECRET_BASE64}
     issuer: ${JWT_ISSUER:shiori}
@@ -11,9 +13,17 @@ shiori:
   mail:
     from: ${MAIL_FROM:${MAIL_USERNAME:}}
 
+  s3:
+    region: ${AWS_REGION:ap-northeast-2}
+    bucket: ${AWS_S3_BUCKET:}
+
 spring:
   application:
     name: shiori
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 55MB
 
   mail:
     host: ${MAIL_HOST:smtp.gmail.com}
