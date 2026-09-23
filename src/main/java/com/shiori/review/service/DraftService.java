@@ -34,12 +34,15 @@ public class DraftService {
     /** 제목과 본문만 입력한 요청으로 활성 사용자의 임시글을 만든다. */
     @Transactional
     public Long create(Long userId, ReviewWriteRequest request) {
-        if (request == null || request.status() != ReviewStatus.DRAFT
+        if (request == null
+                || request.status() != ReviewStatus.DRAFT
                 || request.title() != null && request.title().length() > 200
-                || request.bookId() != null || request.isbn() != null || request.rating() != null
+                || request.bookId() != null
+                || request.isbn() != null
                 || request.emotionIds() != null && !request.emotionIds().isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
+
         User user = activeUser(userId);
         Review draft = Review.draft(user);
 
@@ -47,6 +50,8 @@ public class DraftService {
                 request.title(),
                 request.content()
         );
+
+        draft.changeDraftRating(request.rating());
 
         draft.changeDraftHashtags(
                 hashtagService.resolve(
@@ -88,6 +93,22 @@ public class DraftService {
         Book book = bookId == null ? null : bookRepository.findById(bookId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOOK_NOT_FOUND));
         review.changeDraftBook(book);
+    }
+
+    /** 작성자 본인의 임시글 별점을 변경하거나 선택을 해제한다. */
+    @Transactional
+    public void updateRating(
+            Long userId,
+            Long reviewId,
+            Short rating
+    ) {
+        Review review = ownDraft(userId, reviewId);
+
+        if (rating != null && (rating < 1 || rating > 10)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+
+        review.changeDraftRating(rating);
     }
 
     private Review ownDraft(Long userId, Long reviewId) {

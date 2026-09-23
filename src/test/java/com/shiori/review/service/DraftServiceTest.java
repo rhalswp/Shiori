@@ -177,6 +177,92 @@ class DraftServiceTest {
     }
 
     @Test
+    void updatesOwnDraftRating() {
+        User author = mock(User.class);
+        when(author.getId()).thenReturn(7L);
+
+        Review draft = Review.draft(author);
+
+        when(userRepository.findById(7L))
+                .thenReturn(Optional.of(author));
+        when(reviewRepository.findById(12L))
+                .thenReturn(Optional.of(draft));
+
+        draftService.updateRating(7L, 12L, (short) 9);
+
+        assertEquals((short) 9, draft.getRating());
+
+        draftService.updateRating(7L, 12L, null);
+
+        assertNull(draft.getRating());
+    }
+
+    @Test
+    void rejectsInvalidDraftRating() {
+        User author = mock(User.class);
+        when(author.getId()).thenReturn(7L);
+
+        Review draft = Review.draft(author);
+
+        when(userRepository.findById(7L))
+                .thenReturn(Optional.of(author));
+        when(reviewRepository.findById(12L))
+                .thenReturn(Optional.of(draft));
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> draftService.updateRating(
+                        7L,
+                        12L,
+                        (short) 11
+                )
+        );
+
+        assertEquals(
+                ErrorCode.INVALID_INPUT,
+                exception.getErrorCode()
+        );
+        assertNull(draft.getRating());
+    }
+
+    @Test
+    void createsDraftWithRating() {
+        User user = mock(User.class);
+
+        when(userRepository.findById(7L))
+                .thenReturn(Optional.of(user));
+
+        when(reviewRepository.save(any(Review.class)))
+                .thenAnswer(invocation -> {
+                    Review draft = invocation.getArgument(0);
+
+                    assertEquals((short) 9, draft.getRating());
+
+                    Review saved = mock(Review.class);
+                    when(saved.getId()).thenReturn(12L);
+                    return saved;
+                });
+
+        ReviewWriteRequest request = new ReviewWriteRequest(
+                "별점을 입력한 리뷰",
+                "작성 중인 본문",
+                null,
+                null,
+                (short) 9,
+                null,
+                null,
+                null,
+                null,
+                ReviewStatus.DRAFT
+        );
+
+        assertEquals(
+                12L,
+                draftService.create(7L, request)
+        );
+    }
+
+    @Test
     void createsDraftWithHashtags() {
         User user = mock(User.class);
         Hashtag novel = Hashtag.create("소설");
@@ -203,19 +289,18 @@ class DraftServiceTest {
                     return saved;
                 });
 
-        ReviewWriteRequest request =
-                new ReviewWriteRequest(
-                        "제목",
-                        "본문",
-                        null,
-                        null,
-                        null,
-                        null,
-                        List.of("소설", "성장"),
-                        null,
-                        null,
-                        ReviewStatus.DRAFT
-                );
+        ReviewWriteRequest request = new ReviewWriteRequest(
+                "제목",
+                "본문",
+                null,
+                null,
+                null,
+                null,
+                List.of("소설", "성장"),
+                null,
+                null,
+                ReviewStatus.DRAFT
+        );
 
         assertEquals(
                 12L,
@@ -226,44 +311,43 @@ class DraftServiceTest {
                 .resolve(List.of("소설", "성장"));
     }
 
-        @Test
-        void createsDraftWithImages() {
-            User user = mock(User.class);
-            Review saved = mock(Review.class);
+    @Test
+    void createsDraftWithImages() {
+        User user = mock(User.class);
+        Review saved = mock(Review.class);
 
-            ReviewWriteRequest request =
-                    new ReviewWriteRequest(
-                            "이미지가 있는 제목",
-                            "이미지가 있는 본문",
-                            null,
-                            null,
-                            null,
-                            null,
-                            null,
-                            List.of(30L, 31L),
-                            31L,
-                            ReviewStatus.DRAFT
-                    );
+        ReviewWriteRequest request = new ReviewWriteRequest(
+                "이미지가 있는 제목",
+                "이미지가 있는 본문",
+                null,
+                null,
+                null,
+                null,
+                null,
+                List.of(30L, 31L),
+                31L,
+                ReviewStatus.DRAFT
+        );
 
-            when(userRepository.findById(7L))
-                    .thenReturn(Optional.of(user));
+        when(userRepository.findById(7L))
+                .thenReturn(Optional.of(user));
 
-            when(reviewRepository.save(any(Review.class)))
-                    .thenReturn(saved);
+        when(reviewRepository.save(any(Review.class)))
+                .thenReturn(saved);
 
-            when(saved.getId()).thenReturn(12L);
+        when(saved.getId()).thenReturn(12L);
 
-            Long reviewId = draftService.create(7L, request);
+        Long reviewId = draftService.create(7L, request);
 
-            assertEquals(12L, reviewId);
+        assertEquals(12L, reviewId);
 
-            verify(imageService).attach(
-                    7L,
-                    saved,
-                    List.of(30L, 31L),
-                    31L
-            );
-        }
+        verify(imageService).attach(
+                7L,
+                saved,
+                List.of(30L, 31L),
+                31L
+        );
+    }
 
     private ReviewWriteRequest textRequest() {
         return new ReviewWriteRequest("작성 중인 제목", "작성 중인 본문", null,
