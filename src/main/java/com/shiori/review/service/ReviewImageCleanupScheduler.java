@@ -14,11 +14,14 @@ public class ReviewImageCleanupScheduler {
             );
 
     private final ReviewImageCleanupService cleanupService;
+    private final ImageDeletionRetryService retryService;
 
     public ReviewImageCleanupScheduler(
-            ReviewImageCleanupService cleanupService
+            ReviewImageCleanupService cleanupService,
+            ImageDeletionRetryService retryService
     ) {
         this.cleanupService = cleanupService;
+        this.retryService = retryService;
     }
 
     @Scheduled(
@@ -26,13 +29,18 @@ public class ReviewImageCleanupScheduler {
             zone = "UTC"
     )
     public void cleanup() {
-        int deletedCount =
+        int retriedCount =
+                retryService.retryFailedDeletions();
+
+        int expiredCount =
                 cleanupService.cleanupExpiredImages();
 
-        if (deletedCount > 0) {
+        if (retriedCount > 0 || expiredCount > 0) {
             log.info(
-                    "만료된 미연결 리뷰 이미지 {}개를 정리했습니다.",
-                    deletedCount
+                    "리뷰 이미지 정리 완료. "
+                            + "재시도 성공: {}, 만료 이미지 삭제: {}",
+                    retriedCount,
+                    expiredCount
             );
         }
     }
