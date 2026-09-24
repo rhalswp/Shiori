@@ -13,20 +13,29 @@ import com.shiori.user.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+
 @Service
 public class DraftService {
 
     private final UserRepository userRepository;
     private final ReviewRepository reviewRepository;
     private final BookRepository bookRepository;
+    private final EmotionService emotionService;
     private final ImageAttachService imageService;
     private final HashtagService hashtagService;
 
-    public DraftService(UserRepository userRepository, ReviewRepository reviewRepository,
-                        BookRepository bookRepository, ImageAttachService imageService, HashtagService hashtagService) {
+    public DraftService(
+            UserRepository userRepository,
+            ReviewRepository reviewRepository,
+            BookRepository bookRepository,
+            EmotionService emotionService,
+            ImageAttachService imageService,
+            HashtagService hashtagService
+    ) {
         this.userRepository = userRepository;
         this.reviewRepository = reviewRepository;
         this.bookRepository = bookRepository;
+        this.emotionService = emotionService;
         this.imageService = imageService;
         this.hashtagService = hashtagService;
     }
@@ -38,17 +47,23 @@ public class DraftService {
                 || request.status() != ReviewStatus.DRAFT
                 || request.title() != null && request.title().length() > 200
                 || request.bookId() != null
-                || request.isbn() != null
-                || request.emotionIds() != null && !request.emotionIds().isEmpty()) {
+                || request.isbn() != null) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
 
         User user = activeUser(userId);
         Review draft = Review.draft(user);
-
         draft.writeDraftText(
                 request.title(),
                 request.content()
+        );
+
+        draft.changeDraftEmotions(
+                emotionService.resolve(
+                        request.emotionIds() == null
+                                ? java.util.List.of()
+                                : request.emotionIds()
+                )
         );
 
         draft.changeDraftRating(request.rating());

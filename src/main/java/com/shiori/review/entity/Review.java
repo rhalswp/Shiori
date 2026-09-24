@@ -116,6 +116,22 @@ public class Review {
         }
         this.book = book;
     }
+    /** 임시글에서 선택한 감정 목록을 교체한다. */
+    public void changeDraftEmotions(Set<Emotion> emotions) {
+        if (status != ReviewStatus.DRAFT) {
+            throw new IllegalStateException(
+                    "발행된 리뷰의 감정은 임시글 기능으로 변경할 수 없습니다."
+            );
+        }
+
+        this.emotions.clear();
+        this.emotions.addAll(
+                Objects.requireNonNull(
+                        emotions,
+                        "감정 목록이 필요합니다."
+                )
+        );
+    }
 
     /** 임시글의 별점을 변경하거나 선택을 해제한다. */
     public void changeDraftRating(Short rating) {
@@ -153,7 +169,6 @@ public class Review {
         this.hashtags.clear();
         this.hashtags.addAll(newHashtags);
     }
-
     /** 임시저장 상태에서만 리뷰 내용을 변경한다. */
     public void writeDraft(
             Book book,
