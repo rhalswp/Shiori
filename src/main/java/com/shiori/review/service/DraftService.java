@@ -13,7 +13,6 @@ import com.shiori.user.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Set;
 
 @Service
 public class DraftService {
@@ -22,40 +21,71 @@ public class DraftService {
     private final ReviewRepository reviewRepository;
     private final BookRepository bookRepository;
     private final EmotionService emotionService;
+    private final ImageAttachService imageService;
+    private final HashtagService hashtagService;
 
     public DraftService(
             UserRepository userRepository,
             ReviewRepository reviewRepository,
             BookRepository bookRepository,
-            EmotionService emotionService
+            EmotionService emotionService,
+            ImageAttachService imageService,
+            HashtagService hashtagService
     ) {
         this.userRepository = userRepository;
         this.reviewRepository = reviewRepository;
         this.bookRepository = bookRepository;
         this.emotionService = emotionService;
+        this.imageService = imageService;
+        this.hashtagService = hashtagService;
     }
+
     /** 제목과 본문만 입력한 요청으로 활성 사용자의 임시글을 만든다. */
     @Transactional
     public Long create(Long userId, ReviewWriteRequest request) {
-        if (request == null || request.status() != ReviewStatus.DRAFT
+        if (request == null
+                || request.status() != ReviewStatus.DRAFT
                 || request.title() != null && request.title().length() > 200
-                || request.bookId() != null || request.isbn() != null || request.rating() != null
-                || request.hashtags() != null && !request.hashtags().isEmpty()
-                || request.imageIds() != null && !request.imageIds().isEmpty()
-                || request.thumbnailImageId() != null) {
+                || request.bookId() != null
+                || request.isbn() != null) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
+
         User user = activeUser(userId);
         Review draft = Review.draft(user);
-        draft.writeDraftText(request.title(), request.content());
-        if (request.emotionIds() == null || request.emotionIds().isEmpty()) {
-            draft.changeDraftEmotions(Set.of());
-        } else {
-            draft.changeDraftEmotions(
-                    emotionService.resolve(request.emotionIds())
-            );
-        }
-        return reviewRepository.save(draft).getId();
+        draft.writeDraftText(
+                request.title(),
+                request.content()
+        );
+
+        draft.changeDraftEmotions(
+                emotionService.resolve(
+                        request.emotionIds() == null
+                                ? java.util.List.of()
+                                : request.emotionIds()
+                )
+        );
+
+        draft.changeDraftRating(request.rating());
+
+        draft.changeDraftHashtags(
+                hashtagService.resolve(
+                        request.hashtags() == null
+                                ? java.util.List.of()
+                                : request.hashtags()
+                )
+        );
+
+        Review saved = reviewRepository.save(draft);
+
+        imageService.attach(
+                userId,
+                saved,
+                request.imageIds(),
+                request.thumbnailImageId()
+        );
+
+        return saved.getId();
     }
 
     /** 작성자 본인의 임시글에서 제목과 본문만 수정한다. */
@@ -78,6 +108,22 @@ public class DraftService {
         Book book = bookId == null ? null : bookRepository.findById(bookId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.BOOK_NOT_FOUND));
         review.changeDraftBook(book);
+    }
+
+    /** 작성자 본인의 임시글 별점을 변경하거나 선택을 해제한다. */
+    @Transactional
+    public void updateRating(
+            Long userId,
+            Long reviewId,
+            Short rating
+    ) {
+        Review review = ownDraft(userId, reviewId);
+
+        if (rating != null && (rating < 1 || rating > 10)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+
+        review.changeDraftRating(rating);
     }
 
     private Review ownDraft(Long userId, Long reviewId) {
