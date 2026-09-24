@@ -10,8 +10,8 @@ import com.shiori.review.repository.ReviewRepository;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,7 +43,7 @@ public class ReviewDraftQueryService {
                 )
         );
 
-        Slice<Review> drafts =
+        Page<Review> drafts =
                 reviewRepository
                         .findByUser_IdAndStatusAndDeletedAtIsNull(
                                 userId,
@@ -56,7 +56,12 @@ public class ReviewDraftQueryService {
                         .stream()
                         .map(this::toSummary)
                         .toList(),
-                drafts.hasNext()
+                drafts.getNumber(),
+                drafts.getSize(),
+                drafts.getTotalElements(),
+                drafts.getTotalPages(),
+                drafts.isFirst(),
+                drafts.isLast()
         );
     }
 

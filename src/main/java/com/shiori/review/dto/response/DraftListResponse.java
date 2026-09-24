@@ -4,6 +4,11 @@ import java.util.List;
 
 public record DraftListResponse(
         List<DraftSummaryResponse> content,
-        boolean hasNext
+        int page,
+        int size,
+        long totalElements,
+        int totalPages,
+        boolean first,
+        boolean last
 ) {
 }

@@ -9,10 +9,10 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Slice;
 import org.springframework.data.domain.Sort;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
@@ -34,18 +34,40 @@ class ReviewRepositoryTest {
 
     @Test
     void savesAndFindsDraft() {
-        String suffix = UUID.randomUUID().toString().substring(0, 8);
-        User author = userRepository.save(User.createLocal("draft-" + suffix + "@example.com",
-                "encoded-password", "draft-" + suffix, (short) 2000, Gender.NONE, 5));
-        Review draft = reviewRepository.save(Review.draft(author));
+        String suffix = UUID.randomUUID()
+                .toString()
+                .substring(0, 8);
 
-        // 영속성 캐시를 비워 저장소가 DB에서 임시글을 다시 읽는지 확인한다.
+        User author = userRepository.save(
+                User.createLocal(
+                        "draft-" + suffix + "@example.com",
+                        "encoded-password",
+                        "draft-" + suffix,
+                        (short) 2000,
+                        Gender.NONE,
+                        5
+                )
+        );
+
+        Review draft = reviewRepository.save(
+                Review.draft(author)
+        );
+
         entityManager.flush();
         entityManager.clear();
-        Review saved = reviewRepository.findById(draft.getId()).orElseThrow();
 
-        assertEquals(ReviewStatus.DRAFT, saved.getStatus());
-        assertEquals(author.getId(), saved.getUser().getId());
+        Review saved = reviewRepository
+                .findById(draft.getId())
+                .orElseThrow();
+
+        assertEquals(
+                ReviewStatus.DRAFT,
+                saved.getStatus()
+        );
+        assertEquals(
+                author.getId(),
+                saved.getUser().getId()
+        );
     }
 
     @Test
@@ -77,13 +99,22 @@ class ReviewRepositoryTest {
         );
 
         Review first = Review.draft(author);
-        first.writeDraftText("첫 번째 임시글", null);
+        first.writeDraftText(
+                "첫 번째 임시글",
+                null
+        );
 
         Review second = Review.draft(author);
-        second.writeDraftText("두 번째 임시글", null);
+        second.writeDraftText(
+                "두 번째 임시글",
+                null
+        );
 
         Review otherDraft = Review.draft(other);
-        otherDraft.writeDraftText("다른 사용자 임시글", null);
+        otherDraft.writeDraftText(
+                "다른 사용자 임시글",
+                null
+        );
 
         reviewRepository.save(first);
         reviewRepository.save(second);
@@ -101,7 +132,7 @@ class ReviewRepositoryTest {
                 )
         );
 
-        Slice<Review> result =
+        Page<Review> result =
                 reviewRepository
                         .findByUser_IdAndStatusAndDeletedAtIsNull(
                                 author.getId(),
@@ -109,11 +140,23 @@ class ReviewRepositoryTest {
                                 pageable
                         );
 
-        assertEquals(1, result.getContent().size());
+        assertEquals(
+                1,
+                result.getContent().size()
+        );
         assertEquals(
                 second.getId(),
                 result.getContent().getFirst().getId()
         );
+        assertEquals(
+                2L,
+                result.getTotalElements()
+        );
+        assertEquals(
+                2,
+                result.getTotalPages()
+        );
+        assertTrue(result.isFirst());
         assertTrue(result.hasNext());
     }
 }

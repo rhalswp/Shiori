@@ -10,7 +10,8 @@ import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.data.domain.SliceImpl;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -44,16 +45,19 @@ class ReviewDraftQueryServiceTest {
         User user = mock(User.class);
         Review draft = mock(Review.class);
         Book book = mock(Book.class);
-        OffsetDateTime updatedAt = OffsetDateTime.now();
+        OffsetDateTime updatedAt =
+                OffsetDateTime.now();
 
         when(userRepository.findById(7L))
                 .thenReturn(Optional.of(user));
 
         when(draft.getId()).thenReturn(12L);
-        when(draft.getTitle()).thenReturn("작성 중인 리뷰");
+        when(draft.getTitle())
+                .thenReturn("작성 중인 리뷰");
         when(draft.getBook()).thenReturn(book);
         when(book.getTitle()).thenReturn("데미안");
-        when(draft.getUpdatedAt()).thenReturn(updatedAt);
+        when(draft.getUpdatedAt())
+                .thenReturn(updatedAt);
 
         when(reviewRepository
                 .findByUser_IdAndStatusAndDeletedAtIsNull(
@@ -62,8 +66,10 @@ class ReviewDraftQueryServiceTest {
                         any()
                 ))
                 .thenReturn(
-                        new SliceImpl<>(
-                                List.of(draft)
+                        new PageImpl<>(
+                                List.of(draft),
+                                PageRequest.of(0, 20),
+                                21
                         )
                 );
 
@@ -74,7 +80,10 @@ class ReviewDraftQueryServiceTest {
                         20
                 );
 
-        assertEquals(1, response.content().size());
+        assertEquals(
+                1,
+                response.content().size()
+        );
         assertEquals(
                 12L,
                 response.content().getFirst().id()
@@ -91,7 +100,18 @@ class ReviewDraftQueryServiceTest {
                 updatedAt,
                 response.content().getFirst().updatedAt()
         );
-        assertEquals(false, response.hasNext());
+        assertEquals(0, response.page());
+        assertEquals(20, response.size());
+        assertEquals(
+                21L,
+                response.totalElements()
+        );
+        assertEquals(
+                2,
+                response.totalPages()
+        );
+        assertEquals(true, response.first());
+        assertEquals(false, response.last());
     }
 
     @Test
@@ -107,6 +127,29 @@ class ReviewDraftQueryServiceTest {
                         7L,
                         -1,
                         20
+                )
+        );
+
+        assertEquals(
+                ErrorCode.INVALID_INPUT,
+                exception.getErrorCode()
+        );
+        verifyNoInteractions(reviewRepository);
+    }
+
+    @Test
+    void rejectsInvalidSize() {
+        User user = mock(User.class);
+
+        when(userRepository.findById(7L))
+                .thenReturn(Optional.of(user));
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> queryService.getMyDrafts(
+                        7L,
+                        0,
+                        51
                 )
         );
 

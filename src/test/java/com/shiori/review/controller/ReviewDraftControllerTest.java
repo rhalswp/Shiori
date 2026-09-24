@@ -20,7 +20,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -104,7 +103,12 @@ class ReviewDraftControllerTest {
                                         updatedAt
                                 )
                         ),
-                        true
+                        0,
+                        20,
+                        21,
+                        2,
+                        true,
+                        false
                 );
 
         when(queryService.getMyDrafts(
@@ -137,12 +141,33 @@ class ReviewDraftControllerTest {
                                 .value("작성 중인 리뷰")
                 )
                 .andExpect(
-                        jsonPath("$.data.content[0].bookTitle")
-                                .value("데미안")
+                        jsonPath(
+                                "$.data.content[0].bookTitle"
+                        ).value("데미안")
                 )
                 .andExpect(
-                        jsonPath("$.data.hasNext")
+                        jsonPath("$.data.page")
+                                .value(0)
+                )
+                .andExpect(
+                        jsonPath("$.data.size")
+                                .value(20)
+                )
+                .andExpect(
+                        jsonPath("$.data.totalElements")
+                                .value(21)
+                )
+                .andExpect(
+                        jsonPath("$.data.totalPages")
+                                .value(2)
+                )
+                .andExpect(
+                        jsonPath("$.data.first")
                                 .value(true)
+                )
+                .andExpect(
+                        jsonPath("$.data.last")
+                                .value(false)
                 );
 
         verify(queryService).getMyDrafts(
@@ -161,7 +186,12 @@ class ReviewDraftControllerTest {
         )).thenReturn(
                 new DraftListResponse(
                         List.of(),
-                        false
+                        2,
+                        10,
+                        25,
+                        3,
+                        false,
+                        true
                 )
         );
 
@@ -183,8 +213,28 @@ class ReviewDraftControllerTest {
                                 .isEmpty()
                 )
                 .andExpect(
-                        jsonPath("$.data.hasNext")
+                        jsonPath("$.data.page")
+                                .value(2)
+                )
+                .andExpect(
+                        jsonPath("$.data.size")
+                                .value(10)
+                )
+                .andExpect(
+                        jsonPath("$.data.totalElements")
+                                .value(25)
+                )
+                .andExpect(
+                        jsonPath("$.data.totalPages")
+                                .value(3)
+                )
+                .andExpect(
+                        jsonPath("$.data.first")
                                 .value(false)
+                )
+                .andExpect(
+                        jsonPath("$.data.last")
+                                .value(true)
                 );
 
         verify(queryService).getMyDrafts(
