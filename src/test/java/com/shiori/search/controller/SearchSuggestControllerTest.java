@@ -31,7 +31,7 @@ class SearchSuggestControllerTest {
     private SearchSuggestService searchSuggestService;
 
     @Test
-    void 검색어로_도서_리뷰_사용자_자동완성_결과를_반환한다()
+    void returnsBookReviewAndUserSuggestionsForKeyword()
             throws Exception {
 
         SearchSuggestResponse response =

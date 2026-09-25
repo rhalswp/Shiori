@@ -41,7 +41,7 @@ class SearchSuggestServiceTest {
     }
 
     @Test
-    void 정확히_일치하는_도서가_있으면_부분일치_도서를_섞지_않는다() {
+    void returnsExactBookOnlyWhenExactBookExists() {
         BookSearchDocument exactBook =
                 new BookSearchDocument(
                         1L,
@@ -91,7 +91,7 @@ class SearchSuggestServiceTest {
     }
 
     @Test
-    void 정확히_일치하는_도서가_없으면_부분일치_도서를_검색한다() {
+    void searchesPartialBookWhenExactBookDoesNotExist() {
         BookSearchDocument relatedBook =
                 new BookSearchDocument(
                         2L,
@@ -146,7 +146,7 @@ class SearchSuggestServiceTest {
     }
 
     @Test
-    void 초성검색어를_받아_검색을_수행한다() {
+    void performsInitialSearch() {
         BookSearchDocument book =
                 new BookSearchDocument(
                         1L,
@@ -188,7 +188,7 @@ class SearchSuggestServiceTest {
     }
 
     @Test
-    void 해시태그검색은_일반검색서비스에서_처리하지_않는다() {
+    void rejectsHashtagSearchInGeneralSearchService() {
         assertThrows(
                 BusinessException.class,
                 () -> service.suggest("#독서")
