@@ -86,6 +86,8 @@ class SearchSuggestControllerTest {
                 .andExpect(jsonPath("$.data.reviews[0].id").value(10))
                 .andExpect(jsonPath("$.data.reviews[0].bookTitle")
                         .value("데미안"))
+                .andExpect(jsonPath("$.data.reviews[0].authorNickname")
+                        .value("독서하는사람"))
                 .andExpect(jsonPath("$.data.users[0].id").value(20))
                 .andExpect(jsonPath("$.data.users[0].nickname")
                         .value("데미안좋아"))

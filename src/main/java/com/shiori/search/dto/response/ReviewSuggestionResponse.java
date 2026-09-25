@@ -10,7 +10,7 @@ public record ReviewSuggestionResponse(
         String bookAuthor,
         String bookPublisher,
         String bookThumbnailUrl,
-        String nickname,
+        String authorNickname,
         String content,
         String thumbnailUrl,
         List<String> hashtags
