@@ -24,6 +24,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -40,16 +41,25 @@ class ReviewPublishServiceTest {
     private EmotionService emotionService;
     private HashtagService hashtagService;
     private ImageAttachService imageService;
+    private ReviewPublishEffectsService effectsService;
     private ReviewPublishService publishService;
 
     @BeforeEach
     void setUp() {
-        userRepository = mock(UserRepository.class);
-        reviewRepository = mock(ReviewRepository.class);
-        bookService = mock(BookSelectionService.class);
-        emotionService = mock(EmotionService.class);
-        hashtagService = mock(HashtagService.class);
-        imageService = mock(ImageAttachService.class);
+        userRepository =
+                mock(UserRepository.class);
+        reviewRepository =
+                mock(ReviewRepository.class);
+        bookService =
+                mock(BookSelectionService.class);
+        emotionService =
+                mock(EmotionService.class);
+        hashtagService =
+                mock(HashtagService.class);
+        imageService =
+                mock(ImageAttachService.class);
+        effectsService =
+                mock(ReviewPublishEffectsService.class);
 
         publishService = new ReviewPublishService(
                 userRepository,
@@ -57,7 +67,8 @@ class ReviewPublishServiceTest {
                 bookService,
                 emotionService,
                 hashtagService,
-                imageService
+                imageService,
+                effectsService
         );
     }
 
@@ -69,10 +80,13 @@ class ReviewPublishServiceTest {
 
         when(userRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(user));
+
         when(bookService.resolve(2L))
                 .thenReturn(book);
+
         when(book.getId())
                 .thenReturn(2L);
+
         when(reviewRepository
                 .existsByUser_IdAndBook_IdAndStatusAndDeletedAtIsNull(
                         1L,
@@ -80,51 +94,89 @@ class ReviewPublishServiceTest {
                         ReviewStatus.PUBLISHED
                 ))
                 .thenReturn(false);
+
         when(emotionService.resolve(List.of(3L)))
                 .thenReturn(Set.of(emotion));
+
         when(hashtagService.resolve(List.of("소설")))
                 .thenReturn(Set.of());
+
         when(reviewRepository.save(any(Review.class)))
                 .thenAnswer(invocation -> {
-                    Review review = invocation.getArgument(0);
+                    Review review =
+                            invocation.getArgument(0);
+
                     ReflectionTestUtils.setField(
                             review,
                             "id",
                             10L
                     );
+
                     return review;
                 });
 
         ReviewCreateResponse response =
                 publishService.publish(
                         1L,
-                        request(ReviewStatus.PUBLISHED)
+                        request(
+                                ReviewStatus.PUBLISHED
+                        )
                 );
 
         assertEquals(10L, response.id());
+
         assertEquals(
                 ReviewStatus.PUBLISHED,
                 response.status()
         );
 
         ArgumentCaptor<Review> captor =
-                ArgumentCaptor.forClass(Review.class);
+                ArgumentCaptor.forClass(
+                        Review.class
+                );
 
-        verify(reviewRepository).save(captor.capture());
+        verify(reviewRepository).save(
+                captor.capture()
+        );
 
         Review review = captor.getValue();
 
-        assertEquals("제목", review.getTitle());
-        assertEquals("본문", review.getContent());
-        assertEquals((short) 8, review.getRating());
-        assertEquals(book, review.getBook());
-        assertEquals(ReviewStatus.PUBLISHED, review.getStatus());
+        assertEquals(
+                "제목",
+                review.getTitle()
+        );
+        assertEquals(
+                "본문",
+                review.getContent()
+        );
+        assertEquals(
+                (short) 8,
+                review.getRating()
+        );
+        assertEquals(
+                book,
+                review.getBook()
+        );
+        assertEquals(
+                ReviewStatus.PUBLISHED,
+                review.getStatus()
+        );
+        assertNotNull(
+                review.getPublishedAt()
+        );
 
         verify(imageService).attach(
                 1L,
                 review,
                 List.of(),
                 null
+        );
+
+        verify(effectsService).apply(
+                user,
+                book,
+                (short) 8,
+                review.getPublishedAt()
         );
     }
 
@@ -135,10 +187,13 @@ class ReviewPublishServiceTest {
 
         when(userRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(user));
+
         when(bookService.resolve(2L))
                 .thenReturn(book);
+
         when(book.getId())
                 .thenReturn(2L);
+
         when(reviewRepository
                 .existsByUser_IdAndBook_IdAndStatusAndDeletedAtIsNull(
                         1L,
@@ -147,13 +202,16 @@ class ReviewPublishServiceTest {
                 ))
                 .thenReturn(true);
 
-        BusinessException exception = assertThrows(
-                BusinessException.class,
-                () -> publishService.publish(
-                        1L,
-                        request(ReviewStatus.PUBLISHED)
-                )
-        );
+        BusinessException exception =
+                assertThrows(
+                        BusinessException.class,
+                        () -> publishService.publish(
+                                1L,
+                                request(
+                                        ReviewStatus.PUBLISHED
+                                )
+                        )
+                );
 
         assertEquals(
                 ErrorCode.DUPLICATE_REVIEW,
@@ -162,17 +220,28 @@ class ReviewPublishServiceTest {
 
         verify(reviewRepository, never())
                 .save(any(Review.class));
+
+        verify(effectsService, never())
+                .apply(
+                        any(),
+                        any(),
+                        any(Short.class),
+                        any()
+                );
     }
 
     @Test
     void rejectsDraftStatus() {
-        BusinessException exception = assertThrows(
-                BusinessException.class,
-                () -> publishService.publish(
-                        1L,
-                        request(ReviewStatus.DRAFT)
-                )
-        );
+        BusinessException exception =
+                assertThrows(
+                        BusinessException.class,
+                        () -> publishService.publish(
+                                1L,
+                                request(
+                                        ReviewStatus.DRAFT
+                                )
+                        )
+                );
 
         assertEquals(
                 ErrorCode.INVALID_INPUT,

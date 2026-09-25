@@ -28,6 +28,7 @@ public class ReviewPublishService {
     private final EmotionService emotionService;
     private final HashtagService hashtagService;
     private final ImageAttachService imageService;
+    private final ReviewPublishEffectsService effectsService;
 
     public ReviewPublishService(
             UserRepository userRepository,
@@ -35,7 +36,8 @@ public class ReviewPublishService {
             BookSelectionService bookService,
             EmotionService emotionService,
             HashtagService hashtagService,
-            ImageAttachService imageService
+            ImageAttachService imageService,
+            ReviewPublishEffectsService effectsService
     ) {
         this.userRepository = userRepository;
         this.reviewRepository = reviewRepository;
@@ -43,6 +45,7 @@ public class ReviewPublishService {
         this.emotionService = emotionService;
         this.hashtagService = hashtagService;
         this.imageService = imageService;
+        this.effectsService = effectsService;
     }
 
     /** 요청 내용을 새 리뷰로 바로 발행한다. */
@@ -54,30 +57,46 @@ public class ReviewPublishService {
         validateRequest(request);
 
         User user = activeUserForUpdate(userId);
-        Book book = bookService.resolve(request.bookId());
+
+        Book book = bookService.resolve(
+                request.bookId()
+        );
 
         checkDuplicate(userId, book);
 
         Review review = Review.draft(user);
 
-        applyFields(review, book, request);
+        applyFields(
+                review,
+                book,
+                request
+        );
+
+        OffsetDateTime publishedAt =
+                OffsetDateTime.now(ZoneOffset.UTC);
 
         try {
-            review.publish(
-                    OffsetDateTime.now(ZoneOffset.UTC)
-            );
+            review.publish(publishedAt);
         } catch (IllegalArgumentException
                  | IllegalStateException exception) {
             throw invalidReview();
         }
 
-        Review saved = reviewRepository.save(review);
+        Review saved =
+                reviewRepository.save(review);
 
         imageService.attach(
                 userId,
                 saved,
                 request.imageIds(),
                 request.thumbnailImageId()
+        );
+
+        effectsService.apply(
+                user,
+                book,
+                saved.getRating(),
+                publishedAt
         );
 
         return new ReviewCreateResponse(
@@ -97,7 +116,9 @@ public class ReviewPublishService {
         }
     }
 
-    private User activeUserForUpdate(Long userId) {
+    private User activeUserForUpdate(
+            Long userId
+    ) {
         User user = userRepository
                 .findByIdForUpdate(userId)
                 .orElseThrow(
@@ -149,17 +170,24 @@ public class ReviewPublishService {
             );
 
             review.changeDraftBook(book);
-            review.changeDraftRating(request.rating());
+
+            review.changeDraftRating(
+                    request.rating()
+            );
 
             review.changeDraftEmotions(
                     emotionService.resolve(
-                            emptyIfNull(request.emotionIds())
+                            emptyIfNull(
+                                    request.emotionIds()
+                            )
                     )
             );
 
             review.changeDraftHashtags(
                     hashtagService.resolve(
-                            emptyIfNull(request.hashtags())
+                            emptyIfNull(
+                                    request.hashtags()
+                            )
                     )
             );
         } catch (IllegalArgumentException
