@@ -2,6 +2,7 @@ package com.shiori.review.service;
 
 import com.shiori.book.entity.Book;
 import com.shiori.book.repository.BookStatsRepository;
+import com.shiori.book.service.BookEmotionStatsService;
 import com.shiori.book.service.BookReadService;
 import com.shiori.review.entity.Hashtag;
 import com.shiori.review.repository.HashtagStatsRepository;
@@ -25,21 +26,26 @@ class ReviewPublishEffectsServiceTest {
     private BookReadService bookReadService;
     private BookStatsRepository bookStatsRepository;
     private HashtagStatsRepository hashtagStatsRepository;
+    private BookEmotionStatsService emotionStatsService;
     private ReviewPublishEffectsService effectsService;
 
     @BeforeEach
     void setUp() {
-        bookReadService = mock(BookReadService.class);
+        bookReadService =
+                mock(BookReadService.class);
         bookStatsRepository =
                 mock(BookStatsRepository.class);
         hashtagStatsRepository =
                 mock(HashtagStatsRepository.class);
+        emotionStatsService =
+                mock(BookEmotionStatsService.class);
 
         effectsService =
                 new ReviewPublishEffectsService(
                         bookReadService,
                         bookStatsRepository,
-                        hashtagStatsRepository
+                        hashtagStatsRepository,
+                        emotionStatsService
                 );
     }
 
@@ -79,6 +85,9 @@ class ReviewPublishEffectsServiceTest {
                 .incrementUsageCounts(
                         Set.of(3L)
                 );
+
+        verify(emotionStatsService)
+                .refresh(book);
     }
 
     @Test
@@ -103,5 +112,8 @@ class ReviewPublishEffectsServiceTest {
                 .incrementUsageCounts(
                         Set.of()
                 );
+
+        verify(emotionStatsService)
+                .refresh(book);
     }
 }

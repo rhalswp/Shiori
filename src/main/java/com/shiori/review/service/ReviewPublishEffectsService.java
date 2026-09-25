@@ -2,6 +2,7 @@ package com.shiori.review.service;
 
 import com.shiori.book.entity.Book;
 import com.shiori.book.repository.BookStatsRepository;
+import com.shiori.book.service.BookEmotionStatsService;
 import com.shiori.book.service.BookReadService;
 import com.shiori.review.entity.Hashtag;
 import com.shiori.review.repository.HashtagStatsRepository;
@@ -20,15 +21,18 @@ public class ReviewPublishEffectsService {
     private final BookReadService bookReadService;
     private final BookStatsRepository bookStatsRepository;
     private final HashtagStatsRepository hashtagStatsRepository;
+    private final BookEmotionStatsService emotionStatsService;
 
     public ReviewPublishEffectsService(
             BookReadService bookReadService,
             BookStatsRepository bookStatsRepository,
-            HashtagStatsRepository hashtagStatsRepository
+            HashtagStatsRepository hashtagStatsRepository,
+            BookEmotionStatsService emotionStatsService
     ) {
         this.bookReadService = bookReadService;
         this.bookStatsRepository = bookStatsRepository;
         this.hashtagStatsRepository = hashtagStatsRepository;
+        this.emotionStatsService = emotionStatsService;
     }
 
     /** 리뷰 발행에 따른 서재와 통계를 반영한다. */
@@ -58,6 +62,8 @@ public class ReviewPublishEffectsService {
                 );
 
         increaseHashtags(hashtags);
+
+        emotionStatsService.refresh(book);
     }
 
     private void increaseHashtags(
