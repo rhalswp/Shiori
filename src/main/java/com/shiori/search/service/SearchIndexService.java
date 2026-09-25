@@ -14,6 +14,7 @@ import com.shiori.user.repository.UserRepository;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.IndexOperations;
 import org.springframework.data.elasticsearch.core.SearchHitsIterator;
+import org.springframework.data.elasticsearch.core.document.Document;
 import org.springframework.data.elasticsearch.core.query.Query;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +30,9 @@ import java.util.stream.Collectors;
 
 @Service
 public class SearchIndexService {
+
+    private static final String KOREAN_INITIALS =
+            "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
 
     private final ElasticsearchOperations operations;
     private final BookRepository bookRepository;
@@ -48,20 +52,18 @@ public class SearchIndexService {
     }
 
     public boolean ensureIndices() {
-        boolean created = false;
-        created |= ensureIndex(BookSearchDocument.class);
-        created |= ensureIndex(ReviewSearchDocument.class);
-        created |= ensureIndex(UserSearchDocument.class);
-        return created;
+        boolean changed = false;
+        changed |= ensureIndex(BookSearchDocument.class);
+        changed |= ensureIndex(ReviewSearchDocument.class);
+        changed |= ensureIndex(UserSearchDocument.class);
+        return changed;
     }
 
     @Transactional(readOnly = true)
     public void syncUser(Long userId) {
         userRepository.findByIdAndDeletedAtIsNull(userId)
                 .ifPresentOrElse(
-                        user -> operations.save(
-                                toUserDocument(user)
-                        ),
+                        user -> operations.save(toUserDocument(user)),
                         () -> operations.delete(
                                 userId.toString(),
                                 UserSearchDocument.class
@@ -95,7 +97,8 @@ public class SearchIndexService {
                             book.getThumbnailUrl(),
                             topHashtags(
                                     bookHashtagCounts.get(book.getId())
-                            )
+                            ),
+                            SearchSuffixes.from(book.getTitle())
                     )
             );
         }
@@ -127,7 +130,8 @@ public class SearchIndexService {
                                     .distinct()
                                     .sorted()
                                     .limit(5)
-                                    .toList()
+                                    .toList(),
+                            SearchSuffixes.from(review.getTitle())
                     )
             );
         }
@@ -233,11 +237,32 @@ public class SearchIndexService {
         IndexOperations indexOperations =
                 operations.indexOps(documentType);
 
-        if (indexOperations.exists()) {
+        if (!indexOperations.exists()) {
+            return indexOperations.createWithMapping();
+        }
+
+        Map<String, Object> mapping = indexOperations.getMapping();
+        Object properties = mapping.get("properties");
+
+        if (properties instanceof Map<?, ?> fields
+                && fields.containsKey("searchSuffixes")) {
             return false;
         }
 
-        return indexOperations.createWithMapping();
+        boolean updated = indexOperations.putMapping(
+                Document.parse(
+                        "{\"properties\":{\"searchSuffixes\":{\"type\":\"keyword\"}}}"
+                )
+        );
+
+        if (!updated) {
+            throw new IllegalStateException(
+                    "Failed to add searchSuffixes mapping: "
+                            + documentType.getSimpleName()
+            );
+        }
+
+        return true;
     }
 
     private String normalize(String value) {
@@ -246,9 +271,6 @@ public class SearchIndexService {
                 Normalizer.Form.NFKC
         ).trim().toLowerCase(Locale.ROOT);
     }
-
-    private static final String KOREAN_INITIALS =
-            "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
 
     private String toInitials(String value) {
         String normalized = Normalizer.normalize(
@@ -277,7 +299,8 @@ public class SearchIndexService {
                 user.getNickname(),
                 normalize(user.getNickname()),
                 toInitials(user.getNickname()),
-                user.getProfileImageUrl()
+                user.getProfileImageUrl(),
+                SearchSuffixes.from(user.getNickname())
         );
     }
 }

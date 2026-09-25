@@ -20,6 +20,7 @@ import org.springframework.data.elasticsearch.core.SearchHitsIterator;
 import org.springframework.data.elasticsearch.core.query.Query;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -79,9 +80,24 @@ class SearchIndexServiceTest {
         when(operations.indexOps(UserSearchDocument.class))
                 .thenReturn(userIndexOperations);
 
+        Map<String, Object> existingMapping = Map.of(
+                "properties",
+                Map.of(
+                        "searchSuffixes",
+                        Map.of("type", "keyword")
+                )
+        );
+
         when(bookIndexOperations.exists()).thenReturn(true);
         when(reviewIndexOperations.exists()).thenReturn(true);
         when(userIndexOperations.exists()).thenReturn(true);
+
+        when(bookIndexOperations.getMapping())
+                .thenReturn(existingMapping);
+        when(reviewIndexOperations.getMapping())
+                .thenReturn(existingMapping);
+        when(userIndexOperations.getMapping())
+                .thenReturn(existingMapping);
 
         when(reviewRepository.findSearchableReviews(
                 ReviewStatus.PUBLISHED

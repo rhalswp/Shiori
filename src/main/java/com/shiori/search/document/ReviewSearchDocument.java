@@ -20,11 +20,7 @@ public class ReviewSearchDocument {
     @Id
     private Long id;
 
-    @Field(
-            type = FieldType.Text,
-            analyzer = "nori",
-            searchAnalyzer = "nori"
-    )
+    @Field(type = FieldType.Text, analyzer = "nori", searchAnalyzer = "nori")
     private String title;
 
     @Field(type = FieldType.Keyword)
@@ -35,11 +31,7 @@ public class ReviewSearchDocument {
 
     private Long bookId;
 
-    @Field(
-            type = FieldType.Text,
-            analyzer = "nori",
-            searchAnalyzer = "nori"
-    )
+    @Field(type = FieldType.Text, analyzer = "nori", searchAnalyzer = "nori")
     private String bookTitle;
 
     @Field(type = FieldType.Keyword)
@@ -51,7 +43,6 @@ public class ReviewSearchDocument {
     private String bookAuthor;
     private String bookPublisher;
     private String bookThumbnailUrl;
-
     private String nickname;
 
     @Field(type = FieldType.Keyword)
@@ -60,4 +51,7 @@ public class ReviewSearchDocument {
     private String content;
     private String thumbnailUrl;
     private List<String> hashtags;
+
+    @Field(type = FieldType.Keyword)
+    private List<String> searchSuffixes;
 }

@@ -1,6 +1,5 @@
 package com.shiori.search.service;
 
-import co.elastic.clients.elasticsearch._types.FieldValue;
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
 import com.shiori.search.document.BookSearchDocument;
@@ -12,21 +11,18 @@ import com.shiori.search.dto.response.SearchSuggestResponse;
 import com.shiori.search.dto.response.UserSuggestionResponse;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.elasticsearch.client.elc.NativeQuery;
-import org.springframework.data.elasticsearch.client.elc.NativeQueryBuilder;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.SearchHit;
 import org.springframework.stereotype.Service;
 
 import java.text.Normalizer;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.Function;
 
 @Service
 public class SearchSuggestService {
 
-    private static final int LIMIT = 2;
+    private static final int LIMIT = 5;
     private static final int MAX_KEYWORD_LENGTH = 50;
 
     private static final String KOREAN_INITIALS =
@@ -41,29 +37,40 @@ public class SearchSuggestService {
     public SearchSuggestResponse suggest(String rawKeyword) {
         String keyword = normalize(rawKeyword);
 
+        if ("#".equals(keyword)) {
+            return new SearchSuggestResponse(
+                    List.of(),
+                    List.of(),
+                    List.of()
+            );
+        }
+
         if (keyword.startsWith("#")) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
 
         List<BookSearchDocument> bookDocuments =
-                exactThenRelated(
+                exactThenPartial(
                         BookSearchDocument.class,
                         "titleExact",
                         "titleInitials",
-                        keyword,
-                        BookSearchDocument::getId
+                        keyword
                 );
 
         List<ReviewSearchDocument> reviewDocuments =
-                searchReviews(keyword, bookDocuments);
+                exactThenPartial(
+                        ReviewSearchDocument.class,
+                        "titleExact",
+                        "titleInitials",
+                        keyword
+                );
 
         List<UserSearchDocument> userDocuments =
-                exactThenRelated(
+                exactThenPartial(
                         UserSearchDocument.class,
                         "nicknameExact",
                         "nicknameInitials",
-                        keyword,
-                        UserSearchDocument::getId
+                        keyword
                 );
 
         List<BookSuggestionResponse> books = bookDocuments.stream()
@@ -106,19 +113,17 @@ public class SearchSuggestService {
         return new SearchSuggestResponse(
                 books,
                 reviews,
-                users,
-                List.of()
+                users
         );
     }
 
-    private <T> List<T> exactThenRelated(
+    private <T> List<T> exactThenPartial(
             Class<T> documentType,
             String exactField,
             String initialsField,
-            String keyword,
-            Function<T, Long> idGetter
+            String keyword
     ) {
-        List<T> exact = searchField(
+        List<T> exact = searchDocuments(
                 documentType,
                 exactField,
                 initialsField,
@@ -130,7 +135,7 @@ public class SearchSuggestService {
             return exact;
         }
 
-        return searchField(
+        return searchDocuments(
                 documentType,
                 exactField,
                 initialsField,
@@ -139,143 +144,46 @@ public class SearchSuggestService {
         );
     }
 
-    private <T> List<T> searchField(
+    private <T> List<T> searchDocuments(
             Class<T> documentType,
             String exactField,
             String initialsField,
             String keyword,
             boolean exact
     ) {
-        String keywordInitials = toInitials(keyword);
+        boolean initialsQuery = isInitialConsonantQuery(keyword);
 
-        NativeQueryBuilder builder = NativeQuery.builder()
-                .withPageable(PageRequest.of(0, LIMIT));
-
-        builder.withQuery(root -> root.bool(bool -> {
-            if (exact) {
-                bool.should(clause -> clause.term(term -> term
-                        .field(exactField)
-                        .value(keyword)
-                ));
-
-                if (!keywordInitials.isBlank()) {
-                    bool.should(clause -> clause.term(term -> term
-                            .field(initialsField)
-                            .value(keywordInitials)
-                    ));
-                }
-            } else {
-                bool.should(clause -> clause.prefix(prefix -> prefix
-                        .field(exactField)
-                        .value(keyword)
-                ));
-
-                if (!keywordInitials.isBlank()) {
-                    bool.should(clause -> clause.prefix(prefix -> prefix
-                            .field(initialsField)
-                            .value(keywordInitials)
-                    ));
-                }
-            }
-
-            return bool.minimumShouldMatch("1");
-        }));
-
-        return operations.search(
-                        builder.build(),
-                        documentType
-                )
-                .getSearchHits()
-                .stream()
-                .map(SearchHit::getContent)
-                .toList();
-    }
-
-    private List<ReviewSearchDocument> searchReviews(
-            String keyword,
-            List<BookSearchDocument> books
-    ) {
-        String keywordInitials = toInitials(keyword);
-
-        List<Long> exactBookIds = books.stream()
-                .filter(book ->
-                        keyword.equals(book.getTitleExact())
-                                || keywordInitials.equals(
-                                book.getTitleInitials()
-                        )
-                )
-                .map(BookSearchDocument::getId)
-                .distinct()
-                .toList();
-
-        List<Long> relatedBookIds = books.stream()
-                .map(BookSearchDocument::getId)
-                .distinct()
-                .toList();
-
-        List<ReviewSearchDocument> exact =
-                searchReviewDocuments(
-                        keyword,
-                        keywordInitials,
-                        exactBookIds,
-                        true
-                );
-
-        if (!exact.isEmpty()) {
-            return exact;
-        }
-
-        return searchReviewDocuments(
-                keyword,
-                keywordInitials,
-                relatedBookIds,
-                false
-        );
-    }
-
-    private List<ReviewSearchDocument> searchReviewDocuments(
-            String keyword,
-            String keywordInitials,
-            List<Long> bookIds,
-            boolean exact
-    ) {
         NativeQuery query = NativeQuery.builder()
                 .withQuery(root -> root.bool(bool -> {
                     if (exact) {
                         bool.should(clause -> clause.term(term -> term
-                                .field("titleExact")
+                                .field(exactField)
                                 .value(keyword)
                         ));
 
-                        if (!keywordInitials.isBlank()) {
+                        if (initialsQuery) {
                             bool.should(clause -> clause.term(term -> term
-                                    .field("titleInitials")
-                                    .value(keywordInitials)
+                                    .field(initialsField)
+                                    .value(keyword)
                             ));
                         }
                     } else {
                         bool.should(clause -> clause.prefix(prefix -> prefix
-                                .field("titleExact")
+                                .field(exactField)
                                 .value(keyword)
                         ));
 
-                        if (!keywordInitials.isBlank()) {
+                        bool.should(clause -> clause.prefix(prefix -> prefix
+                                .field("searchSuffixes")
+                                .value(keyword)
+                        ));
+
+                        if (initialsQuery) {
                             bool.should(clause -> clause.prefix(prefix -> prefix
-                                    .field("titleInitials")
-                                    .value(keywordInitials)
+                                    .field(initialsField)
+                                    .value(keyword)
                             ));
                         }
-                    }
-
-                    if (!bookIds.isEmpty()) {
-                        List<FieldValue> values = bookIds.stream()
-                                .map(id -> FieldValue.of(id.longValue()))
-                                .toList();
-
-                        bool.should(clause -> clause.terms(terms -> terms
-                                .field("bookId")
-                                .terms(field -> field.value(values))
-                        ));
                     }
 
                     return bool.minimumShouldMatch("1");
@@ -283,42 +191,18 @@ public class SearchSuggestService {
                 .withPageable(PageRequest.of(0, LIMIT))
                 .build();
 
-        return operations.search(
-                        query,
-                        ReviewSearchDocument.class
-                )
+        return operations.search(query, documentType)
                 .getSearchHits()
                 .stream()
                 .map(SearchHit::getContent)
                 .toList();
     }
 
-    private <T> List<T> mergeById(
-            List<T> exact,
-            List<T> related,
-            Function<T, Long> idGetter
-    ) {
-        LinkedHashMap<Long, T> merged = new LinkedHashMap<>();
-
-        for (T document : exact) {
-            merged.putIfAbsent(
-                    idGetter.apply(document),
-                    document
-            );
-        }
-
-        for (T document : related) {
-            if (merged.size() >= LIMIT) {
-                break;
-            }
-
-            merged.putIfAbsent(
-                    idGetter.apply(document),
-                    document
-            );
-        }
-
-        return List.copyOf(merged.values());
+    private boolean isInitialConsonantQuery(String keyword) {
+        return keyword.codePoints()
+                .allMatch(codePoint ->
+                        KOREAN_INITIALS.indexOf(codePoint) >= 0
+                );
     }
 
     private String normalize(String rawKeyword) {
@@ -326,10 +210,17 @@ public class SearchSuggestService {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
 
-        String keyword = Normalizer.normalize(
+        String nfcKeyword = Normalizer.normalize(
                 rawKeyword,
                 Normalizer.Form.NFC
         ).trim().toLowerCase(Locale.ROOT);
+
+        String keyword = isInitialConsonantQuery(nfcKeyword)
+                ? nfcKeyword
+                : Normalizer.normalize(
+                nfcKeyword,
+                Normalizer.Form.NFKC
+        );
 
         if (keyword.isBlank()
                 || keyword.codePointCount(0, keyword.length())
@@ -338,27 +229,6 @@ public class SearchSuggestService {
         }
 
         return keyword;
-    }
-
-    private String toInitials(String value) {
-        String normalized = Normalizer.normalize(
-                value.trim(),
-                Normalizer.Form.NFC
-        ).toLowerCase(Locale.ROOT);
-
-        StringBuilder result = new StringBuilder();
-
-        for (char character : normalized.toCharArray()) {
-            if (character >= '가' && character <= '힣') {
-                int syllableIndex = character - '가';
-                int initialIndex = syllableIndex / (21 * 28);
-                result.append(KOREAN_INITIALS.charAt(initialIndex));
-            } else if (!Character.isWhitespace(character)) {
-                result.append(character);
-            }
-        }
-
-        return result.toString();
     }
 
     private <T> List<T> safeList(List<T> values) {

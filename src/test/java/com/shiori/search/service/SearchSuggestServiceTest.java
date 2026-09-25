@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.elasticsearch.client.elc.NativeQuery;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
@@ -19,6 +20,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -41,6 +43,16 @@ class SearchSuggestServiceTest {
     }
 
     @Test
+    void returnsEmptySuggestionsForOnlyHash() {
+        SearchSuggestResponse response = service.suggest(" # ");
+
+        assertTrue(response.books().isEmpty());
+        assertTrue(response.reviews().isEmpty());
+        assertTrue(response.users().isEmpty());
+        verifyNoInteractions(operations);
+    }
+
+    @Test
     void returnsExactBookOnlyWhenExactBookExists() {
         BookSearchDocument exactBook =
                 new BookSearchDocument(
@@ -51,7 +63,8 @@ class SearchSuggestServiceTest {
                         "헤르만 헤세",
                         "민음사",
                         "book-image",
-                        List.of()
+                        List.of(),
+                        SearchSuffixes.from("데미안")
                 );
 
         when(operations.search(
@@ -61,30 +74,14 @@ class SearchSuggestServiceTest {
                 ignored -> searchHits(List.of(exactBook))
         );
 
-        when(operations.search(
-                any(NativeQuery.class),
-                eq(ReviewSearchDocument.class)
-        )).thenAnswer(
-                ignored -> searchHits(List.of())
-        );
+        stubEmptyReviewsAndUsers();
 
-        when(operations.search(
-                any(NativeQuery.class),
-                eq(UserSearchDocument.class)
-        )).thenAnswer(
-                ignored -> searchHits(List.of())
-        );
-
-        SearchSuggestResponse response =
-                service.suggest("데미안");
+        SearchSuggestResponse response = service.suggest("데미안");
 
         assertEquals(1, response.books().size());
         assertEquals("데미안", response.books().get(0).title());
 
-        verify(
-                operations,
-                times(1)
-        ).search(
+        verify(operations, times(1)).search(
                 any(NativeQuery.class),
                 eq(BookSearchDocument.class)
         );
@@ -101,7 +98,8 @@ class SearchSuggestServiceTest {
                         "작가",
                         "출판사",
                         "book-image",
-                        List.of()
+                        List.of(),
+                        SearchSuffixes.from("데미안과 성장")
                 );
 
         when(operations.search(
@@ -113,22 +111,9 @@ class SearchSuggestServiceTest {
                 ignored -> searchHits(List.of(relatedBook))
         );
 
-        when(operations.search(
-                any(NativeQuery.class),
-                eq(ReviewSearchDocument.class)
-        )).thenAnswer(
-                ignored -> searchHits(List.of())
-        );
+        stubEmptyReviewsAndUsers();
 
-        when(operations.search(
-                any(NativeQuery.class),
-                eq(UserSearchDocument.class)
-        )).thenAnswer(
-                ignored -> searchHits(List.of())
-        );
-
-        SearchSuggestResponse response =
-                service.suggest("데미");
+        SearchSuggestResponse response = service.suggest("데미");
 
         assertEquals(1, response.books().size());
         assertEquals(
@@ -136,12 +121,24 @@ class SearchSuggestServiceTest {
                 response.books().get(0).title()
         );
 
-        verify(
-                operations,
-                times(2)
-        ).search(
+        verify(operations, times(2)).search(
                 any(NativeQuery.class),
                 eq(BookSearchDocument.class)
+        );
+    }
+
+    @Test
+    void preparesMiddlePartOfBookTitleForSearch() {
+        assertTrue(
+                SearchSuffixes.from("데미안").contains("미안")
+        );
+    }
+
+    @Test
+    void preparesEnglishMiddlePartForSearch() {
+        assertTrue(
+                SearchSuffixes.from("The Alchemist")
+                        .contains("alchemist")
         );
     }
 
@@ -156,7 +153,8 @@ class SearchSuggestServiceTest {
                         "헤르만 헤세",
                         "민음사",
                         "book-image",
-                        List.of()
+                        List.of(),
+                        SearchSuffixes.from("데미안")
                 );
 
         when(operations.search(
@@ -166,25 +164,39 @@ class SearchSuggestServiceTest {
                 ignored -> searchHits(List.of(book))
         );
 
-        when(operations.search(
-                any(NativeQuery.class),
-                eq(ReviewSearchDocument.class)
-        )).thenAnswer(
-                ignored -> searchHits(List.of())
-        );
+        stubEmptyReviewsAndUsers();
 
-        when(operations.search(
-                any(NativeQuery.class),
-                eq(UserSearchDocument.class)
-        )).thenAnswer(
-                ignored -> searchHits(List.of())
-        );
-
-        SearchSuggestResponse response =
-                service.suggest("ㄷㅁㅇ");
+        SearchSuggestResponse response = service.suggest("ㄷㅁㅇ");
 
         assertEquals(1, response.books().size());
         assertEquals("데미안", response.books().get(0).title());
+
+        ArgumentCaptor<NativeQuery> queryCaptor =
+                ArgumentCaptor.forClass(NativeQuery.class);
+
+        verify(operations).search(
+                queryCaptor.capture(),
+                eq(BookSearchDocument.class)
+        );
+
+        assertTrue(
+                queryCaptor.getValue()
+                        .getQuery()
+                        .bool()
+                        .should()
+                        .stream()
+                        .anyMatch(clause ->
+                                clause.isTerm()
+                                        && "titleInitials".equals(
+                                        clause.term().field()
+                                )
+                                        && "ㄷㅁㅇ".equals(
+                                        clause.term()
+                                                .value()
+                                                .stringValue()
+                                )
+                        )
+        );
     }
 
     @Test
@@ -205,6 +217,22 @@ class SearchSuggestServiceTest {
         );
 
         verifyNoInteractions(operations);
+    }
+
+    private void stubEmptyReviewsAndUsers() {
+        when(operations.search(
+                any(NativeQuery.class),
+                eq(ReviewSearchDocument.class)
+        )).thenAnswer(
+                ignored -> searchHits(List.of())
+        );
+
+        when(operations.search(
+                any(NativeQuery.class),
+                eq(UserSearchDocument.class)
+        )).thenAnswer(
+                ignored -> searchHits(List.of())
+        );
     }
 
     @SuppressWarnings("unchecked")

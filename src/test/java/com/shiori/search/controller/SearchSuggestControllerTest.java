@@ -6,21 +6,20 @@ import com.shiori.search.dto.response.SearchSuggestResponse;
 import com.shiori.search.dto.response.UserSuggestionResponse;
 import com.shiori.search.repository.SearchRequestRateLimitRepository;
 import com.shiori.search.service.SearchSuggestService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.junit.jupiter.api.BeforeEach;
-
 
 import java.util.List;
 
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -34,13 +33,19 @@ class SearchSuggestControllerTest {
 
     @MockitoBean
     private SearchRequestRateLimitRepository rateLimitRepository;
+
     @MockitoBean
     private SearchSuggestService searchSuggestService;
+
+    @BeforeEach
+    void allowSearchRequests() {
+        when(rateLimitRepository.isAllowed(anyString()))
+                .thenReturn(true);
+    }
 
     @Test
     void returnsBookReviewAndUserSuggestionsForKeyword()
             throws Exception {
-
         SearchSuggestResponse response =
                 new SearchSuggestResponse(
                         List.of(
@@ -74,8 +79,7 @@ class SearchSuggestControllerTest {
                                         "데미안좋아",
                                         "profile-image"
                                 )
-                        ),
-                        List.of()
+                        )
                 );
 
         when(searchSuggestService.suggest("데미안"))
@@ -98,22 +102,36 @@ class SearchSuggestControllerTest {
                 .andExpect(jsonPath("$.data.users[0].id").value(20))
                 .andExpect(jsonPath("$.data.users[0].nickname")
                         .value("데미안좋아"))
-                .andExpect(jsonPath("$.data.hashtags").isEmpty());
+                .andExpect(jsonPath("$.data.hashtags").doesNotExist());
 
-        verify(searchSuggestService)
-                .suggest("데미안");
+        verify(searchSuggestService).suggest("데미안");
     }
 
-    @BeforeEach
-    void allowSearchRequests() {
-        when(rateLimitRepository.isAllowed(anyString()))
-                .thenReturn(true);
+    @Test
+    void returnsEmptySuggestionsForOnlyHash()
+            throws Exception {
+        when(searchSuggestService.suggest("#"))
+                .thenReturn(new SearchSuggestResponse(
+                        List.of(),
+                        List.of(),
+                        List.of()
+                ));
+
+        mockMvc.perform(
+                        get("/api/v1/search/suggest")
+                                .param("keyword", "#")
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.books").isEmpty())
+                .andExpect(jsonPath("$.data.reviews").isEmpty())
+                .andExpect(jsonPath("$.data.users").isEmpty());
+
+        verify(searchSuggestService).suggest("#");
     }
 
     @Test
     void rejectsSearchWhenRateLimitExceeded()
             throws Exception {
-
         when(rateLimitRepository.isAllowed(anyString()))
                 .thenReturn(false);
 

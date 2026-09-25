@@ -9,6 +9,8 @@ import org.springframework.data.elasticsearch.annotations.Document;
 import org.springframework.data.elasticsearch.annotations.Field;
 import org.springframework.data.elasticsearch.annotations.FieldType;
 
+import java.util.List;
+
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor
@@ -28,4 +30,7 @@ public class UserSearchDocument {
     private String nicknameInitials;
 
     private String profileImageUrl;
+
+    @Field(type = FieldType.Keyword)
+    private List<String> searchSuffixes;
 }

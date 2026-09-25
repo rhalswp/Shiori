@@ -35,4 +35,7 @@ public class BookSearchDocument {
     private String publisher;
     private String thumbnailUrl;
     private List<String> hashtags;
+
+    @Field(type = FieldType.Keyword)
+    private List<String> searchSuffixes;
 }
