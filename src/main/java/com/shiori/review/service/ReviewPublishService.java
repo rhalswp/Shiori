@@ -58,7 +58,7 @@ public class ReviewPublishService {
 
         User user = activeUserForUpdate(userId);
 
-        Book book = bookService.resolve(
+        Book book = bookService.resolveForUpdate(
                 request.bookId()
         );
 

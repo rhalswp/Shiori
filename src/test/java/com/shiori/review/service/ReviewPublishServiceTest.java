@@ -83,7 +83,7 @@ class ReviewPublishServiceTest {
         when(userRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(user));
 
-        when(bookService.resolve(2L))
+        when(bookService.resolveForUpdate(2L))
                 .thenReturn(book);
 
         when(book.getId())
@@ -194,7 +194,7 @@ class ReviewPublishServiceTest {
         when(userRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(user));
 
-        when(bookService.resolve(2L))
+        when(bookService.resolveForUpdate(2L))
                 .thenReturn(book);
 
         when(book.getId())
