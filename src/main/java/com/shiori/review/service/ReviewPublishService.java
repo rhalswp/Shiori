@@ -72,25 +72,33 @@ public class ReviewPublishService {
                 request
         );
 
+        Review saved =
+                reviewRepository.save(review);
+
+        String imageThumbnail =
+                imageService.attach(
+                        userId,
+                        saved,
+                        request.imageIds(),
+                        request.thumbnailImageId()
+                );
+
+        String thumbnailUrl =
+                imageThumbnail != null
+                        ? imageThumbnail
+                        : book.getThumbnailUrl();
+
+        saved.changeDraftThumbnail(thumbnailUrl);
+
         OffsetDateTime publishedAt =
                 OffsetDateTime.now(ZoneOffset.UTC);
 
         try {
-            review.publish(publishedAt);
+            saved.publish(publishedAt);
         } catch (IllegalArgumentException
                  | IllegalStateException exception) {
             throw invalidReview();
         }
-
-        Review saved =
-                reviewRepository.save(review);
-
-        imageService.attach(
-                userId,
-                saved,
-                request.imageIds(),
-                request.thumbnailImageId()
-        );
 
         effectsService.apply(
                 user,

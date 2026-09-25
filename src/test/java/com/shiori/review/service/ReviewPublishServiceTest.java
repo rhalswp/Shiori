@@ -89,6 +89,11 @@ class ReviewPublishServiceTest {
         when(book.getId())
                 .thenReturn(2L);
 
+        when(book.getThumbnailUrl())
+                .thenReturn(
+                        "https://image.example/book.jpg"
+                );
+
         when(reviewRepository
                 .existsByUser_IdAndBook_IdAndStatusAndDeletedAtIsNull(
                         1L,
@@ -168,6 +173,10 @@ class ReviewPublishServiceTest {
         );
         assertNotNull(
                 review.getPublishedAt()
+        );
+        assertEquals(
+                "https://image.example/book.jpg",
+                review.getThumbnailUrl()
         );
 
         verify(imageService).attach(
