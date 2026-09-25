@@ -24,29 +24,29 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @SpringBootTest
 class BookStatsRepositoryTest {
 
-    private static final int CONCURRENT_REQUESTS = 20;
+    private static final int REQUESTS = 20;
     private static final short RATING = 8;
 
-    private final BookStatsRepository bookStatsRepository;
+    private final BookStatsRepository repository;
     private final JdbcTemplate jdbcTemplate;
 
     private Long bookId;
 
     @Autowired
     BookStatsRepositoryTest(
-            BookStatsRepository bookStatsRepository,
+            BookStatsRepository repository,
             JdbcTemplate jdbcTemplate
     ) {
-        this.bookStatsRepository = bookStatsRepository;
+        this.repository = repository;
         this.jdbcTemplate = jdbcTemplate;
     }
 
     @BeforeEach
     void setUp() {
-        String isbn =
-                "stats-" + UUID.randomUUID()
-                        .toString()
-                        .substring(0, 12);
+        String isbn = "stats-"
+                + UUID.randomUUID()
+                .toString()
+                .substring(0, 12);
 
         bookId = jdbcTemplate.queryForObject(
                 """
@@ -78,41 +78,82 @@ class BookStatsRepositoryTest {
     }
 
     @Test
-    void incrementsReviewStatsWithoutLostUpdates()
+    void incrementsReviewStats()
             throws Exception {
         List<Integer> results = runConcurrently(
-                CONCURRENT_REQUESTS,
-                () -> bookStatsRepository
+                REQUESTS,
+                () -> repository
                         .incrementPublishedReviewStats(
                                 bookId,
                                 RATING
                         )
         );
 
-        BookStats stats = findStats();
+        int[] stats = findStats();
 
         assertAll(
                 () -> assertTrue(
                         results.stream()
-                                .allMatch(updated -> updated == 1)
+                                .allMatch(result -> result == 1)
                 ),
                 () -> assertEquals(
-                        CONCURRENT_REQUESTS,
-                        stats.reviewCount()
+                        REQUESTS,
+                        stats[0]
                 ),
                 () -> assertEquals(
-                        CONCURRENT_REQUESTS,
-                        stats.ratingCount()
+                        REQUESTS,
+                        stats[1]
                 ),
                 () -> assertEquals(
-                        CONCURRENT_REQUESTS * RATING,
-                        stats.ratingSum()
+                        REQUESTS * RATING,
+                        stats[2]
                 )
         );
     }
 
     @Test
-    void decrementsWishCountOnlyOnceAtZeroBoundary()
+    void decrementsReviewStatsOnce()
+            throws Exception {
+        repository.incrementPublishedReviewStats(
+                bookId,
+                RATING
+        );
+
+        List<Integer> results = runConcurrently(
+                2,
+                () -> repository
+                        .decrementPublishedReviewStats(
+                                bookId,
+                                RATING
+                        )
+        );
+
+        int[] stats = findStats();
+
+        assertAll(
+                () -> assertEquals(
+                        1,
+                        results.stream()
+                                .mapToInt(Integer::intValue)
+                                .sum()
+                ),
+                () -> assertEquals(
+                        0,
+                        stats[0]
+                ),
+                () -> assertEquals(
+                        0,
+                        stats[1]
+                ),
+                () -> assertEquals(
+                        0,
+                        stats[2]
+                )
+        );
+    }
+
+    @Test
+    void decrementsWishCountOnce()
             throws Exception {
         jdbcTemplate.update(
                 """
@@ -125,8 +166,10 @@ class BookStatsRepositoryTest {
 
         List<Integer> results = runConcurrently(
                 2,
-                () -> bookStatsRepository
-                        .decrementWishCountIfPositive(bookId)
+                () -> repository
+                        .decrementWishCountIfPositive(
+                                bookId
+                        )
         );
 
         Integer wishCount = jdbcTemplate.queryForObject(
@@ -146,11 +189,14 @@ class BookStatsRepositoryTest {
                                 .mapToInt(Integer::intValue)
                                 .sum()
                 ),
-                () -> assertEquals(0, wishCount)
+                () -> assertEquals(
+                        0,
+                        wishCount
+                )
         );
     }
 
-    private BookStats findStats() {
+    private int[] findStats() {
         return jdbcTemplate.queryForObject(
                 """
                 SELECT
@@ -161,7 +207,7 @@ class BookStatsRepositoryTest {
                 WHERE id = ?
                 """,
                 (resultSet, rowNumber) ->
-                        new BookStats(
+                        new int[]{
                                 resultSet.getInt(
                                         "review_count"
                                 ),
@@ -171,7 +217,7 @@ class BookStatsRepositoryTest {
                                 resultSet.getInt(
                                         "rating_sum"
                                 )
-                        ),
+                        },
                 bookId
         );
     }
@@ -181,11 +227,15 @@ class BookStatsRepositoryTest {
             Callable<Integer> operation
     ) throws Exception {
         ExecutorService executor =
-                Executors.newFixedThreadPool(requestCount);
+                Executors.newFixedThreadPool(
+                        requestCount
+                );
 
         CountDownLatch ready =
                 new CountDownLatch(requestCount);
-        CountDownLatch start = new CountDownLatch(1);
+
+        CountDownLatch start =
+                new CountDownLatch(1);
 
         try {
             List<Future<Integer>> futures =
@@ -198,23 +248,29 @@ class BookStatsRepositoryTest {
                         executor.submit(() -> {
                             ready.countDown();
                             start.await();
-
                             return operation.call();
                         })
                 );
             }
 
             assertTrue(
-                    ready.await(2, TimeUnit.SECONDS)
+                    ready.await(
+                            2,
+                            TimeUnit.SECONDS
+                    )
             );
 
             start.countDown();
 
-            List<Integer> results = new ArrayList<>();
+            List<Integer> results =
+                    new ArrayList<>();
 
             for (Future<Integer> future : futures) {
                 results.add(
-                        future.get(10, TimeUnit.SECONDS)
+                        future.get(
+                                10,
+                                TimeUnit.SECONDS
+                        )
                 );
             }
 
@@ -222,12 +278,5 @@ class BookStatsRepositoryTest {
         } finally {
             executor.shutdownNow();
         }
-    }
-
-    private record BookStats(
-            int reviewCount,
-            int ratingCount,
-            int ratingSum
-    ) {
     }
 }
