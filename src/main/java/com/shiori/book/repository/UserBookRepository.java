@@ -1,0 +1,27 @@
+package com.shiori.book.repository;
+
+import com.shiori.book.entity.UserBook;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.Optional;
+
+public interface UserBookRepository
+        extends JpaRepository<UserBook, Long> {
+
+    /** 리뷰 발행 중 서재 상태가 동시에 변경되지 않도록 잠근다. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select userBook
+            from UserBook userBook
+            where userBook.user.id = :userId
+              and userBook.book.id = :bookId
+            """)
+    Optional<UserBook> findForUpdate(
+            @Param("userId") Long userId,
+            @Param("bookId") Long bookId
+    );
+}
