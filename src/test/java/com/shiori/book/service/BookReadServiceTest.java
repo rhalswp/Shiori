@@ -1,0 +1,132 @@
+package com.shiori.book.service;
+
+import com.shiori.book.entity.Book;
+import com.shiori.book.entity.ShelfStatus;
+import com.shiori.book.entity.UserBook;
+import com.shiori.book.repository.BookStatsRepository;
+import com.shiori.book.repository.UserBookRepository;
+import com.shiori.user.entity.User;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.OffsetDateTime;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class BookReadServiceTest {
+
+    private UserBookRepository userBookRepository;
+    private BookStatsRepository bookStatsRepository;
+    private BookReadService bookReadService;
+
+    private User user;
+    private Book book;
+    private OffsetDateTime readAt;
+
+    @BeforeEach
+    void setUp() {
+        userBookRepository =
+                mock(UserBookRepository.class);
+        bookStatsRepository =
+                mock(BookStatsRepository.class);
+
+        bookReadService = new BookReadService(
+                userBookRepository,
+                bookStatsRepository
+        );
+
+        user = mock(User.class);
+        book = mock(Book.class);
+        readAt = OffsetDateTime.now();
+
+        when(user.getId()).thenReturn(1L);
+        when(book.getId()).thenReturn(2L);
+    }
+
+    @Test
+    void addsReadBook() {
+        when(userBookRepository.findForUpdate(1L, 2L))
+                .thenReturn(Optional.empty());
+
+        bookReadService.markRead(
+                user,
+                book,
+                readAt
+        );
+
+        ArgumentCaptor<UserBook> captor =
+                ArgumentCaptor.forClass(UserBook.class);
+
+        verify(userBookRepository).save(
+                captor.capture()
+        );
+
+        UserBook saved = captor.getValue();
+
+        assertEquals(user, saved.getUser());
+        assertEquals(book, saved.getBook());
+        assertEquals(
+                ShelfStatus.READ,
+                saved.getShelfStatus()
+        );
+        assertEquals(readAt, saved.getReadAt());
+
+        verify(bookStatsRepository)
+                .incrementReadCount(2L);
+    }
+
+    @Test
+    void changesWishToRead() {
+        UserBook userBook = mock(UserBook.class);
+
+        when(userBookRepository.findForUpdate(1L, 2L))
+                .thenReturn(Optional.of(userBook));
+        when(userBook.getShelfStatus())
+                .thenReturn(ShelfStatus.WISH);
+        when(userBook.markRead(readAt))
+                .thenReturn(true);
+
+        bookReadService.markRead(
+                user,
+                book,
+                readAt
+        );
+
+        verify(bookStatsRepository)
+                .incrementReadCount(2L);
+        verify(bookStatsRepository)
+                .decrementWishCountIfPositive(2L);
+    }
+
+    @Test
+    void keepsReadBook() {
+        UserBook userBook = mock(UserBook.class);
+
+        when(userBookRepository.findForUpdate(1L, 2L))
+                .thenReturn(Optional.of(userBook));
+        when(userBook.getShelfStatus())
+                .thenReturn(ShelfStatus.READ);
+        when(userBook.markRead(readAt))
+                .thenReturn(false);
+
+        bookReadService.markRead(
+                user,
+                book,
+                readAt
+        );
+
+        verify(bookStatsRepository, never())
+                .incrementReadCount(2L);
+        verify(bookStatsRepository, never())
+                .decrementWishCountIfPositive(2L);
+    }
+}
