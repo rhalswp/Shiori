@@ -3,6 +3,10 @@ package com.shiori.review.repository;
 import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
 
 public interface ReviewRepository
         extends JpaRepository<Review, Long> {
@@ -13,4 +17,33 @@ public interface ReviewRepository
             Long bookId,
             ReviewStatus status
     );
+
+    /** 도서에 등록된 삭제되지 않은 발행 리뷰 수를 조회한다. */
+    long countByBook_IdAndStatusAndDeletedAtIsNull(
+            Long bookId,
+            ReviewStatus status
+    );
+
+    /** 발행 리뷰에서 각 감정이 선택된 횟수를 조회한다. */
+    @Query("""
+            select emotion.id as emotionId,
+                   count(review.id) as selectedCount
+            from Review review
+            join review.emotions emotion
+            where review.book.id = :bookId
+              and review.status = :status
+              and review.deletedAt is null
+            group by emotion.id
+            """)
+    List<EmotionCount> countEmotions(
+            @Param("bookId") Long bookId,
+            @Param("status") ReviewStatus status
+    );
+
+    interface EmotionCount {
+
+        Long getEmotionId();
+
+        long getSelectedCount();
+    }
 }
