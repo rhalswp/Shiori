@@ -14,16 +14,31 @@ public interface ReviewRepository
         extends JpaRepository<Review, Long> {
 
     @Query("""
-            select distinct review
-            from Review review
-            join fetch review.book
-            join fetch review.user
-            left join fetch review.hashtags
-            where review.status = :status
-              and review.deletedAt is null
-            """)
+        select distinct review
+        from Review review
+        join fetch review.book
+        join fetch review.user
+        left join fetch review.hashtags
+        where review.status = :status
+          and review.deletedAt is null
+        """)
     List<Review> findSearchableReviews(
             @Param("status") ReviewStatus status
+    );
+
+    @Query("""
+        select distinct review
+        from Review review
+        join fetch review.book
+        join fetch review.user
+        left join fetch review.hashtags
+        where review.status = :status
+          and review.deletedAt is null
+          and review.user.id = :userId
+        """)
+    List<Review> findSearchableReviewsByUserId(
+            @Param("status") ReviewStatus status,
+            @Param("userId") Long userId
     );
 
     Page<Review> findByUser_IdAndStatusAndDeletedAtIsNull(

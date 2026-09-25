@@ -18,6 +18,7 @@ import org.springframework.stereotype.Service;
 import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 @Service
 public class SearchSuggestService {
@@ -46,7 +47,13 @@ public class SearchSuggestService {
         }
 
         if (keyword.startsWith("#")) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT);
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT,
+                    Map.of(
+                            "keyword",
+                            "해시태그 검색어는 해시태그 검색 페이지에서 입력해 주세요."
+                    )
+            );
         }
 
         List<BookSearchDocument> bookDocuments =
@@ -207,7 +214,10 @@ public class SearchSuggestService {
 
     private String normalize(String rawKeyword) {
         if (rawKeyword == null) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT);
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT,
+                    Map.of("keyword", "검색어를 입력해 주세요.")
+            );
         }
 
         String nfcKeyword = Normalizer.normalize(
@@ -225,7 +235,10 @@ public class SearchSuggestService {
         if (keyword.isBlank()
                 || keyword.codePointCount(0, keyword.length())
                 > MAX_KEYWORD_LENGTH) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT);
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT,
+                    Map.of("keyword", "검색어는 1~50자로 입력해 주세요.")
+            );
         }
 
         return keyword;

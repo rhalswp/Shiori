@@ -18,6 +18,7 @@ import org.springframework.data.elasticsearch.core.document.Document;
 import org.springframework.data.elasticsearch.core.query.Query;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 
 import java.text.Normalizer;
 import java.util.Comparator;
@@ -59,7 +60,10 @@ public class SearchIndexService {
         return changed;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(
+            readOnly = true,
+            propagation = Propagation.REQUIRES_NEW
+    )
     public void syncUser(Long userId) {
         userRepository.findByIdAndDeletedAtIsNull(userId)
                 .ifPresentOrElse(
@@ -69,6 +73,22 @@ public class SearchIndexService {
                                 UserSearchDocument.class
                         )
                 );
+    }
+
+    @Transactional(
+            readOnly = true,
+            propagation = Propagation.REQUIRES_NEW
+    )
+    public void syncReviewAuthors(Long userId) {
+        List<Review> reviews =
+                reviewRepository.findSearchableReviewsByUserId(
+                        ReviewStatus.PUBLISHED,
+                        userId
+                );
+
+        for (Review review : reviews) {
+            operations.save(toReviewDocument(review));
+        }
     }
 
     @Transactional(readOnly = true)
@@ -104,36 +124,7 @@ public class SearchIndexService {
         }
 
         for (Review review : publishedReviews) {
-            Book book = review.getBook();
-            User user = review.getUser();
-
-            operations.save(
-                    new ReviewSearchDocument(
-                            review.getId(),
-                            review.getTitle(),
-                            normalize(review.getTitle()),
-                            toInitials(review.getTitle()),
-                            book.getId(),
-                            book.getTitle(),
-                            normalize(book.getTitle()),
-                            toInitials(book.getTitle()),
-                            book.getAuthor(),
-                            book.getPublisher(),
-                            book.getThumbnailUrl(),
-                            user.getNickname(),
-                            normalize(user.getNickname()),
-                            review.getContent(),
-                            review.getThumbnailUrl(),
-                            review.getHashtags()
-                                    .stream()
-                                    .map(Hashtag::getName)
-                                    .distinct()
-                                    .sorted()
-                                    .limit(5)
-                                    .toList(),
-                            SearchSuffixes.from(review.getTitle())
-                    )
-            );
+            operations.save(toReviewDocument(review));
         }
 
         for (User user : activeUsers) {
@@ -209,6 +200,40 @@ public class SearchIndexService {
         }
 
         return result;
+    }
+
+    private ReviewSearchDocument toReviewDocument(Review review) {
+        Book book = review.getBook();
+        User user = review.getUser();
+        String authorNickname = user.getDeletedAt() == null
+                ? user.getNickname()
+                : "탈퇴한 사용자";
+
+        return new ReviewSearchDocument(
+                review.getId(),
+                review.getTitle(),
+                normalize(review.getTitle()),
+                toInitials(review.getTitle()),
+                book.getId(),
+                book.getTitle(),
+                normalize(book.getTitle()),
+                toInitials(book.getTitle()),
+                book.getAuthor(),
+                book.getPublisher(),
+                book.getThumbnailUrl(),
+                authorNickname,
+                normalize(authorNickname),
+                review.getContent(),
+                review.getThumbnailUrl(),
+                review.getHashtags()
+                        .stream()
+                        .map(Hashtag::getName)
+                        .distinct()
+                        .sorted()
+                        .limit(5)
+                        .toList(),
+                SearchSuffixes.from(review.getTitle())
+        );
     }
 
     private List<String> topHashtags(

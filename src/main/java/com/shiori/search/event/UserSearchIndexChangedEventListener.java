@@ -31,7 +31,16 @@ public class UserSearchIndexChangedEventListener {
             searchIndexService.syncUser(event.userId());
         } catch (RuntimeException exception) {
             log.warn(
-                    "사용자 변경 후 검색 색인을 동기화하지 못했습니다.",
+                    "사용자 변경 후 사용자 검색 색인을 동기화하지 못했습니다.",
+                    exception
+            );
+        }
+
+        try {
+            searchIndexService.syncReviewAuthors(event.userId());
+        } catch (RuntimeException exception) {
+            log.warn(
+                    "사용자 변경 후 리뷰 작성자 검색 색인을 동기화하지 못했습니다.",
                     exception
             );
         }
