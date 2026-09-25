@@ -12,8 +12,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 @SpringBootTest
 @Transactional
@@ -42,5 +45,56 @@ class ReviewRepositoryTest {
 
         assertEquals(ReviewStatus.DRAFT, saved.getStatus());
         assertEquals(author.getId(), saved.getUser().getId());
+    }
+
+    @Test
+    void findsDeletedReviewForUpdate() {
+        String suffix = UUID.randomUUID()
+                .toString()
+                .substring(0, 8);
+
+        User author = userRepository.save(
+                User.createLocal(
+                        "deleted-" + suffix + "@example.com",
+                        "encoded-password",
+                        "deleted-" + suffix,
+                        (short) 2000,
+                        Gender.NONE,
+                        5
+                )
+        );
+
+        Review review = Review.draft(author);
+
+        review.delete(
+                OffsetDateTime.of(
+                        2026,
+                        9,
+                        25,
+                        12,
+                        0,
+                        0,
+                        0,
+                        ZoneOffset.UTC
+                )
+        );
+
+        Review saved = reviewRepository.save(review);
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Review found = reviewRepository
+                .findByIdForUpdate(saved.getId())
+                .orElseThrow();
+
+        assertEquals(
+                saved.getId(),
+                found.getId()
+        );
+
+        assertNotNull(
+                found.getDeletedAt()
+        );
     }
 }
