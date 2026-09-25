@@ -14,7 +14,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.Collections;
 import java.util.Set;
 
@@ -24,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 @ExtendWith(MockitoExtension.class)
 class ImageAttachServiceTest {
@@ -51,16 +51,22 @@ class ImageAttachServiceTest {
                 1L
         )).thenReturn(List.of(image));
 
-        imageService.attach(
-                1L,
-                review,
-                List.of(10L),
-                null
-        );
+        String thumbnailUrl =
+                imageService.attach(
+                        1L,
+                        review,
+                        List.of(10L),
+                        null
+                );
 
         assertEquals(review, image.getReview());
         assertEquals(0, image.getDisplayOrder());
         assertTrue(image.isThumbnail());
+
+        assertEquals(
+                "https://s3.example/reviews/10.jpg",
+                thumbnailUrl
+        );
     }
 
     @Test
@@ -231,17 +237,21 @@ class ImageAttachServiceTest {
                 exception.getFields().get("imageIds")
         );
     }
+
     @Test
     void allowsNoImages() {
-        Review review = Review.draft(createUser());
+        Review review =
+                Review.draft(createUser());
 
-        imageService.attach(
-                1L,
-                review,
-                null,
-                null
-        );
+        String thumbnailUrl =
+                imageService.attach(
+                        1L,
+                        review,
+                        null,
+                        null
+                );
 
+        assertNull(thumbnailUrl);
         verifyNoInteractions(imageRepository);
     }
 
