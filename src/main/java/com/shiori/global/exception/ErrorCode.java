@@ -72,6 +72,10 @@ public enum ErrorCode {
             HttpStatus.GONE,
             "접근할 수 없는 리소스입니다."
     ),
+    DUPLICATE_REVIEW(
+            HttpStatus.CONFLICT,
+            "이미 해당 도서에 작성한 리뷰가 있습니다."
+    ),
     TOO_MANY_REQUESTS(
             HttpStatus.TOO_MANY_REQUESTS,
             "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요."
