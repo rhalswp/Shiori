@@ -35,14 +35,14 @@ class BookSelectionServiceTest {
         when(bookRepository.findById(101L))
                 .thenReturn(Optional.of(book));
 
-        Book result = service.resolve(101L, null);
+        Book result = service.resolve(101L);
 
         assertSame(book, result);
     }
 
     @Test
     void allowsNoBook() {
-        Book result = service.resolve(null, null);
+        Book result = service.resolve(null);
 
         assertNull(result);
         verifyNoInteractions(bookRepository);
@@ -52,7 +52,7 @@ class BookSelectionServiceTest {
     void rejectsInvalidBookId() {
         BusinessException exception = assertThrows(
                 BusinessException.class,
-                () -> service.resolve(0L, null)
+                () -> service.resolve(0L)
         );
 
         assertEquals(
@@ -70,35 +70,12 @@ class BookSelectionServiceTest {
 
         BusinessException exception = assertThrows(
                 BusinessException.class,
-                () -> service.resolve(999L, null)
+                () -> service.resolve(999L)
         );
 
         assertEquals(
                 ErrorCode.BOOK_NOT_FOUND,
                 exception.getErrorCode()
         );
-    }
-
-    @Test
-    void rejectsIsbnSelection() {
-        BusinessException exception = assertThrows(
-                BusinessException.class,
-                () -> service.resolve(
-                        null,
-                        "9788954699914"
-                )
-        );
-
-        assertEquals(
-                ErrorCode.INVALID_INPUT,
-                exception.getErrorCode()
-        );
-
-        assertEquals(
-                "리뷰에서는 저장된 도서 ID를 선택해 주세요.",
-                exception.getFields().get("isbn")
-        );
-
-        verifyNoInteractions(bookRepository);
     }
 }

@@ -25,20 +25,7 @@ public class BookSelectionService {
      * 도서를 선택하지 않은 경우 null을 반환한다.
      */
     @Transactional(readOnly = true)
-    public Book resolve(
-            Long bookId,
-            String isbn
-    ) {
-        if (isbn != null && !isbn.isBlank()) {
-            throw new BusinessException(
-                    ErrorCode.INVALID_INPUT,
-                    Map.of(
-                            "isbn",
-                            "리뷰에서는 저장된 도서 ID를 선택해 주세요."
-                    )
-            );
-        }
-
+    public Book resolve(Long bookId) {
         if (bookId == null) {
             return null;
         }

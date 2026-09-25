@@ -43,21 +43,26 @@ public class DraftService {
         this.hashtagService = hashtagService;
     }
 
-    /** 입력한 항목과 선택한 도서로 활성 사용자의 임시글을 만든다. */
+    /** 입력한 항목과 선택한 도서로 임시글을 만든다. */
     @Transactional
-    public Long create(Long userId, ReviewWriteRequest request) {
+    public Long create(
+            Long userId,
+            ReviewWriteRequest request
+    ) {
         if (request == null
                 || request.status() != ReviewStatus.DRAFT
                 || request.title() != null
-                && request.title().length() > 200) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT);
+                && request.title().length() > 200
+                || request.isbn() != null) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT
+            );
         }
 
         User user = activeUser(userId);
 
         Book selectedBook = bookSelectionService.resolve(
-                request.bookId(),
-                request.isbn()
+                request.bookId()
         );
 
         Review draft = Review.draft(user);
@@ -77,7 +82,9 @@ public class DraftService {
                 )
         );
 
-        draft.changeDraftRating(request.rating());
+        draft.changeDraftRating(
+                request.rating()
+        );
 
         draft.changeDraftHashtags(
                 hashtagService.resolve(
@@ -99,7 +106,7 @@ public class DraftService {
         return saved.getId();
     }
 
-    /** 작성자 본인의 임시글에서 제목과 본문만 수정한다. */
+    /** 임시글의 제목과 본문을 수정한다. */
     @Transactional
     public void updateText(
             Long userId,
@@ -107,26 +114,39 @@ public class DraftService {
             String title,
             String content
     ) {
-        Review review = ownDraft(userId, reviewId);
+        Review review = ownDraft(
+                userId,
+                reviewId
+        );
 
         if (title != null && title.length() > 200) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT);
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT
+            );
         }
 
-        review.writeDraftText(title, content);
+        review.writeDraftText(
+                title,
+                content
+        );
     }
 
-    /** 작성자 본인의 임시글에 기존 도서를 연결하거나 선택을 해제한다. */
+    /** 임시글의 도서를 변경하거나 선택을 해제한다. */
     @Transactional
     public void updateBook(
             Long userId,
             Long reviewId,
             Long bookId
     ) {
-        Review review = ownDraft(userId, reviewId);
+        Review review = ownDraft(
+                userId,
+                reviewId
+        );
 
         if (bookId != null && bookId <= 0) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT);
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT
+            );
         }
 
         Book book = bookId == null
@@ -141,23 +161,32 @@ public class DraftService {
         review.changeDraftBook(book);
     }
 
-    /** 작성자 본인의 임시글 별점을 변경하거나 선택을 해제한다. */
+    /** 임시글의 별점을 변경하거나 선택을 해제한다. */
     @Transactional
     public void updateRating(
             Long userId,
             Long reviewId,
             Short rating
     ) {
-        Review review = ownDraft(userId, reviewId);
+        Review review = ownDraft(
+                userId,
+                reviewId
+        );
 
-        if (rating != null && (rating < 1 || rating > 10)) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        if (rating != null
+                && (rating < 1 || rating > 10)) {
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT
+            );
         }
 
         review.changeDraftRating(rating);
     }
 
-    private Review ownDraft(Long userId, Long reviewId) {
+    private Review ownDraft(
+            Long userId,
+            Long reviewId
+    ) {
         User user = activeUser(userId);
 
         Review review = reviewRepository.findById(reviewId)
@@ -168,15 +197,23 @@ public class DraftService {
                 );
 
         if (review.getDeletedAt() != null) {
-            throw new BusinessException(ErrorCode.RESOURCE_DELETED);
+            throw new BusinessException(
+                    ErrorCode.RESOURCE_DELETED
+            );
         }
 
-        if (!user.getId().equals(review.getUser().getId())) {
-            throw new BusinessException(ErrorCode.FORBIDDEN);
+        if (!user.getId().equals(
+                review.getUser().getId()
+        )) {
+            throw new BusinessException(
+                    ErrorCode.FORBIDDEN
+            );
         }
 
         if (review.getStatus() != ReviewStatus.DRAFT) {
-            throw new BusinessException(ErrorCode.INVALID_INPUT);
+            throw new BusinessException(
+                    ErrorCode.INVALID_INPUT
+            );
         }
 
         return review;
@@ -191,7 +228,9 @@ public class DraftService {
                 );
 
         if (user.getDeletedAt() != null) {
-            throw new BusinessException(ErrorCode.UNAUTHORIZED);
+            throw new BusinessException(
+                    ErrorCode.UNAUTHORIZED
+            );
         }
 
         return user;

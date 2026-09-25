@@ -512,15 +512,13 @@ class DraftServiceTest {
     void createsDraftWithSelectedBook() {
         User user = mock(User.class);
         Book selectedBook = mock(Book.class);
-        String isbn = "9788954699914";
+        Long bookId = 101L;
 
         when(userRepository.findById(7L))
                 .thenReturn(Optional.of(user));
 
-        when(bookSelectionService.resolve(
-                null,
-                isbn
-        )).thenReturn(selectedBook);
+        when(bookSelectionService.resolve(bookId))
+                .thenReturn(selectedBook);
 
         when(reviewRepository.save(any(Review.class)))
                 .thenAnswer(invocation -> {
@@ -539,8 +537,8 @@ class DraftServiceTest {
         ReviewWriteRequest request = new ReviewWriteRequest(
                 "도서를 선택한 리뷰",
                 "본문",
+                bookId,
                 null,
-                isbn,
                 null,
                 null,
                 null,
@@ -554,8 +552,42 @@ class DraftServiceTest {
                 draftService.create(7L, request)
         );
 
-        verify(bookSelectionService)
-                .resolve(null, isbn);
+        verify(bookSelectionService).resolve(bookId);
+    }
+
+    @Test
+    void rejectsIsbnSelection() {
+        ReviewWriteRequest request = new ReviewWriteRequest(
+                "제목",
+                "본문",
+                null,
+                "9788954699914",
+                null,
+                null,
+                null,
+                null,
+                null,
+                ReviewStatus.DRAFT
+        );
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> draftService.create(
+                        7L,
+                        request
+                )
+        );
+
+        assertEquals(
+                ErrorCode.INVALID_INPUT,
+                exception.getErrorCode()
+        );
+
+        verifyNoInteractions(
+                userRepository,
+                reviewRepository,
+                bookSelectionService
+        );
     }
 
     private ReviewWriteRequest textRequest() {
