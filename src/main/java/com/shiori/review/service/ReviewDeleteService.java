@@ -1,33 +1,69 @@
 package com.shiori.review.service;
 
+import com.shiori.book.entity.Book;
+import com.shiori.book.repository.BookStatsRepository;
+import com.shiori.book.service.BookEmotionStatsService;
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
 import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
+import com.shiori.review.repository.HashtagStatsRepository;
 import com.shiori.review.repository.ReviewRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class ReviewDeleteService {
 
     private final ReviewRepository reviewRepository;
+    private final BookStatsRepository bookStatsRepository;
+    private final HashtagStatsRepository hashtagStatsRepository;
+    private final BookEmotionStatsService emotionStatsService;
 
     public ReviewDeleteService(
-            ReviewRepository reviewRepository
+            ReviewRepository reviewRepository,
+            BookStatsRepository bookStatsRepository,
+            HashtagStatsRepository hashtagStatsRepository,
+            BookEmotionStatsService emotionStatsService
     ) {
         this.reviewRepository = reviewRepository;
+        this.bookStatsRepository = bookStatsRepository;
+        this.hashtagStatsRepository = hashtagStatsRepository;
+        this.emotionStatsService = emotionStatsService;
     }
 
-    /** 작성자 본인의 임시글을 삭제한다. */
+    /** 작성자 본인의 리뷰를 삭제한다. */
     @Transactional
-    public void deleteDraft(
+    public void delete(
             Long userId,
             Long reviewId
     ) {
+        Review review = findReview(reviewId);
+
+        validateOwner(
+                userId,
+                review
+        );
+
+        ReviewStatus status = review.getStatus();
+
+        review.delete(
+                OffsetDateTime.now(ZoneOffset.UTC)
+        );
+
+        if (status == ReviewStatus.DRAFT) {
+            return;
+        }
+
+        deletePublished(review);
+    }
+
+    private Review findReview(Long reviewId) {
         Review review = reviewRepository
                 .findByIdForUpdate(reviewId)
                 .orElseThrow(
@@ -42,6 +78,13 @@ public class ReviewDeleteService {
             );
         }
 
+        return review;
+    }
+
+    private void validateOwner(
+            Long userId,
+            Review review
+    ) {
         if (!userId.equals(
                 review.getUser().getId()
         )) {
@@ -49,15 +92,56 @@ public class ReviewDeleteService {
                     ErrorCode.FORBIDDEN
             );
         }
+    }
 
-        if (review.getStatus() != ReviewStatus.DRAFT) {
+    private void deletePublished(Review review) {
+        Book book = review.getBook();
+        Short rating = review.getRating();
+
+        if (book == null || rating == null) {
             throw new BusinessException(
-                    ErrorCode.INVALID_INPUT
+                    ErrorCode.INTERNAL_ERROR
             );
         }
 
-        review.delete(
-                OffsetDateTime.now(ZoneOffset.UTC)
-        );
+        int updatedBooks =
+                bookStatsRepository
+                        .decrementPublishedReviewStats(
+                                book.getId(),
+                                rating
+                        );
+
+        if (updatedBooks != 1) {
+            throw new BusinessException(
+                    ErrorCode.INTERNAL_ERROR
+            );
+        }
+
+        decrementHashtags(review);
+
+        emotionStatsService.refresh(book);
+    }
+
+    private void decrementHashtags(Review review) {
+        Set<Long> hashtagIds = review.getHashtags()
+                .stream()
+                .map(hashtag -> hashtag.getId())
+                .collect(Collectors.toSet());
+
+        if (hashtagIds.isEmpty()) {
+            return;
+        }
+
+        int updatedHashtags =
+                hashtagStatsRepository
+                        .decrementUsageCounts(
+                                hashtagIds
+                        );
+
+        if (updatedHashtags != hashtagIds.size()) {
+            throw new BusinessException(
+                    ErrorCode.INTERNAL_ERROR
+            );
+        }
     }
 }
