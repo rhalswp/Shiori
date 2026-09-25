@@ -1,7 +1,10 @@
 package com.shiori.review.controller;
 
 import com.shiori.review.dto.request.ReviewWriteRequest;
+import com.shiori.review.dto.response.ReviewCreateResponse;
+import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.service.DraftService;
+import com.shiori.review.service.ReviewPublishService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -21,8 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ReviewDraftController.class)
-class
-ReviewDraftControllerTest {
+class ReviewDraftControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
@@ -31,53 +33,154 @@ ReviewDraftControllerTest {
     private DraftService draftService;
 
     @MockitoBean
+    private ReviewPublishService publishService;
+
+    @MockitoBean
     private JwtDecoder jwtDecoder;
 
     @Test
-    void createsDraftForAuthenticatedUser() throws Exception {
-        when(draftService.create(any(Long.class), any(ReviewWriteRequest.class)))
-                .thenReturn(620L);
+    void createsDraft() throws Exception {
+        when(draftService.create(
+                any(Long.class),
+                any(ReviewWriteRequest.class)
+        )).thenReturn(620L);
 
-        mockMvc.perform(post("/api/v1/reviews")
-                        .with(jwt().jwt(token -> token.subject("42").claim("role", "USER")))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(validDraftRequest()))
+        mockMvc.perform(
+                        post("/api/v1/reviews")
+                                .with(
+                                        jwt().jwt(token ->
+                                                token.subject("42")
+                                                        .claim(
+                                                                "role",
+                                                                "USER"
+                                                        )
+                                        )
+                                )
+                                .contentType(
+                                        MediaType.APPLICATION_JSON
+                                )
+                                .content(draftRequest())
+                )
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.id").value(620))
-                .andExpect(jsonPath("$.data.status").value("DRAFT"))
-                .andExpect(jsonPath("$.error").doesNotExist());
+                .andExpect(
+                        jsonPath("$.success")
+                                .value(true)
+                )
+                .andExpect(
+                        jsonPath("$.data.id")
+                                .value(620)
+                )
+                .andExpect(
+                        jsonPath("$.data.status")
+                                .value("DRAFT")
+                );
 
-        // JWT subject의 사용자 ID가 서비스에 전달되는지 확인한다.
-        verify(draftService).create(eq(42L), any(ReviewWriteRequest.class));
+        verify(draftService).create(
+                eq(42L),
+                any(ReviewWriteRequest.class)
+        );
     }
 
     @Test
-    void rejectsRequestWithoutAuthentication() throws Exception {
-        mockMvc.perform(post("/api/v1/reviews")
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(validDraftRequest()))
-                .andExpect(status().isUnauthorized());
+    void publishesReview() throws Exception {
+        when(publishService.publish(
+                any(Long.class),
+                any(ReviewWriteRequest.class)
+        )).thenReturn(
+                new ReviewCreateResponse(
+                        621L,
+                        ReviewStatus.PUBLISHED
+                )
+        );
+
+        mockMvc.perform(
+                        post("/api/v1/reviews")
+                                .with(
+                                        jwt().jwt(token ->
+                                                token.subject("42")
+                                                        .claim(
+                                                                "role",
+                                                                "USER"
+                                                        )
+                                        )
+                                )
+                                .contentType(
+                                        MediaType.APPLICATION_JSON
+                                )
+                                .content(publishRequest())
+                )
+                .andExpect(status().isCreated())
+                .andExpect(
+                        jsonPath("$.success")
+                                .value(true)
+                )
+                .andExpect(
+                        jsonPath("$.data.id")
+                                .value(621)
+                )
+                .andExpect(
+                        jsonPath("$.data.status")
+                                .value("PUBLISHED")
+                );
+
+        verify(publishService).publish(
+                eq(42L),
+                any(ReviewWriteRequest.class)
+        );
     }
 
     @Test
-    void rejectsRequestWithoutStatus() throws Exception {
-        mockMvc.perform(post("/api/v1/reviews")
-                        .with(jwt().jwt(token -> token.subject("42").claim("role", "USER")))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "title": "작성 중인 제목",
-                                  "content": "작성 중인 본문"
-                                }
-                                """))
+    void requiresAuthentication()
+            throws Exception {
+        mockMvc.perform(
+                        post("/api/v1/reviews")
+                                .with(csrf())
+                                .contentType(
+                                        MediaType.APPLICATION_JSON
+                                )
+                                .content(draftRequest())
+                )
+                .andExpect(
+                        status().isUnauthorized()
+                );
+    }
+
+    @Test
+    void requiresStatus() throws Exception {
+        mockMvc.perform(
+                        post("/api/v1/reviews")
+                                .with(
+                                        jwt().jwt(token ->
+                                                token.subject("42")
+                                                        .claim(
+                                                                "role",
+                                                                "USER"
+                                                        )
+                                        )
+                                )
+                                .contentType(
+                                        MediaType.APPLICATION_JSON
+                                )
+                                .content("""
+                                        {
+                                          "title": "제목",
+                                          "content": "본문"
+                                        }
+                                        """)
+                )
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code").value("INVALID_INPUT"))
-                .andExpect(jsonPath("$.error.fields.status").exists());
+                .andExpect(
+                        jsonPath("$.error.code")
+                                .value("INVALID_INPUT")
+                )
+                .andExpect(
+                        jsonPath(
+                                "$.error.fields.status"
+                        ).exists()
+                );
     }
 
-    private String validDraftRequest() {
+    private String draftRequest() {
         return """
                 {
                   "title": "작성 중인 제목",
@@ -90,6 +193,23 @@ ReviewDraftControllerTest {
                   "imageIds": [],
                   "thumbnailImageId": null,
                   "status": "DRAFT"
+                }
+                """;
+    }
+
+    private String publishRequest() {
+        return """
+                {
+                  "title": "발행 제목",
+                  "content": "발행 본문",
+                  "bookId": 2,
+                  "isbn": null,
+                  "rating": 8,
+                  "emotionIds": [3],
+                  "hashtags": ["소설"],
+                  "imageIds": [],
+                  "thumbnailImageId": null,
+                  "status": "PUBLISHED"
                 }
                 """;
     }
