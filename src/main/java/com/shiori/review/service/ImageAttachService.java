@@ -28,8 +28,9 @@ public class ImageAttachService {
         this.imageRepository = imageRepository;
     }
 
+    /** 이미지를 연결하고 선택된 대표 이미지 주소를 반환한다. */
     @Transactional
-    public void attach(
+    public String attach(
             Long userId,
             Review review,
             List<Long> imageIds,
@@ -37,11 +38,14 @@ public class ImageAttachService {
     ) {
         if (imageIds == null || imageIds.isEmpty()) {
             validateEmptyImages(thumbnailImageId);
-            return;
+            return null;
         }
 
         validateImageIds(imageIds);
-        validateThumbnail(imageIds, thumbnailImageId);
+        validateThumbnail(
+                imageIds,
+                thumbnailImageId
+        );
 
         Long selectedThumbnailId =
                 imageIds.size() == 1
@@ -52,17 +56,21 @@ public class ImageAttachService {
                 new HashSet<>(imageIds);
 
         Map<Long, ReviewImage> availableImages =
-                imageRepository.findAvailableForUpdate(
+                imageRepository
+                        .findAvailableForUpdate(
                                 requestedIds,
                                 userId
                         )
                         .stream()
-                        .collect(Collectors.toMap(
-                                ReviewImage::getId,
-                                Function.identity()
-                        ));
+                        .collect(
+                                Collectors.toMap(
+                                        ReviewImage::getId,
+                                        Function.identity()
+                                )
+                        );
 
-        if (availableImages.size() != imageIds.size()) {
+        if (availableImages.size()
+                != imageIds.size()) {
             throw invalidImages(
                     "사용할 수 없는 이미지가 포함되어 있습니다."
             );
@@ -72,15 +80,22 @@ public class ImageAttachService {
              index < imageIds.size();
              index++) {
             Long imageId = imageIds.get(index);
+
             ReviewImage image =
                     availableImages.get(imageId);
 
             image.attachTo(
                     review,
                     index,
-                    imageId.equals(selectedThumbnailId)
+                    imageId.equals(
+                            selectedThumbnailId
+                    )
             );
         }
+
+        return availableImages
+                .get(selectedThumbnailId)
+                .getImageUrl();
     }
 
     private void validateEmptyImages(
@@ -123,7 +138,9 @@ public class ImageAttachService {
             Long thumbnailImageId
     ) {
         if (thumbnailImageId != null
-                && !imageIds.contains(thumbnailImageId)) {
+                && !imageIds.contains(
+                thumbnailImageId
+        )) {
             throw invalidImages(
                     "대표 이미지는 등록할 이미지 중에서 선택해 주세요."
             );
@@ -142,7 +159,10 @@ public class ImageAttachService {
     ) {
         return new BusinessException(
                 ErrorCode.INVALID_INPUT,
-                Map.of("imageIds", message)
+                Map.of(
+                        "imageIds",
+                        message
+                )
         );
     }
 }
