@@ -197,6 +197,16 @@ class SearchSuggestServiceTest {
         verifyNoInteractions(operations);
     }
 
+    @Test
+    void rejectsKeywordLongerThanLimit() {
+        assertThrows(
+                BusinessException.class,
+                () -> service.suggest("a".repeat(51))
+        );
+
+        verifyNoInteractions(operations);
+    }
+
     @SuppressWarnings("unchecked")
     private <T> SearchHits<T> searchHits(List<T> contents) {
         SearchHits<T> hits = mock(SearchHits.class);

@@ -27,6 +27,7 @@ import java.util.function.Function;
 public class SearchSuggestService {
 
     private static final int LIMIT = 2;
+    private static final int MAX_KEYWORD_LENGTH = 50;
 
     private static final String KOREAN_INITIALS =
             "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
@@ -164,20 +165,15 @@ public class SearchSuggestService {
                     ));
                 }
             } else {
-                bool.should(clause -> clause.wildcard(wildcard -> wildcard
+                bool.should(clause -> clause.prefix(prefix -> prefix
                         .field(exactField)
-                        .value("*" + escapeWildcard(keyword) + "*")
+                        .value(keyword)
                 ));
 
                 if (!keywordInitials.isBlank()) {
-                    bool.should(clause -> clause.wildcard(wildcard ->
-                            wildcard
-                                    .field(initialsField)
-                                    .value(
-                                            "*"
-                                                    + escapeWildcard(keywordInitials)
-                                                    + "*"
-                                    )
+                    bool.should(clause -> clause.prefix(prefix -> prefix
+                            .field(initialsField)
+                            .value(keywordInitials)
                     ));
                 }
             }
@@ -258,27 +254,15 @@ public class SearchSuggestService {
                             ));
                         }
                     } else {
-                        bool.should(clause -> clause.wildcard(wildcard ->
-                                wildcard
-                                        .field("titleExact")
-                                        .value(
-                                                "*"
-                                                        + escapeWildcard(keyword)
-                                                        + "*"
-                                        )
+                        bool.should(clause -> clause.prefix(prefix -> prefix
+                                .field("titleExact")
+                                .value(keyword)
                         ));
 
                         if (!keywordInitials.isBlank()) {
-                            bool.should(clause -> clause.wildcard(wildcard ->
-                                    wildcard
-                                            .field("titleInitials")
-                                            .value(
-                                                    "*"
-                                                            + escapeWildcard(
-                                                            keywordInitials
-                                                    )
-                                                            + "*"
-                                            )
+                            bool.should(clause -> clause.prefix(prefix -> prefix
+                                    .field("titleInitials")
+                                    .value(keywordInitials)
                             ));
                         }
                     }
@@ -347,7 +331,9 @@ public class SearchSuggestService {
                 Normalizer.Form.NFC
         ).trim().toLowerCase(Locale.ROOT);
 
-        if (keyword.isBlank()) {
+        if (keyword.isBlank()
+                || keyword.codePointCount(0, keyword.length())
+                > MAX_KEYWORD_LENGTH) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
 
@@ -373,13 +359,6 @@ public class SearchSuggestService {
         }
 
         return result.toString();
-    }
-
-    private String escapeWildcard(String keyword) {
-        return keyword
-                .replace("\\", "\\\\")
-                .replace("*", "\\*")
-                .replace("?", "\\?");
     }
 
     private <T> List<T> safeList(List<T> values) {

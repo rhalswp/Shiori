@@ -43,11 +43,29 @@ public class SearchIndexService {
         this.userRepository = userRepository;
     }
 
-    @Transactional(readOnly = true)
-    public void reindexAll() {
+    public void ensureIndices() {
         ensureIndex(BookSearchDocument.class);
         ensureIndex(ReviewSearchDocument.class);
         ensureIndex(UserSearchDocument.class);
+    }
+
+    @Transactional(readOnly = true)
+    public void syncUser(Long userId) {
+        userRepository.findByIdAndDeletedAtIsNull(userId)
+                .ifPresentOrElse(
+                        user -> operations.save(
+                                toUserDocument(user)
+                        ),
+                        () -> operations.delete(
+                                userId.toString(),
+                                UserSearchDocument.class
+                        )
+                );
+    }
+
+    @Transactional(readOnly = true)
+    public void reindexAll() {
+        ensureIndices();
 
         List<Review> publishedReviews =
                 reviewRepository.findSearchableReviews(
@@ -107,15 +125,7 @@ public class SearchIndexService {
         }
 
         for (User user : userRepository.findActiveUsers()) {
-            operations.save(
-                    new UserSearchDocument(
-                            user.getId(),
-                            user.getNickname(),
-                            normalize(user.getNickname()),
-                            toInitials(user.getNickname()),
-                            user.getProfileImageUrl()
-                    )
-            );
+            operations.save(toUserDocument(user));
         }
     }
 
@@ -209,5 +219,15 @@ public class SearchIndexService {
         }
 
         return result.toString();
+    }
+
+    private UserSearchDocument toUserDocument(User user) {
+        return new UserSearchDocument(
+                user.getId(),
+                user.getNickname(),
+                normalize(user.getNickname()),
+                toInitials(user.getNickname()),
+                user.getProfileImageUrl()
+        );
     }
 }

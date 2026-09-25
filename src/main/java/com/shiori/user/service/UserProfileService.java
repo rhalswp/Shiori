@@ -15,6 +15,8 @@ import com.shiori.user.entity.AuthProvider;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.PasswordChangeAttemptRepository;
 import com.shiori.user.repository.UserRepository;
+import com.shiori.search.event.UserSearchIndexChangedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +31,7 @@ public class UserProfileService {
 
     private final PasswordEncoder passwordEncoder;
     private final LogoutService logoutService;
+    private final ApplicationEventPublisher eventPublisher;
 
     private final UserRepository userRepository;
     private final GenreRepository genreRepository;
@@ -42,13 +45,15 @@ public class UserProfileService {
             EmotionRepository emotionRepository,
             PasswordEncoder passwordEncoder,
             LogoutService logoutService,
-            PasswordChangeAttemptRepository passwordChangeAttemptRepository
+            PasswordChangeAttemptRepository passwordChangeAttemptRepository,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.userRepository = userRepository;
         this.genreRepository = genreRepository;
         this.emotionRepository = emotionRepository;
         this.passwordEncoder = passwordEncoder;
         this.logoutService = logoutService;
+        this.eventPublisher = eventPublisher;
         this.passwordChangeAttemptRepository =
                 passwordChangeAttemptRepository;
     }
@@ -94,6 +99,9 @@ public class UserProfileService {
                 request.nickname(),
                 request.bio(),
                 request.monthlyGoal()
+        );
+        eventPublisher.publishEvent(
+                new UserSearchIndexChangedEvent(userId)
         );
 
         return MyProfileResponse.from(user);
@@ -159,6 +167,9 @@ public class UserProfileService {
 
         user.withdraw();
         logoutService.logout(userId);
+        eventPublisher.publishEvent(
+                new UserSearchIndexChangedEvent(userId)
+        );
     }
 
     private User findActiveUser(Long userId) {
