@@ -13,6 +13,8 @@ import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.IndexOperations;
+import org.springframework.data.elasticsearch.core.SearchHitsIterator;
+import org.springframework.data.elasticsearch.core.query.Query;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,6 +24,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class SearchIndexService {
@@ -43,10 +47,12 @@ public class SearchIndexService {
         this.userRepository = userRepository;
     }
 
-    public void ensureIndices() {
-        ensureIndex(BookSearchDocument.class);
-        ensureIndex(ReviewSearchDocument.class);
-        ensureIndex(UserSearchDocument.class);
+    public boolean ensureIndices() {
+        boolean created = false;
+        created |= ensureIndex(BookSearchDocument.class);
+        created |= ensureIndex(ReviewSearchDocument.class);
+        created |= ensureIndex(UserSearchDocument.class);
+        return created;
     }
 
     @Transactional(readOnly = true)
@@ -71,11 +77,13 @@ public class SearchIndexService {
                 reviewRepository.findSearchableReviews(
                         ReviewStatus.PUBLISHED
                 );
+        List<Book> books = bookRepository.findAll();
+        List<User> activeUsers = userRepository.findActiveUsers();
 
         Map<Long, Map<String, Integer>> bookHashtagCounts =
                 collectBookHashtags(publishedReviews);
 
-        for (Book book : bookRepository.findAll()) {
+        for (Book book : books) {
             operations.save(
                     new BookSearchDocument(
                             book.getId(),
@@ -124,8 +132,48 @@ public class SearchIndexService {
             );
         }
 
-        for (User user : userRepository.findActiveUsers()) {
+        for (User user : activeUsers) {
             operations.save(toUserDocument(user));
+        }
+
+        deleteStaleDocuments(
+                BookSearchDocument.class,
+                books.stream()
+                        .map(book -> book.getId().toString())
+                        .collect(Collectors.toSet())
+        );
+
+        deleteStaleDocuments(
+                ReviewSearchDocument.class,
+                publishedReviews.stream()
+                        .map(review -> review.getId().toString())
+                        .collect(Collectors.toSet())
+        );
+
+        deleteStaleDocuments(
+                UserSearchDocument.class,
+                activeUsers.stream()
+                        .map(user -> user.getId().toString())
+                        .collect(Collectors.toSet())
+        );
+    }
+
+    private <T> void deleteStaleDocuments(
+            Class<T> documentType,
+            Set<String> validIds
+    ) {
+        try (SearchHitsIterator<T> hits =
+                     operations.searchForStream(
+                             Query.findAll(),
+                             documentType
+                     )) {
+            while (hits.hasNext()) {
+                String documentId = hits.next().getId();
+
+                if (!validIds.contains(documentId)) {
+                    operations.delete(documentId, documentType);
+                }
+            }
         }
     }
 
@@ -181,13 +229,15 @@ public class SearchIndexService {
                 .toList();
     }
 
-    private void ensureIndex(Class<?> documentType) {
+    private boolean ensureIndex(Class<?> documentType) {
         IndexOperations indexOperations =
                 operations.indexOps(documentType);
 
-        if (!indexOperations.exists()) {
-            indexOperations.createWithMapping();
+        if (indexOperations.exists()) {
+            return false;
         }
+
+        return indexOperations.createWithMapping();
     }
 
     private String normalize(String value) {

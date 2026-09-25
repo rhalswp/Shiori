@@ -23,9 +23,9 @@ public class SearchIndexStartupRunner {
 
     @EventListener(ApplicationReadyEvent.class)
     public void initialize() {
-        searchIndexService.ensureIndices();
+        boolean indexCreated = searchIndexService.ensureIndices();
 
-        if (reindexOnStartup) {
+        if (indexCreated || reindexOnStartup) {
             searchIndexService.reindexAll();
         }
     }
