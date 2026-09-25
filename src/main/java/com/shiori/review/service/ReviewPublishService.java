@@ -96,6 +96,7 @@ public class ReviewPublishService {
                 user,
                 book,
                 saved.getRating(),
+                saved.getHashtags(),
                 publishedAt
         );
 

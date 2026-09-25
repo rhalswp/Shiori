@@ -27,6 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anySet;
+import static org.mockito.ArgumentMatchers.anyShort;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -123,7 +125,10 @@ class ReviewPublishServiceTest {
                         )
                 );
 
-        assertEquals(10L, response.id());
+        assertEquals(
+                10L,
+                response.id()
+        );
 
         assertEquals(
                 ReviewStatus.PUBLISHED,
@@ -176,6 +181,7 @@ class ReviewPublishServiceTest {
                 user,
                 book,
                 (short) 8,
+                review.getHashtags(),
                 review.getPublishedAt()
         );
     }
@@ -225,7 +231,8 @@ class ReviewPublishServiceTest {
                 .apply(
                         any(),
                         any(),
-                        any(Short.class),
+                        anyShort(),
+                        anySet(),
                         any()
                 );
     }

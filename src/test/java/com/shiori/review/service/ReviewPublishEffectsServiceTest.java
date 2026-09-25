@@ -3,6 +3,8 @@ package com.shiori.review.service;
 import com.shiori.book.entity.Book;
 import com.shiori.book.repository.BookStatsRepository;
 import com.shiori.book.service.BookReadService;
+import com.shiori.review.entity.Hashtag;
+import com.shiori.review.repository.HashtagStatsRepository;
 import com.shiori.user.entity.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -10,8 +12,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.OffsetDateTime;
+import java.util.Set;
 
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -20,6 +24,7 @@ class ReviewPublishEffectsServiceTest {
 
     private BookReadService bookReadService;
     private BookStatsRepository bookStatsRepository;
+    private HashtagStatsRepository hashtagStatsRepository;
     private ReviewPublishEffectsService effectsService;
 
     @BeforeEach
@@ -27,27 +32,34 @@ class ReviewPublishEffectsServiceTest {
         bookReadService = mock(BookReadService.class);
         bookStatsRepository =
                 mock(BookStatsRepository.class);
+        hashtagStatsRepository =
+                mock(HashtagStatsRepository.class);
 
         effectsService =
                 new ReviewPublishEffectsService(
                         bookReadService,
-                        bookStatsRepository
+                        bookStatsRepository,
+                        hashtagStatsRepository
                 );
     }
 
     @Test
-    void appliesBookStats() {
+    void appliesPublishStats() {
         User user = mock(User.class);
         Book book = mock(Book.class);
+        Hashtag hashtag = mock(Hashtag.class);
+
         OffsetDateTime publishedAt =
                 OffsetDateTime.now();
 
         when(book.getId()).thenReturn(2L);
+        when(hashtag.getId()).thenReturn(3L);
 
         effectsService.apply(
                 user,
                 book,
                 (short) 8,
+                Set.of(hashtag),
                 publishedAt
         );
 
@@ -61,6 +73,35 @@ class ReviewPublishEffectsServiceTest {
                 .incrementPublishedReviewStats(
                         2L,
                         (short) 8
+                );
+
+        verify(hashtagStatsRepository)
+                .incrementUsageCounts(
+                        Set.of(3L)
+                );
+    }
+
+    @Test
+    void skipsEmptyHashtags() {
+        User user = mock(User.class);
+        Book book = mock(Book.class);
+
+        OffsetDateTime publishedAt =
+                OffsetDateTime.now();
+
+        when(book.getId()).thenReturn(2L);
+
+        effectsService.apply(
+                user,
+                book,
+                (short) 8,
+                Set.of(),
+                publishedAt
+        );
+
+        verify(hashtagStatsRepository, never())
+                .incrementUsageCounts(
+                        Set.of()
                 );
     }
 }
