@@ -1,15 +1,16 @@
 package com.shiori.review.controller;
 
 import com.shiori.review.service.ImageUploadResult;
+import com.shiori.review.service.ReviewImageDeleteService;
 import com.shiori.review.service.ReviewImageService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.mock.web.MockMultipartFile;
 
 import java.util.List;
 
@@ -19,6 +20,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -31,6 +33,9 @@ class ReviewImageControllerTest {
 
     @MockitoBean
     private ReviewImageService imageService;
+
+    @MockitoBean
+    private ReviewImageDeleteService deleteService;
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
@@ -92,6 +97,23 @@ class ReviewImageControllerTest {
     }
 
     @Test
+    void deletesReviewImage() throws Exception {
+        mockMvc.perform(
+                        delete("/api/v1/reviews/images/{imageId}", 11L)
+                                .with(jwt().jwt(token ->
+                                        token.subject("42")
+                                ))
+                                .with(csrf())
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data").doesNotExist())
+                .andExpect(jsonPath("$.error").doesNotExist());
+
+        verify(deleteService).delete(42L, 11L);
+    }
+
+    @Test
     void rejectsUnauthenticatedUpload() throws Exception {
         MockMultipartFile file = new MockMultipartFile(
                 "files",
@@ -103,6 +125,15 @@ class ReviewImageControllerTest {
         mockMvc.perform(
                         multipart("/api/v1/reviews/images")
                                 .file(file)
+                                .with(csrf())
+                )
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void rejectsUnauthenticatedDelete() throws Exception {
+        mockMvc.perform(
+                        delete("/api/v1/reviews/images/{imageId}", 11L)
                                 .with(csrf())
                 )
                 .andExpect(status().isUnauthorized());
