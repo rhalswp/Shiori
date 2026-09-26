@@ -9,6 +9,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class ImageCleanupTaskService {
 
     private static final int MAX_ERROR_LENGTH = 500;
+    private static final String PENDING_DELETION =
+            "Pending image deletion";
 
     private final ImageCleanupTaskRepository taskRepository;
 
@@ -16,6 +18,14 @@ public class ImageCleanupTaskService {
             ImageCleanupTaskRepository taskRepository
     ) {
         this.taskRepository = taskRepository;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void enqueuePending(String imageUrl) {
+        taskRepository.enqueue(
+                imageUrl,
+                PENDING_DELETION
+        );
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
