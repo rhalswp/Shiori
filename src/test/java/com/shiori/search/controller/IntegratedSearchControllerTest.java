@@ -21,6 +21,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -100,51 +101,16 @@ class IntegratedSearchControllerTest {
     }
 
     @Test
-    void returnsNullResultForHashtagTab()
-            throws Exception {
-
-        IntegratedSearchResponse response =
-                new IntegratedSearchResponse(
-                        "고전",
-                        new IntegratedSearchCountResponse(
-                                0L,
-                                0L,
-                                0L
-                        ),
-                        List.of(),
-                        null
-                );
-
-        when(integratedSearchService.search(
-                eq("고전"),
-                eq(IntegratedSearchType.HASHTAG),
-                isNull(),
-                isNull(),
-                isNull(),
-                eq(0),
-                eq(12)
-        )).thenReturn(response);
-
+    void rejectsHashtagType() throws Exception {
         mockMvc.perform(
                         get("/api/v1/search")
                                 .param("keyword", "고전")
                                 .param("type", "HASHTAG")
                 )
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.counts.hashtag")
-                        .doesNotExist())
-                .andExpect(jsonPath("$.data.result")
-                        .value(org.hamcrest.Matchers.nullValue()));
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code")
+                        .value("INVALID_INPUT"));
 
-        verify(integratedSearchService).search(
-                eq("고전"),
-                eq(IntegratedSearchType.HASHTAG),
-                isNull(),
-                isNull(),
-                isNull(),
-                eq(0),
-                eq(12)
-        );
+        verifyNoInteractions(integratedSearchService);
     }
 }

@@ -105,7 +105,6 @@ public class IntegratedSearchService {
                             page,
                             size
                     );
-                    case HASHTAG -> null;
 
                 };
 
