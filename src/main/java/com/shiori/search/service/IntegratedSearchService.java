@@ -35,6 +35,8 @@ public class IntegratedSearchService {
 
     private static final int RELATED_LIMIT = 5;
 
+    private static final long MAX_RESULT_WINDOW = 10_000L;
+
     private static final String KOREAN_INITIALS =
             "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
 
@@ -696,7 +698,10 @@ public class IntegratedSearchService {
     }
 
     private void validatePage(int page, int size) {
-        if (page < 0 || size < 1 || size > 50) {
+        if (page < 0
+                || size < 1
+                || size > 50
+                || ((long) page + 1L) * size > MAX_RESULT_WINDOW) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
     }
