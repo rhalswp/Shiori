@@ -2,7 +2,6 @@ package com.shiori.review.service;
 
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
-import com.shiori.global.storage.ImageStorage;
 import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewImage;
 import com.shiori.review.repository.ReviewImageRepository;
@@ -21,7 +20,6 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -33,10 +31,10 @@ class ReviewImageDeleteServiceTest {
     private ReviewImageRepository imageRepository;
 
     @Mock
-    private ImageStorage imageStorage;
+    private ImageCleanupTaskService cleanupTaskService;
 
     @Mock
-    private ImageCleanupTaskService cleanupTaskService;
+    private ImageDeletionRetryService retryService;
 
     @Mock
     private ReviewImage image;
@@ -53,8 +51,8 @@ class ReviewImageDeleteServiceTest {
     void setUp() {
         deleteService = new ReviewImageDeleteService(
                 imageRepository,
-                imageStorage,
-                cleanupTaskService
+                cleanupTaskService,
+                retryService
         );
 
         TransactionSynchronizationManager.initSynchronization();
@@ -70,7 +68,7 @@ class ReviewImageDeleteServiceTest {
     }
 
     @Test
-    void deletesOwnedImage() {
+    void recordsDeletionBeforeCommit() {
         String imageUrl =
                 "https://s3.example/reviews/delete.jpg";
 
@@ -79,14 +77,26 @@ class ReviewImageDeleteServiceTest {
         deleteService.delete(1L, 11L);
 
         verify(imageRepository).delete(image);
+        verify(cleanupTaskService).enqueuePending(
+                imageUrl
+        );
         verify(
-                imageStorage,
+                retryService,
                 never()
-        ).delete(imageUrl);
+        ).retryNow(imageUrl);
+    }
 
+    @Test
+    void deletesAfterCommit() {
+        String imageUrl =
+                "https://s3.example/reviews/delete.jpg";
+
+        mockOwnedImage(imageUrl);
+
+        deleteService.delete(1L, 11L);
         completeCommit();
 
-        verify(imageStorage).delete(imageUrl);
+        verify(retryService).retryNow(imageUrl);
     }
 
     @Test
@@ -108,6 +118,13 @@ class ReviewImageDeleteServiceTest {
                 imageRepository,
                 never()
         ).delete(image);
+
+        verify(
+                cleanupTaskService,
+                never()
+        ).enqueuePending(
+                org.mockito.ArgumentMatchers.anyString()
+        );
     }
 
     @Test
@@ -160,31 +177,6 @@ class ReviewImageDeleteServiceTest {
                 imageRepository,
                 never()
         ).delete(image);
-    }
-
-    @Test
-    void queuesFailedDeletion() {
-        String imageUrl =
-                "https://s3.example/reviews/failed.jpg";
-
-        mockOwnedImage(imageUrl);
-
-        IllegalStateException failure =
-                new IllegalStateException(
-                        "S3 delete failed"
-                );
-
-        doThrow(failure)
-                .when(imageStorage)
-                .delete(imageUrl);
-
-        deleteService.delete(1L, 11L);
-        completeCommit();
-
-        verify(cleanupTaskService).enqueue(
-                imageUrl,
-                failure
-        );
     }
 
     private void mockOwnedImage(String imageUrl) {
