@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
+
 public interface UserRepository extends JpaRepository<User, Long> {
 
     boolean existsByEmail(String email);
@@ -29,7 +31,15 @@ public interface UserRepository extends JpaRepository<User, Long> {
         FROM User user
         WHERE user.id = :userId
         """)
+
     Optional<User> findByIdForUpdate(
             @Param("userId") Long userId
     );
+
+    @Query("""
+            SELECT user
+            FROM User user
+            WHERE user.deletedAt IS NULL
+            """)
+    List<User> findActiveUsers();
 }
