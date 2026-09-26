@@ -2,6 +2,7 @@ package com.shiori.review.service;
 
 import com.shiori.book.entity.Book;
 import com.shiori.book.repository.BookRepository;
+import com.shiori.book.service.BookSelectionService;
 import com.shiori.emotion.entity.Emotion;
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
@@ -31,6 +32,7 @@ class DraftServiceTest {
     private UserRepository userRepository;
     private ReviewRepository reviewRepository;
     private BookRepository bookRepository;
+    private BookSelectionService bookSelectionService;
     private EmotionService emotionService;
     private ImageAttachService imageService;
     private HashtagService hashtagService;
@@ -41,17 +43,21 @@ class DraftServiceTest {
         userRepository = mock(UserRepository.class);
         reviewRepository = mock(ReviewRepository.class);
         bookRepository = mock(BookRepository.class);
+        bookSelectionService = mock(BookSelectionService.class);
         emotionService = mock(EmotionService.class);
         imageService = mock(ImageAttachService.class);
         hashtagService = mock(HashtagService.class);
 
-        when(emotionService.resolve(anyList())).thenReturn(Set.of());
-        when(hashtagService.resolve(anyList())).thenReturn(Set.of());
+        when(emotionService.resolve(anyList()))
+                .thenReturn(Set.of());
+        when(hashtagService.resolve(anyList()))
+                .thenReturn(Set.of());
 
         draftService = new DraftService(
                 userRepository,
                 reviewRepository,
                 bookRepository,
+                bookSelectionService,
                 emotionService,
                 imageService,
                 hashtagService
@@ -69,10 +75,19 @@ class DraftServiceTest {
                 .thenAnswer(invocation -> {
                     Review draft = invocation.getArgument(0);
 
-                    assertEquals(ReviewStatus.DRAFT, draft.getStatus());
+                    assertEquals(
+                            ReviewStatus.DRAFT,
+                            draft.getStatus()
+                    );
                     assertEquals(user, draft.getUser());
-                    assertEquals("작성 중인 제목", draft.getTitle());
-                    assertEquals("작성 중인 본문", draft.getContent());
+                    assertEquals(
+                            "작성 중인 제목",
+                            draft.getTitle()
+                    );
+                    assertEquals(
+                            "작성 중인 본문",
+                            draft.getContent()
+                    );
 
                     Review saved = mock(Review.class);
                     when(saved.getId()).thenReturn(12L);
@@ -89,40 +104,23 @@ class DraftServiceTest {
     void rejectsDeletedUser() {
         User user = mock(User.class);
 
-        when(user.getDeletedAt()).thenReturn(OffsetDateTime.now());
+        when(user.getDeletedAt())
+                .thenReturn(OffsetDateTime.now());
         when(userRepository.findById(7L))
                 .thenReturn(Optional.of(user));
 
         BusinessException exception = assertThrows(
                 BusinessException.class,
-                () -> draftService.create(7L, textRequest())
+                () -> draftService.create(
+                        7L,
+                        textRequest()
+                )
         );
 
-        assertEquals(ErrorCode.UNAUTHORIZED, exception.getErrorCode());
-        verifyNoInteractions(reviewRepository);
-    }
-
-    @Test
-    void rejectsUnsupportedBookFields() {
-        ReviewWriteRequest request = new ReviewWriteRequest(
-                "제목",
-                "본문",
-                10L,
-                null,
-                null,
-                null,
-                null,
-                null,
-                null,
-                ReviewStatus.DRAFT
+        assertEquals(
+                ErrorCode.UNAUTHORIZED,
+                exception.getErrorCode()
         );
-
-        BusinessException exception = assertThrows(
-                BusinessException.class,
-                () -> draftService.create(7L, request)
-        );
-
-        assertEquals(ErrorCode.INVALID_INPUT, exception.getErrorCode());
         verifyNoInteractions(reviewRepository);
     }
 
@@ -145,8 +143,14 @@ class DraftServiceTest {
                 "수정한 본문"
         );
 
-        assertEquals("수정한 제목", draft.getTitle());
-        assertEquals("수정한 본문", draft.getContent());
+        assertEquals(
+                "수정한 제목",
+                draft.getTitle()
+        );
+        assertEquals(
+                "수정한 본문",
+                draft.getContent()
+        );
     }
 
     @Test
@@ -174,7 +178,10 @@ class DraftServiceTest {
                 )
         );
 
-        assertEquals(ErrorCode.FORBIDDEN, exception.getErrorCode());
+        assertEquals(
+                ErrorCode.FORBIDDEN,
+                exception.getErrorCode()
+        );
         assertNull(draft.getTitle());
     }
 
@@ -194,7 +201,11 @@ class DraftServiceTest {
         when(bookRepository.findById(20L))
                 .thenReturn(Optional.of(book));
 
-        draftService.updateBook(7L, 12L, 20L);
+        draftService.updateBook(
+                7L,
+                12L,
+                20L
+        );
 
         assertEquals(book, draft.getBook());
     }
@@ -215,10 +226,17 @@ class DraftServiceTest {
 
         BusinessException exception = assertThrows(
                 BusinessException.class,
-                () -> draftService.updateBook(7L, 12L, 20L)
+                () -> draftService.updateBook(
+                        7L,
+                        12L,
+                        20L
+                )
         );
 
-        assertEquals(ErrorCode.BOOK_NOT_FOUND, exception.getErrorCode());
+        assertEquals(
+                ErrorCode.BOOK_NOT_FOUND,
+                exception.getErrorCode()
+        );
         assertNull(draft.getBook());
     }
 
@@ -239,10 +257,17 @@ class DraftServiceTest {
 
         BusinessException exception = assertThrows(
                 BusinessException.class,
-                () -> draftService.updateBook(7L, 12L, 20L)
+                () -> draftService.updateBook(
+                        7L,
+                        12L,
+                        20L
+                )
         );
 
-        assertEquals(ErrorCode.FORBIDDEN, exception.getErrorCode());
+        assertEquals(
+                ErrorCode.FORBIDDEN,
+                exception.getErrorCode()
+        );
         verifyNoInteractions(bookRepository);
     }
 
@@ -258,11 +283,22 @@ class DraftServiceTest {
         when(reviewRepository.findById(12L))
                 .thenReturn(Optional.of(draft));
 
-        draftService.updateRating(7L, 12L, (short) 9);
+        draftService.updateRating(
+                7L,
+                12L,
+                (short) 9
+        );
 
-        assertEquals((short) 9, draft.getRating());
+        assertEquals(
+                (short) 9,
+                draft.getRating()
+        );
 
-        draftService.updateRating(7L, 12L, null);
+        draftService.updateRating(
+                7L,
+                12L,
+                null
+        );
 
         assertNull(draft.getRating());
     }
@@ -288,7 +324,10 @@ class DraftServiceTest {
                 )
         );
 
-        assertEquals(ErrorCode.INVALID_INPUT, exception.getErrorCode());
+        assertEquals(
+                ErrorCode.INVALID_INPUT,
+                exception.getErrorCode()
+        );
         assertNull(draft.getRating());
     }
 
@@ -297,17 +336,25 @@ class DraftServiceTest {
         User user = mock(User.class);
         Emotion comfort = mock(Emotion.class);
         Emotion empathy = mock(Emotion.class);
-        Set<Emotion> emotions = Set.of(comfort, empathy);
+        Set<Emotion> emotions = Set.of(
+                comfort,
+                empathy
+        );
 
         when(userRepository.findById(7L))
                 .thenReturn(Optional.of(user));
-        when(emotionService.resolve(List.of(1L, 2L)))
-                .thenReturn(emotions);
+        when(emotionService.resolve(
+                List.of(1L, 2L)
+        )).thenReturn(emotions);
 
         when(reviewRepository.save(any(Review.class)))
                 .thenAnswer(invocation -> {
                     Review draft = invocation.getArgument(0);
-                    assertEquals(emotions, draft.getEmotions());
+
+                    assertEquals(
+                            emotions,
+                            draft.getEmotions()
+                    );
 
                     Review saved = mock(Review.class);
                     when(saved.getId()).thenReturn(12L);
@@ -327,8 +374,13 @@ class DraftServiceTest {
                 ReviewStatus.DRAFT
         );
 
-        assertEquals(12L, draftService.create(7L, request));
-        verify(emotionService).resolve(List.of(1L, 2L));
+        assertEquals(
+                12L,
+                draftService.create(7L, request)
+        );
+
+        verify(emotionService)
+                .resolve(List.of(1L, 2L));
     }
 
     @Test
@@ -341,7 +393,11 @@ class DraftServiceTest {
         when(reviewRepository.save(any(Review.class)))
                 .thenAnswer(invocation -> {
                     Review draft = invocation.getArgument(0);
-                    assertEquals((short) 9, draft.getRating());
+
+                    assertEquals(
+                            (short) 9,
+                            draft.getRating()
+                    );
 
                     Review saved = mock(Review.class);
                     when(saved.getId()).thenReturn(12L);
@@ -361,7 +417,10 @@ class DraftServiceTest {
                 ReviewStatus.DRAFT
         );
 
-        assertEquals(12L, draftService.create(7L, request));
+        assertEquals(
+                12L,
+                draftService.create(7L, request)
+        );
     }
 
     @Test
@@ -372,12 +431,14 @@ class DraftServiceTest {
 
         when(userRepository.findById(7L))
                 .thenReturn(Optional.of(user));
-        when(hashtagService.resolve(List.of("소설", "성장")))
-                .thenReturn(Set.of(novel, growth));
+        when(hashtagService.resolve(
+                List.of("소설", "성장")
+        )).thenReturn(Set.of(novel, growth));
 
         when(reviewRepository.save(any(Review.class)))
                 .thenAnswer(invocation -> {
                     Review draft = invocation.getArgument(0);
+
                     assertEquals(
                             Set.of(novel, growth),
                             draft.getHashtags()
@@ -401,8 +462,13 @@ class DraftServiceTest {
                 ReviewStatus.DRAFT
         );
 
-        assertEquals(12L, draftService.create(7L, request));
-        verify(hashtagService).resolve(List.of("소설", "성장"));
+        assertEquals(
+                12L,
+                draftService.create(7L, request)
+        );
+
+        verify(hashtagService)
+                .resolve(List.of("소설", "성장"));
     }
 
     @Test
@@ -429,13 +495,98 @@ class DraftServiceTest {
                 .thenReturn(saved);
         when(saved.getId()).thenReturn(12L);
 
-        assertEquals(12L, draftService.create(7L, request));
+        assertEquals(
+                12L,
+                draftService.create(7L, request)
+        );
 
         verify(imageService).attach(
                 7L,
                 saved,
                 List.of(30L, 31L),
                 31L
+        );
+    }
+
+    @Test
+    void createsDraftWithSelectedBook() {
+        User user = mock(User.class);
+        Book selectedBook = mock(Book.class);
+        Long bookId = 101L;
+
+        when(userRepository.findById(7L))
+                .thenReturn(Optional.of(user));
+
+        when(bookSelectionService.resolve(bookId))
+                .thenReturn(selectedBook);
+
+        when(reviewRepository.save(any(Review.class)))
+                .thenAnswer(invocation -> {
+                    Review draft = invocation.getArgument(0);
+
+                    assertEquals(
+                            selectedBook,
+                            draft.getBook()
+                    );
+
+                    Review saved = mock(Review.class);
+                    when(saved.getId()).thenReturn(12L);
+                    return saved;
+                });
+
+        ReviewWriteRequest request = new ReviewWriteRequest(
+                "도서를 선택한 리뷰",
+                "본문",
+                bookId,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                ReviewStatus.DRAFT
+        );
+
+        assertEquals(
+                12L,
+                draftService.create(7L, request)
+        );
+
+        verify(bookSelectionService).resolve(bookId);
+    }
+
+    @Test
+    void rejectsIsbnSelection() {
+        ReviewWriteRequest request = new ReviewWriteRequest(
+                "제목",
+                "본문",
+                null,
+                "9788954699914",
+                null,
+                null,
+                null,
+                null,
+                null,
+                ReviewStatus.DRAFT
+        );
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> draftService.create(
+                        7L,
+                        request
+                )
+        );
+
+        assertEquals(
+                ErrorCode.INVALID_INPUT,
+                exception.getErrorCode()
+        );
+
+        verifyNoInteractions(
+                userRepository,
+                reviewRepository,
+                bookSelectionService
         );
     }
 

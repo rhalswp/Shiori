@@ -3,6 +3,8 @@ package com.shiori.review.repository;
 import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -14,10 +16,7 @@ import java.util.Optional;
 public interface ReviewRepository
         extends JpaRepository<Review, Long> {
 
-    /**
-     * 삭제 처리 중 같은 리뷰가 동시에 변경되지 않도록
-     * 리뷰 행을 배타적으로 잠근다.
-     */
+    /** 삭제 중 같은 리뷰가 변경되지 않도록 잠근다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select review
@@ -28,7 +27,7 @@ public interface ReviewRepository
             @Param("reviewId") Long reviewId
     );
 
-    /** 감정 비율 계산에 사용할 발행 리뷰 수를 조회한다. */
+    /** 도서의 삭제되지 않은 발행 리뷰 수를 조회한다. */
     long countByBook_IdAndStatusAndDeletedAtIsNull(
             Long bookId,
             ReviewStatus status
@@ -49,6 +48,13 @@ public interface ReviewRepository
     List<EmotionCount> countEmotions(
             @Param("bookId") Long bookId,
             @Param("status") ReviewStatus status
+    );
+
+    /** 작성자의 삭제되지 않은 임시글을 조회한다. */
+    Page<Review> findByUser_IdAndStatusAndDeletedAtIsNull(
+            Long userId,
+            ReviewStatus status,
+            Pageable pageable
     );
 
     interface EmotionCount {
