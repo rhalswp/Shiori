@@ -16,4 +16,6 @@ public interface BookEmotionRepository
             join fetch bookEmotion.emotion
             """)
     List<BookEmotion> findAllWithEmotion();
+
+    List<BookEmotion> findByBook_Id(Long bookId);
 }
