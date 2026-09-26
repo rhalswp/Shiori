@@ -16,7 +16,34 @@ import java.util.Optional;
 public interface ReviewRepository
         extends JpaRepository<Review, Long> {
 
-    /** 삭제 중 같은 리뷰가 변경되지 않도록 잠근다. */
+    @Query("""
+            select distinct review
+            from Review review
+            join fetch review.book
+            join fetch review.user
+            left join fetch review.hashtags
+            where review.status = :status
+              and review.deletedAt is null
+            """)
+    List<Review> findSearchableReviews(
+            @Param("status") ReviewStatus status
+    );
+
+    @Query("""
+            select distinct review
+            from Review review
+            join fetch review.book
+            join fetch review.user
+            left join fetch review.hashtags
+            where review.status = :status
+              and review.deletedAt is null
+              and review.user.id = :userId
+            """)
+    List<Review> findSearchableReviewsByUserId(
+            @Param("status") ReviewStatus status,
+            @Param("userId") Long userId
+    );
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select review
@@ -27,13 +54,11 @@ public interface ReviewRepository
             @Param("reviewId") Long reviewId
     );
 
-    /** 도서의 삭제되지 않은 발행 리뷰 수를 조회한다. */
     long countByBook_IdAndStatusAndDeletedAtIsNull(
             Long bookId,
             ReviewStatus status
     );
 
-    /** 발행 리뷰에서 각 감정이 선택된 횟수를 조회한다. */
     @Query("""
             select
                 emotion.id as emotionId,
@@ -50,7 +75,6 @@ public interface ReviewRepository
             @Param("status") ReviewStatus status
     );
 
-    /** 작성자의 삭제되지 않은 임시글을 조회한다. */
     Page<Review> findByUser_IdAndStatusAndDeletedAtIsNull(
             Long userId,
             ReviewStatus status,

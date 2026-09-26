@@ -25,6 +25,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import static org.mockito.ArgumentMatchers.argThat;
 
 import java.util.List;
 import java.util.Set;
@@ -112,13 +113,14 @@ class SignupServiceTest {
 
         User userToSave = userCaptor.getValue();
 
-        ArgumentCaptor<SignupCompletedEvent> eventCaptor =
-                ArgumentCaptor.forClass(
-                        SignupCompletedEvent.class
-                );
-
-        verify(eventPublisher)
-                .publishEvent(eventCaptor.capture());
+        verify(eventPublisher).publishEvent(
+                argThat((Object event) ->
+                        event instanceof SignupCompletedEvent
+                                && EMAIL.equals(
+                                ((SignupCompletedEvent) event).email()
+                        )
+                )
+        );
 
         assertAll(
                 () -> assertEquals(42L, response.userId()),
@@ -141,10 +143,6 @@ class SignupServiceTest {
                 () -> assertEquals(
                         1,
                         userToSave.getEmotions().size()
-                ),
-                () -> assertEquals(
-                        EMAIL,
-                        eventCaptor.getValue().email()
                 )
         );
 
