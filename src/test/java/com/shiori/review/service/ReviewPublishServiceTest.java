@@ -2,6 +2,7 @@ package com.shiori.review.service;
 
 import com.shiori.book.entity.Book;
 import com.shiori.book.service.BookSelectionService;
+import com.shiori.search.event.ReviewSearchIndexChangedEvent;
 import com.shiori.emotion.entity.Emotion;
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
@@ -45,6 +47,7 @@ class ReviewPublishServiceTest {
     private ImageAttachService imageService;
     private ReviewPublishEffectsService effectsService;
     private ReviewPublishService publishService;
+    private ApplicationEventPublisher eventPublisher;
 
     @BeforeEach
     void setUp() {
@@ -63,6 +66,8 @@ class ReviewPublishServiceTest {
         effectsService =
                 mock(ReviewPublishEffectsService.class);
 
+        eventPublisher = mock(ApplicationEventPublisher.class);
+
         publishService = new ReviewPublishService(
                 userRepository,
                 reviewRepository,
@@ -70,7 +75,8 @@ class ReviewPublishServiceTest {
                 emotionService,
                 hashtagService,
                 imageService,
-                effectsService
+                effectsService,
+                eventPublisher
         );
     }
 
@@ -193,6 +199,15 @@ class ReviewPublishServiceTest {
                 review.getHashtags(),
                 review.getPublishedAt()
         );
+
+        ArgumentCaptor<ReviewSearchIndexChangedEvent> eventCaptor =
+                ArgumentCaptor.forClass(ReviewSearchIndexChangedEvent.class);
+
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+
+        assertEquals(10L, eventCaptor.getValue().reviewId());
+        assertEquals(2L, eventCaptor.getValue().bookId());
+        assertEquals(1L, eventCaptor.getValue().authorUserId());
     }
 
     @Test

@@ -116,7 +116,7 @@ class ReviewDeleteSearchIndexIntegrationTest {
                 reviewId
         );
 
-        // 발행 API가 아직 없으므로 테스트 문서만 먼저 색인한다.
+        // 삭제 전 상태를 검증하기 위해 테스트 리뷰를 먼저 색인한다.
         searchIndexService.syncReview(reviewId);
         searchIndexService.syncBook(bookId);
         searchIndexService.syncUser(userId);
