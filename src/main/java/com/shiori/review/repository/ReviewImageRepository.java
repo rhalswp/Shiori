@@ -51,4 +51,17 @@ public interface ReviewImageRepository
             @Param("imageIds") Set<Long> imageIds,
             @Param("userId") Long userId
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT image
+        FROM ReviewImage image
+        WHERE image.id = :imageId
+          AND image.user.id = :userId
+          AND image.review IS NULL
+        """)
+    Optional<ReviewImage> findForDelete(
+            @Param("imageId") Long imageId,
+            @Param("userId") Long userId
+    );
 }

@@ -156,4 +156,41 @@ class ReviewImageRepoTest {
                 )
         );
     }
+
+    @Test
+    void findsImageForDelete() {
+        String suffix = UUID.randomUUID()
+                .toString()
+                .substring(0, 8);
+
+        User user = userRepository.saveAndFlush(
+                User.createLocal(
+                        "delete-" + suffix + "@example.com",
+                        "encoded-password",
+                        "delete-" + suffix,
+                        (short) 2000,
+                        Gender.NONE,
+                        5
+                )
+        );
+
+        ReviewImage image = imageRepository.saveAndFlush(
+                ReviewImage.uploaded(
+                        user,
+                        "https://example.com/delete.jpg"
+                )
+        );
+
+        Optional<ReviewImage> found =
+                imageRepository.findForDelete(
+                        image.getId(),
+                        user.getId()
+                );
+
+        assertTrue(found.isPresent());
+        assertEquals(
+                image.getId(),
+                found.orElseThrow().getId()
+        );
+    }
 }
