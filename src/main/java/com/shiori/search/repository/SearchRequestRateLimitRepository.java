@@ -10,8 +10,11 @@ import java.util.List;
 @Repository
 public class SearchRequestRateLimitRepository {
 
-    private static final String KEY_PREFIX =
+    private static final String SUGGEST_KEY_PREFIX =
             "search:suggest:rate:";
+
+    private static final String PAGE_KEY_PREFIX =
+            "search:page:rate:";
 
     private static final int REQUEST_LIMIT = 60;
 
@@ -45,8 +48,27 @@ public class SearchRequestRateLimitRepository {
         this.redisTemplate = redisTemplate;
     }
 
+    // PR #28 추천 검색의 기존 제한을 유지한다.
     public boolean isAllowed(String clientIp) {
-        String key = KEY_PREFIX + normalizeIp(clientIp);
+        return isAllowed(
+                SUGGEST_KEY_PREFIX,
+                clientIp
+        );
+    }
+
+    // 도서 검색과 통합검색 페이지가 같은 제한을 공유한다.
+    public boolean isPageAllowed(String clientIp) {
+        return isAllowed(
+                PAGE_KEY_PREFIX,
+                clientIp
+        );
+    }
+
+    private boolean isAllowed(
+            String keyPrefix,
+            String clientIp
+    ) {
+        String key = keyPrefix + normalizeIp(clientIp);
 
         Long count = redisTemplate.execute(
                 INCREMENT_SCRIPT,
@@ -54,7 +76,8 @@ public class SearchRequestRateLimitRepository {
                 Long.toString(WINDOW.toSeconds())
         );
 
-        return count != null && count <= REQUEST_LIMIT;
+        return count != null
+                && count <= REQUEST_LIMIT;
     }
 
     private String normalizeIp(String clientIp) {

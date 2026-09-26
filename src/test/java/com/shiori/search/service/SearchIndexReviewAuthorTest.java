@@ -2,6 +2,7 @@ package com.shiori.search.service;
 
 import com.shiori.book.entity.Book;
 import com.shiori.book.repository.BookRepository;
+import com.shiori.book.repository.BookEmotionRepository;
 import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.repository.ReviewRepository;
@@ -41,6 +42,9 @@ class SearchIndexReviewAuthorTest {
     private UserRepository userRepository;
 
     @Mock
+    private BookEmotionRepository bookEmotionRepository;
+
+    @Mock
     private Review review;
 
     @Mock
@@ -57,7 +61,8 @@ class SearchIndexReviewAuthorTest {
                 operations,
                 bookRepository,
                 reviewRepository,
-                userRepository
+                userRepository,
+                bookEmotionRepository
         );
     }
 
