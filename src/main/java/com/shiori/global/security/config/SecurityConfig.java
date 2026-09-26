@@ -56,7 +56,8 @@ public class SecurityConfig {
                                 HttpMethod.GET,
                                 "/api/v1/auth/nickname/check",
                                 "/api/v1/meta/genres",
-                                "/api/v1/meta/emotions"
+                                "/api/v1/meta/emotions",
+                                "/api/v1/search/suggest"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )

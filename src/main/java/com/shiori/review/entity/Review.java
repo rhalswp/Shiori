@@ -238,6 +238,17 @@ public class Review {
         return Collections.unmodifiableSet(hashtags);
     }
 
+    /** 리뷰를 삭제 상태로 변경한다. */
+    public void delete(OffsetDateTime at) {
+        if (deletedAt != null) {
+            throw new IllegalStateException(
+                    "이미 삭제된 리뷰입니다."
+            );
+        }
+
+        deletedAt = Objects.requireNonNull(at);
+    }
+
     @PrePersist
     private void prePersist() {
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);

@@ -17,9 +17,18 @@ shiori:
     region: ${AWS_REGION:ap-northeast-2}
     bucket: ${AWS_S3_BUCKET:}
 
+search:
+  reindex-on-startup: ${SEARCH_REINDEX_ON_STARTUP:false}
+
 spring:
   application:
     name: shiori
+
+  elasticsearch:
+    uris: ${ELASTICSEARCH_URIS:http://localhost:9200}
+    username: ${ELASTICSEARCH_USERNAME:}
+    password: ${ELASTICSEARCH_PASSWORD:}
+
   servlet:
     multipart:
       max-file-size: 5MB

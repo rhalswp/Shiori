@@ -16,6 +16,7 @@ import com.shiori.notification.entity.NotificationSettings;
 import com.shiori.notification.repository.NotificationSettingsRepository;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
+import com.shiori.search.event.UserSearchIndexChangedEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -89,6 +90,10 @@ public class SignupService {
         user.selectEmotions(emotions);
 
         User savedUser = userRepository.saveAndFlush(user);
+
+        eventPublisher.publishEvent(
+                new UserSearchIndexChangedEvent(savedUser.getId())
+        );
 
         NotificationSettings settings =
                 NotificationSettings.createDefault(savedUser);

@@ -4,167 +4,205 @@ import com.shiori.book.entity.Book;
 import com.shiori.book.entity.BookEmotion;
 import com.shiori.book.entity.BookEmotionId;
 import com.shiori.book.repository.BookEmotionRepository;
+import com.shiori.book.repository.BookRepository;
 import com.shiori.emotion.entity.Emotion;
-import com.shiori.review.entity.ReviewStatus;
+import com.shiori.emotion.repository.EmotionRepository;
+import com.shiori.genre.repository.GenreRepository;
+import com.shiori.review.entity.Review;
 import com.shiori.review.repository.ReviewRepository;
+import com.shiori.user.entity.Gender;
+import com.shiori.user.entity.User;
+import com.shiori.user.repository.UserRepository;
 import jakarta.persistence.EntityManager;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
-@ExtendWith(MockitoExtension.class)
+@SpringBootTest
+@Transactional
 class BookEmotionStatsServiceTest {
 
-    private BookEmotionRepository emotionRepository;
+    @Autowired
+    private BookEmotionStatsService service;
+
+    @Autowired
+    private BookEmotionRepository emotionStatsRepository;
+
+    @Autowired
     private ReviewRepository reviewRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private BookRepository bookRepository;
+
+    @Autowired
+    private EmotionRepository emotionRepository;
+
+    @Autowired
+    private GenreRepository genreRepository;
+
+    @Autowired
     private EntityManager entityManager;
-    private BookEmotionStatsService statsService;
 
-    @BeforeEach
-    void setUp() {
-        emotionRepository =
-                mock(BookEmotionRepository.class);
-        reviewRepository =
-                mock(ReviewRepository.class);
-        entityManager =
-                mock(EntityManager.class);
+    @Test
+    void excludesDeletedReview() {
+        List<Emotion> emotions = emotionRepository
+                .findAllByOrderByDisplayOrderAsc();
 
-        statsService = new BookEmotionStatsService(
-                emotionRepository,
-                reviewRepository,
-                entityManager
+        Emotion firstEmotion = emotions.get(0);
+        Emotion secondEmotion = emotions.get(1);
+
+        Book book = createBook();
+
+        createReview(
+                createUser(),
+                book,
+                firstEmotion
+        );
+
+        Review secondReview = createReview(
+                createUser(),
+                book,
+                secondEmotion
+        );
+
+        service.refresh(book);
+        entityManager.flush();
+
+        assertScore(
+                book.getId(),
+                firstEmotion.getId(),
+                new BigDecimal("0.500"),
+                2
+        );
+
+        assertScore(
+                book.getId(),
+                secondEmotion.getId(),
+                new BigDecimal("0.500"),
+                2
+        );
+
+        secondReview.delete(
+                OffsetDateTime.now(ZoneOffset.UTC)
+        );
+
+        service.refresh(book);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertScore(
+                book.getId(),
+                firstEmotion.getId(),
+                new BigDecimal("1.000"),
+                1
+        );
+
+        assertScore(
+                book.getId(),
+                secondEmotion.getId(),
+                new BigDecimal("0.000"),
+                1
         );
     }
 
-    @Test
-    void updatesEmotionRatio() {
-        Book book = mock(Book.class);
-        BookEmotion stat = mock(BookEmotion.class);
-        BookEmotionId statId =
-                new BookEmotionId(5L, 7L);
+    private Review createReview(
+            User user,
+            Book book,
+            Emotion emotion
+    ) {
+        Review review = Review.draft(user);
 
-        ReviewRepository.EmotionCount count =
-                mock(
-                        ReviewRepository.EmotionCount.class
-                );
-
-        when(book.getId()).thenReturn(5L);
-
-        when(reviewRepository
-                .countByBook_IdAndStatusAndDeletedAtIsNull(
-                        5L,
-                        ReviewStatus.PUBLISHED
-                ))
-                .thenReturn(4L);
-
-        when(reviewRepository.countEmotions(
-                5L,
-                ReviewStatus.PUBLISHED
-        )).thenReturn(List.of(count));
-
-        when(count.getEmotionId())
-                .thenReturn(7L);
-        when(count.getSelectedCount())
-                .thenReturn(3L);
-
-        when(emotionRepository.findByBook_Id(5L))
-                .thenReturn(List.of(stat));
-        when(stat.getId()).thenReturn(statId);
-
-        statsService.refresh(book);
-
-        verify(entityManager).flush();
-
-        verify(stat).updateFromReviews(
-                3,
-                4
+        review.writeDraft(
+                book,
+                "감정 집계 리뷰",
+                "본문",
+                (short) 8,
+                Set.of(emotion),
+                Set.of(),
+                null
         );
 
-        verify(emotionRepository, never())
-                .save(any(BookEmotion.class));
+        review.publish(
+                OffsetDateTime.now(ZoneOffset.UTC)
+        );
+
+        return reviewRepository.save(review);
     }
 
-    @Test
-    void createsMissingEmotionStat() {
-        Book book = mock(Book.class);
-        Emotion emotion = mock(Emotion.class);
-
-        ReviewRepository.EmotionCount count =
-                mock(
-                        ReviewRepository.EmotionCount.class
-                );
-
-        when(book.getId()).thenReturn(5L);
-
-        when(reviewRepository
-                .countByBook_IdAndStatusAndDeletedAtIsNull(
-                        5L,
-                        ReviewStatus.PUBLISHED
-                ))
-                .thenReturn(1L);
-
-        when(reviewRepository.countEmotions(
-                5L,
-                ReviewStatus.PUBLISHED
-        )).thenReturn(List.of(count));
-
-        when(count.getEmotionId())
-                .thenReturn(7L);
-        when(count.getSelectedCount())
-                .thenReturn(1L);
-
-        when(emotionRepository.findByBook_Id(5L))
-                .thenReturn(List.of());
-
-        when(entityManager.getReference(
-                Emotion.class,
-                7L
-        )).thenReturn(emotion);
-
-        when(emotion.getId()).thenReturn(7L);
-
-        when(emotionRepository.save(
-                any(BookEmotion.class)
-        )).thenAnswer(invocation ->
-                invocation.getArgument(0)
-        );
-
-        statsService.refresh(book);
-
-        ArgumentCaptor<BookEmotion> captor =
-                ArgumentCaptor.forClass(
-                        BookEmotion.class
-                );
-
-        verify(emotionRepository).save(
-                captor.capture()
-        );
-
-        BookEmotion saved = captor.getValue();
+    private void assertScore(
+            Long bookId,
+            Long emotionId,
+            BigDecimal ratio,
+            int sample
+    ) {
+        BookEmotion score = emotionStatsRepository
+                .findById(
+                        new BookEmotionId(
+                                bookId,
+                                emotionId
+                        )
+                )
+                .orElseThrow();
 
         assertEquals(
-                new BigDecimal("1.000"),
-                saved.getReviewRatio()
+                ratio,
+                score.getReviewRatio()
         );
+
         assertEquals(
-                new BigDecimal("1.000"),
-                saved.getMergedScore()
+                sample,
+                score.getReviewSample()
         );
-        assertEquals(
-                1,
-                saved.getReviewSample()
+    }
+
+    private User createUser() {
+        String suffix = UUID.randomUUID()
+                .toString()
+                .substring(0, 8);
+
+        return userRepository.save(
+                User.createLocal(
+                        "score-" + suffix + "@example.com",
+                        "encoded-password",
+                        "score-" + suffix,
+                        (short) 2000,
+                        Gender.NONE,
+                        5
+                )
+        );
+    }
+
+    private Book createBook() {
+        String suffix = UUID.randomUUID()
+                .toString()
+                .substring(0, 8);
+
+        return bookRepository.save(
+                Book.create(
+                        "978" + suffix,
+                        "감정 점수 도서",
+                        "작가",
+                        null,
+                        null,
+                        null,
+                        null,
+                        genreRepository
+                                .findAll()
+                                .getFirst()
+                )
         );
     }
 }

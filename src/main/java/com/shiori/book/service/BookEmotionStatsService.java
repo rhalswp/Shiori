@@ -18,33 +18,28 @@ import java.util.stream.Collectors;
 @Service
 public class BookEmotionStatsService {
 
-    private final BookEmotionRepository
-            bookEmotionRepository;
-    private final ReviewRepository
-            reviewRepository;
+    private final BookEmotionRepository emotionRepository;
+    private final ReviewRepository reviewRepository;
     private final EntityManager entityManager;
 
     public BookEmotionStatsService(
-            BookEmotionRepository bookEmotionRepository,
+            BookEmotionRepository emotionRepository,
             ReviewRepository reviewRepository,
             EntityManager entityManager
     ) {
-        this.bookEmotionRepository =
-                bookEmotionRepository;
-        this.reviewRepository =
-                reviewRepository;
-        this.entityManager =
-                entityManager;
+        this.emotionRepository = emotionRepository;
+        this.reviewRepository = reviewRepository;
+        this.entityManager = entityManager;
     }
 
-    /** 발행 리뷰 전체를 기준으로 도서 감정 비율을 다시 계산한다. */
+    /** 삭제되지 않은 발행 리뷰를 기준으로 감정 점수를 다시 계산한다. */
     @Transactional
     public void refresh(Book book) {
         Objects.requireNonNull(book);
 
         entityManager.flush();
 
-        int totalReviews = Math.toIntExact(
+        int total = Math.toIntExact(
                 reviewRepository
                         .countByBook_IdAndStatusAndDeletedAtIsNull(
                                 book.getId(),
@@ -52,94 +47,66 @@ public class BookEmotionStatsService {
                         )
         );
 
-        Map<Long, Integer> selectedCounts =
-                loadSelectedCounts(book);
+        Map<Long, Integer> counts = new HashMap<>();
 
-        Map<Long, BookEmotion> stats =
-                loadExistingStats(book);
+        for (ReviewRepository.EmotionCount count
+                : reviewRepository.countEmotions(
+                book.getId(),
+                ReviewStatus.PUBLISHED
+        )) {
+            counts.put(
+                    count.getEmotionId(),
+                    Math.toIntExact(
+                            count.getPickedCount()
+                    )
+            );
+        }
 
-        createMissingStats(
-                book,
-                selectedCounts,
-                stats
-        );
+        Map<Long, BookEmotion> scores =
+                emotionRepository
+                        .findByBook_Id(book.getId())
+                        .stream()
+                        .collect(
+                                Collectors.toMap(
+                                        score -> score
+                                                .getId()
+                                                .getEmotionId(),
+                                        score -> score
+                                )
+                        );
 
-        stats.forEach(
-                (emotionId, stat) ->
-                        stat.updateFromReviews(
-                                selectedCounts.getOrDefault(
+        for (Long emotionId : counts.keySet()) {
+            scores.computeIfAbsent(
+                    emotionId,
+                    id -> createScore(
+                            book,
+                            id
+                    )
+            );
+        }
+
+        scores.forEach(
+                (emotionId, score) ->
+                        score.updateFromReviews(
+                                counts.getOrDefault(
                                         emotionId,
                                         0
                                 ),
-                                totalReviews
+                                total
                         )
         );
     }
 
-    private Map<Long, Integer> loadSelectedCounts(
-            Book book
-    ) {
-        Map<Long, Integer> counts =
-                new HashMap<>();
-
-        reviewRepository.countEmotions(
-                book.getId(),
-                ReviewStatus.PUBLISHED
-        ).forEach(count ->
-                counts.put(
-                        count.getEmotionId(),
-                        Math.toIntExact(
-                                count.getSelectedCount()
-                        )
-                )
-        );
-
-        return counts;
-    }
-
-    private Map<Long, BookEmotion> loadExistingStats(
-            Book book
-    ) {
-        return bookEmotionRepository
-                .findByBook_Id(book.getId())
-                .stream()
-                .collect(
-                        Collectors.toMap(
-                                stat -> stat.getId()
-                                        .getEmotionId(),
-                                stat -> stat
-                        )
-                );
-    }
-
-    private void createMissingStats(
-            Book book,
-            Map<Long, Integer> selectedCounts,
-            Map<Long, BookEmotion> stats
-    ) {
-        selectedCounts.keySet().forEach(
-                emotionId ->
-                        stats.computeIfAbsent(
-                                emotionId,
-                                id -> createStat(
-                                        book,
-                                        id
-                                )
-                        )
-        );
-    }
-
-    private BookEmotion createStat(
+    private BookEmotion createScore(
             Book book,
             Long emotionId
     ) {
-        Emotion emotion =
-                entityManager.getReference(
-                        Emotion.class,
-                        emotionId
-                );
+        Emotion emotion = entityManager.getReference(
+                Emotion.class,
+                emotionId
+        );
 
-        return bookEmotionRepository.save(
+        return emotionRepository.save(
                 BookEmotion.create(
                         book,
                         emotion
