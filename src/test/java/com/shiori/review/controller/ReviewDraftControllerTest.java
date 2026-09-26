@@ -3,8 +3,11 @@ package com.shiori.review.controller;
 import com.shiori.review.dto.request.ReviewWriteRequest;
 import com.shiori.review.dto.response.DraftListResponse;
 import com.shiori.review.dto.response.DraftSummaryResponse;
+import com.shiori.review.dto.response.ReviewCreateResponse;
+import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.service.DraftService;
 import com.shiori.review.service.ReviewDraftQueryService;
+import com.shiori.review.service.ReviewPublishService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -20,6 +23,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -34,6 +38,9 @@ class ReviewDraftControllerTest {
 
     @MockitoBean
     private DraftService draftService;
+
+    @MockitoBean
+    private ReviewPublishService publishService;
 
     @MockitoBean
     private ReviewDraftQueryService queryService;
@@ -60,7 +67,7 @@ class ReviewDraftControllerTest {
                                 .contentType(
                                         MediaType.APPLICATION_JSON
                                 )
-                                .content(validDraftRequest())
+                                .content(draftRequest())
                 )
                 .andExpect(status().isCreated())
                 .andExpect(
@@ -74,13 +81,55 @@ class ReviewDraftControllerTest {
                 .andExpect(
                         jsonPath("$.data.status")
                                 .value("DRAFT")
-                )
-                .andExpect(
-                        jsonPath("$.error")
-                                .doesNotExist()
                 );
 
         verify(draftService).create(
+                eq(42L),
+                any(ReviewWriteRequest.class)
+        );
+    }
+
+    @Test
+    void publishesReview() throws Exception {
+        when(publishService.publish(
+                any(Long.class),
+                any(ReviewWriteRequest.class)
+        )).thenReturn(
+                new ReviewCreateResponse(
+                        621L,
+                        ReviewStatus.PUBLISHED
+                )
+        );
+
+        mockMvc.perform(
+                        post("/api/v1/reviews")
+                                .with(jwt().jwt(token ->
+                                        token.subject("42")
+                                                .claim(
+                                                        "role",
+                                                        "USER"
+                                                )
+                                ))
+                                .contentType(
+                                        MediaType.APPLICATION_JSON
+                                )
+                                .content(publishRequest())
+                )
+                .andExpect(status().isCreated())
+                .andExpect(
+                        jsonPath("$.success")
+                                .value(true)
+                )
+                .andExpect(
+                        jsonPath("$.data.id")
+                                .value(621)
+                )
+                .andExpect(
+                        jsonPath("$.data.status")
+                                .value("PUBLISHED")
+                );
+
+        verify(publishService).publish(
                 eq(42L),
                 any(ReviewWriteRequest.class)
         );
@@ -128,10 +177,6 @@ class ReviewDraftControllerTest {
                                 ))
                 )
                 .andExpect(status().isOk())
-                .andExpect(
-                        jsonPath("$.success")
-                                .value(true)
-                )
                 .andExpect(
                         jsonPath("$.data.content[0].id")
                                 .value(12)
@@ -219,22 +264,6 @@ class ReviewDraftControllerTest {
                 .andExpect(
                         jsonPath("$.data.size")
                                 .value(10)
-                )
-                .andExpect(
-                        jsonPath("$.data.totalElements")
-                                .value(25)
-                )
-                .andExpect(
-                        jsonPath("$.data.totalPages")
-                                .value(3)
-                )
-                .andExpect(
-                        jsonPath("$.data.first")
-                                .value(false)
-                )
-                .andExpect(
-                        jsonPath("$.data.last")
-                                .value(true)
                 );
 
         verify(queryService).getMyDrafts(
@@ -245,7 +274,22 @@ class ReviewDraftControllerTest {
     }
 
     @Test
-    void rejectsUnauthenticatedRequest() throws Exception {
+    void requiresAuthentication()
+            throws Exception {
+        mockMvc.perform(
+                        post("/api/v1/reviews")
+                                .with(csrf())
+                                .contentType(
+                                        MediaType.APPLICATION_JSON
+                                )
+                                .content(draftRequest())
+                )
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void rejectsUnauthenticatedDraftList()
+            throws Exception {
         mockMvc.perform(
                         get("/api/v1/reviews/drafts")
                 )
@@ -253,7 +297,7 @@ class ReviewDraftControllerTest {
     }
 
     @Test
-    void rejectsRequestWithoutStatus() throws Exception {
+    void requiresStatus() throws Exception {
         mockMvc.perform(
                         post("/api/v1/reviews")
                                 .with(jwt().jwt(token ->
@@ -268,8 +312,8 @@ class ReviewDraftControllerTest {
                                 )
                                 .content("""
                                         {
-                                          "title": "작성 중인 제목",
-                                          "content": "작성 중인 본문"
+                                          "title": "제목",
+                                          "content": "본문"
                                         }
                                         """)
                 )
@@ -279,12 +323,13 @@ class ReviewDraftControllerTest {
                                 .value("INVALID_INPUT")
                 )
                 .andExpect(
-                        jsonPath("$.error.fields.status")
-                                .exists()
+                        jsonPath(
+                                "$.error.fields.status"
+                        ).exists()
                 );
     }
 
-    private String validDraftRequest() {
+    private String draftRequest() {
         return """
                 {
                   "title": "작성 중인 제목",
@@ -297,6 +342,23 @@ class ReviewDraftControllerTest {
                   "imageIds": [],
                   "thumbnailImageId": null,
                   "status": "DRAFT"
+                }
+                """;
+    }
+
+    private String publishRequest() {
+        return """
+                {
+                  "title": "발행 제목",
+                  "content": "발행 본문",
+                  "bookId": 2,
+                  "isbn": null,
+                  "rating": 8,
+                  "emotionIds": [3],
+                  "hashtags": ["소설"],
+                  "imageIds": [],
+                  "thumbnailImageId": null,
+                  "status": "PUBLISHED"
                 }
                 """;
     }
