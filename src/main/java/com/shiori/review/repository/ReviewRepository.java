@@ -2,6 +2,8 @@ package com.shiori.review.repository;
 
 import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -38,6 +40,13 @@ public interface ReviewRepository
     List<EmotionCount> countEmotions(
             @Param("bookId") Long bookId,
             @Param("status") ReviewStatus status
+    );
+
+    /** 작성자의 삭제되지 않은 임시글을 조회한다. */
+    Page<Review> findByUser_IdAndStatusAndDeletedAtIsNull(
+            Long userId,
+            ReviewStatus status,
+            Pageable pageable
     );
 
     interface EmotionCount {
