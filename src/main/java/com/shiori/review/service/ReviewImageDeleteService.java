@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import java.util.Objects;
 
 @Service
 public class ReviewImageDeleteService {
@@ -40,13 +41,27 @@ public class ReviewImageDeleteService {
             Long imageId
     ) {
         ReviewImage image = imageRepository.findForDelete(
-                imageId,
-                userId
+                imageId
         ).orElseThrow(
                 () -> new BusinessException(
                         ErrorCode.REVIEW_IMAGE_NOT_FOUND
                 )
         );
+
+        if (!Objects.equals(
+                image.getUser().getId(),
+                userId
+        )) {
+            throw new BusinessException(
+                    ErrorCode.FORBIDDEN
+            );
+        }
+
+        if (image.getReview() != null) {
+            throw new BusinessException(
+                    ErrorCode.REVIEW_IMAGE_NOT_FOUND
+            );
+        }
 
         String imageUrl = image.getImageUrl();
 

@@ -3,8 +3,10 @@ package com.shiori.review.service;
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
 import com.shiori.global.storage.ImageStorage;
+import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewImage;
 import com.shiori.review.repository.ReviewImageRepository;
+import com.shiori.user.entity.User;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +41,12 @@ class ReviewImageDeleteServiceTest {
     @Mock
     private ReviewImage image;
 
+    @Mock
+    private User user;
+
+    @Mock
+    private Review review;
+
     private ReviewImageDeleteService deleteService;
 
     @BeforeEach
@@ -66,15 +74,15 @@ class ReviewImageDeleteServiceTest {
         String imageUrl =
                 "https://s3.example/reviews/delete.jpg";
 
-        when(imageRepository.findForDelete(11L, 1L))
-                .thenReturn(Optional.of(image));
-        when(image.getImageUrl())
-                .thenReturn(imageUrl);
+        mockOwnedImage(imageUrl);
 
         deleteService.delete(1L, 11L);
 
         verify(imageRepository).delete(image);
-        verify(imageStorage, never()).delete(imageUrl);
+        verify(
+                imageStorage,
+                never()
+        ).delete(imageUrl);
 
         completeCommit();
 
@@ -82,8 +90,8 @@ class ReviewImageDeleteServiceTest {
     }
 
     @Test
-    void rejectsUnavailableImage() {
-        when(imageRepository.findForDelete(11L, 1L))
+    void rejectsMissingImage() {
+        when(imageRepository.findForDelete(11L))
                 .thenReturn(Optional.empty());
 
         BusinessException exception = assertThrows(
@@ -96,7 +104,62 @@ class ReviewImageDeleteServiceTest {
                 exception.getErrorCode()
         );
 
-        verify(imageRepository, never()).delete(image);
+        verify(
+                imageRepository,
+                never()
+        ).delete(image);
+    }
+
+    @Test
+    void rejectsOtherUsersImage() {
+        when(imageRepository.findForDelete(11L))
+                .thenReturn(Optional.of(image));
+        when(image.getUser())
+                .thenReturn(user);
+        when(user.getId())
+                .thenReturn(2L);
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> deleteService.delete(1L, 11L)
+        );
+
+        assertEquals(
+                ErrorCode.FORBIDDEN,
+                exception.getErrorCode()
+        );
+
+        verify(
+                imageRepository,
+                never()
+        ).delete(image);
+    }
+
+    @Test
+    void rejectsAttachedImage() {
+        when(imageRepository.findForDelete(11L))
+                .thenReturn(Optional.of(image));
+        when(image.getUser())
+                .thenReturn(user);
+        when(user.getId())
+                .thenReturn(1L);
+        when(image.getReview())
+                .thenReturn(review);
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> deleteService.delete(1L, 11L)
+        );
+
+        assertEquals(
+                ErrorCode.REVIEW_IMAGE_NOT_FOUND,
+                exception.getErrorCode()
+        );
+
+        verify(
+                imageRepository,
+                never()
+        ).delete(image);
     }
 
     @Test
@@ -104,13 +167,12 @@ class ReviewImageDeleteServiceTest {
         String imageUrl =
                 "https://s3.example/reviews/failed.jpg";
 
-        when(imageRepository.findForDelete(11L, 1L))
-                .thenReturn(Optional.of(image));
-        when(image.getImageUrl())
-                .thenReturn(imageUrl);
+        mockOwnedImage(imageUrl);
 
         IllegalStateException failure =
-                new IllegalStateException("S3 delete failed");
+                new IllegalStateException(
+                        "S3 delete failed"
+                );
 
         doThrow(failure)
                 .when(imageStorage)
@@ -123,6 +185,17 @@ class ReviewImageDeleteServiceTest {
                 imageUrl,
                 failure
         );
+    }
+
+    private void mockOwnedImage(String imageUrl) {
+        when(imageRepository.findForDelete(11L))
+                .thenReturn(Optional.of(image));
+        when(image.getUser())
+                .thenReturn(user);
+        when(user.getId())
+                .thenReturn(1L);
+        when(image.getImageUrl())
+                .thenReturn(imageUrl);
     }
 
     private void completeCommit() {

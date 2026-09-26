@@ -4,19 +4,18 @@ import com.shiori.review.entity.ReviewImage;
 import com.shiori.user.entity.Gender;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Optional;
-import java.util.UUID;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
-
-import jakarta.persistence.EntityManager;
+import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -49,17 +48,10 @@ class ReviewImageRepoTest {
 
     @Test
     void findsUnattachedImageOwnedByUser() {
-        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String suffix = suffix();
 
-        User user = userRepository.saveAndFlush(
-                User.createLocal(
-                        "image-repo-" + suffix + "@example.com",
-                        "encoded-password",
-                        "image-" + suffix,
-                        (short) 2000,
-                        Gender.NONE,
-                        5
-                )
+        User user = saveUser(
+                "image-" + suffix
         );
 
         ReviewImage image = imageRepository.saveAndFlush(
@@ -81,31 +73,29 @@ class ReviewImageRepoTest {
 
         assertAll(
                 () -> assertNotNull(saved.getId()),
-                () -> assertEquals(user.getId(), saved.getUser().getId()),
+                () -> assertEquals(
+                        user.getId(),
+                        saved.getUser().getId()
+                ),
                 () -> assertEquals(
                         "https://example.com/review-image.jpg",
                         saved.getImageUrl()
                 ),
                 () -> assertNull(saved.getReview()),
                 () -> assertFalse(saved.isThumbnail()),
-                () -> assertEquals(0, saved.getDisplayOrder())
+                () -> assertEquals(
+                        0,
+                        saved.getDisplayOrder()
+                )
         );
     }
+
     @Test
     void findsExpiredUnattachedImages() {
-        String suffix = UUID.randomUUID()
-                .toString()
-                .substring(0, 8);
+        String suffix = suffix();
 
-        User user = userRepository.saveAndFlush(
-                User.createLocal(
-                        "cleanup-" + suffix + "@example.com",
-                        "encoded-password",
-                        "cleanup-" + suffix,
-                        (short) 2000,
-                        Gender.NONE,
-                        5
-                )
+        User user = saveUser(
+                "clean-" + suffix
         );
 
         ReviewImage expired = imageRepository.saveAndFlush(
@@ -159,19 +149,10 @@ class ReviewImageRepoTest {
 
     @Test
     void findsImageForDelete() {
-        String suffix = UUID.randomUUID()
-                .toString()
-                .substring(0, 8);
+        String suffix = suffix();
 
-        User user = userRepository.saveAndFlush(
-                User.createLocal(
-                        "delete-" + suffix + "@example.com",
-                        "encoded-password",
-                        "delete-" + suffix,
-                        (short) 2000,
-                        Gender.NONE,
-                        5
-                )
+        User user = saveUser(
+                "delete-" + suffix
         );
 
         ReviewImage image = imageRepository.saveAndFlush(
@@ -183,8 +164,7 @@ class ReviewImageRepoTest {
 
         Optional<ReviewImage> found =
                 imageRepository.findForDelete(
-                        image.getId(),
-                        user.getId()
+                        image.getId()
                 );
 
         assertTrue(found.isPresent());
@@ -192,5 +172,24 @@ class ReviewImageRepoTest {
                 image.getId(),
                 found.orElseThrow().getId()
         );
+    }
+
+    private User saveUser(String nickname) {
+        return userRepository.saveAndFlush(
+                User.createLocal(
+                        nickname + "@example.com",
+                        "encoded-password",
+                        nickname,
+                        (short) 2000,
+                        Gender.NONE,
+                        5
+                )
+        );
+    }
+
+    private String suffix() {
+        return UUID.randomUUID()
+                .toString()
+                .substring(0, 8);
     }
 }

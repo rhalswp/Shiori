@@ -67,8 +67,7 @@ class ReviewImageDeleteConcurrencyTest {
                     transactionTemplate.executeWithoutResult(status -> {
                         ReviewImage image = imageRepository
                                 .findForDelete(
-                                        fixture.imageId(),
-                                        fixture.userId()
+                                        fixture.imageId()
                                 )
                                 .orElseThrow();
 
@@ -94,7 +93,9 @@ class ReviewImageDeleteConcurrencyTest {
 
                                 return imageRepository
                                         .findAvailableForUpdate(
-                                                Set.of(fixture.imageId()),
+                                                Set.of(
+                                                        fixture.imageId()
+                                                ),
                                                 fixture.userId()
                                         )
                                         .isEmpty();
@@ -113,7 +114,10 @@ class ReviewImageDeleteConcurrencyTest {
 
             releaseDelete.countDown();
 
-            deleteRequest.get(5, TimeUnit.SECONDS);
+            deleteRequest.get(
+                    5,
+                    TimeUnit.SECONDS
+            );
 
             assertTrue(
                     attachRequest.get(
@@ -136,7 +140,9 @@ class ReviewImageDeleteConcurrencyTest {
 
             User user = userRepository.save(
                     User.createLocal(
-                            "image-delete-" + suffix + "@example.com",
+                            "image-delete-"
+                                    + suffix
+                                    + "@example.com",
                             "encoded-password",
                             "delete-" + suffix,
                             (short) 2000,
@@ -153,7 +159,8 @@ class ReviewImageDeleteConcurrencyTest {
                     ReviewImage.uploaded(
                             user,
                             "https://s3.example/reviews/"
-                                    + suffix + ".jpg"
+                                    + suffix
+                                    + ".jpg"
                     )
             );
 
@@ -169,22 +176,33 @@ class ReviewImageDeleteConcurrencyTest {
 
     private void deleteFixture(Fixture fixture) {
         transactionTemplate.executeWithoutResult(status -> {
-            if (imageRepository.existsById(fixture.imageId())) {
-                imageRepository.deleteById(fixture.imageId());
+            if (imageRepository.existsById(
+                    fixture.imageId()
+            )) {
+                imageRepository.deleteById(
+                        fixture.imageId()
+                );
                 imageRepository.flush();
             }
 
-            reviewRepository.deleteById(fixture.reviewId());
+            reviewRepository.deleteById(
+                    fixture.reviewId()
+            );
             reviewRepository.flush();
 
-            userRepository.deleteById(fixture.userId());
+            userRepository.deleteById(
+                    fixture.userId()
+            );
             userRepository.flush();
         });
     }
 
     private void await(CountDownLatch latch) {
         try {
-            if (!latch.await(5, TimeUnit.SECONDS)) {
+            if (!latch.await(
+                    5,
+                    TimeUnit.SECONDS
+            )) {
                 throw new IllegalStateException(
                         "동시성 테스트 대기 시간이 초과됐습니다."
                 );
