@@ -1,14 +1,16 @@
 package com.shiori.review.repository;
 
 import com.shiori.review.entity.ImageCleanupTask;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.Optional;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 
 public interface ImageCleanupTaskRepository
         extends JpaRepository<ImageCleanupTask, Long> {
@@ -16,15 +18,26 @@ public interface ImageCleanupTaskRepository
     Optional<ImageCleanupTask> findByImageUrl(
             String imageUrl
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT task
+            FROM ImageCleanupTask task
+            WHERE task.imageUrl = :imageUrl
+            """)
+    Optional<ImageCleanupTask> findByImageUrlForUpdate(
+            @Param("imageUrl") String imageUrl
+    );
+
     @Query(
             value = """
-                SELECT *
-                FROM image_cleanup_tasks
-                WHERE next_attempt_at <= :now
-                ORDER BY next_attempt_at, id
-                LIMIT 100
-                FOR UPDATE SKIP LOCKED
-                """,
+                    SELECT *
+                    FROM image_cleanup_tasks
+                    WHERE next_attempt_at <= :now
+                    ORDER BY next_attempt_at, id
+                    LIMIT 100
+                    FOR UPDATE SKIP LOCKED
+                    """,
             nativeQuery = true
     )
     List<ImageCleanupTask> findPendingForUpdate(

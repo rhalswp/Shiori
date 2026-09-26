@@ -66,7 +66,7 @@ class BookEmotionStatsServiceTest {
 
         Book book = createBook();
 
-        Review firstReview = createReview(
+        createReview(
                 createUser(),
                 book,
                 firstEmotion

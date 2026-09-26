@@ -20,17 +20,34 @@ public class BookSelectionService {
         this.bookRepository = bookRepository;
     }
 
-    /**
-     * 내부 DB에 저장된 도서를 선택한다.
-     * 도서를 선택하지 않은 경우 null을 반환한다.
-     */
+    /** 내부 DB에 저장된 도서를 선택한다. */
     @Transactional(readOnly = true)
     public Book resolve(Long bookId) {
+        validateBookId(bookId);
+
         if (bookId == null) {
             return null;
         }
 
-        if (bookId <= 0) {
+        return bookRepository.findById(bookId)
+                .orElseThrow(this::bookNotFound);
+    }
+
+    /** 리뷰 발행 통계 계산이 끝날 때까지 도서 행을 잠근다. */
+    @Transactional
+    public Book resolveForUpdate(Long bookId) {
+        validateBookId(bookId);
+
+        if (bookId == null) {
+            return null;
+        }
+
+        return bookRepository.findForUpdate(bookId)
+                .orElseThrow(this::bookNotFound);
+    }
+
+    private void validateBookId(Long bookId) {
+        if (bookId != null && bookId <= 0) {
             throw new BusinessException(
                     ErrorCode.INVALID_INPUT,
                     Map.of(
@@ -39,12 +56,11 @@ public class BookSelectionService {
                     )
             );
         }
+    }
 
-        return bookRepository.findById(bookId)
-                .orElseThrow(
-                        () -> new BusinessException(
-                                ErrorCode.BOOK_NOT_FOUND
-                        )
-                );
+    private BusinessException bookNotFound() {
+        return new BusinessException(
+                ErrorCode.BOOK_NOT_FOUND
+        );
     }
 }

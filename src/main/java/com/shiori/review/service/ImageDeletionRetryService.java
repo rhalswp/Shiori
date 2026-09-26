@@ -6,6 +6,7 @@ import com.shiori.review.repository.ImageCleanupTaskRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
@@ -34,6 +35,20 @@ public class ImageDeletionRetryService {
         this.imageStorage = imageStorage;
     }
 
+    @Transactional(
+            propagation = Propagation.REQUIRES_NEW
+    )
+    public void retryNow(String imageUrl) {
+        taskRepository.findByImageUrlForUpdate(
+                imageUrl
+        ).ifPresent(task ->
+                deleteTask(
+                        task,
+                        OffsetDateTime.now(ZoneOffset.UTC)
+                )
+        );
+    }
+
     @Transactional
     public int retryFailedDeletions() {
         OffsetDateTime now =
@@ -45,20 +60,30 @@ public class ImageDeletionRetryService {
         int deletedCount = 0;
 
         for (ImageCleanupTask task : tasks) {
-            try {
-                imageStorage.delete(task.getImageUrl());
-                taskRepository.delete(task);
+            if (deleteTask(task, now)) {
                 deletedCount++;
-            } catch (RuntimeException exception) {
-                reschedule(
-                        task,
-                        exception,
-                        now
-                );
             }
         }
 
         return deletedCount;
+    }
+
+    private boolean deleteTask(
+            ImageCleanupTask task,
+            OffsetDateTime now
+    ) {
+        try {
+            imageStorage.delete(task.getImageUrl());
+            taskRepository.delete(task);
+            return true;
+        } catch (RuntimeException exception) {
+            reschedule(
+                    task,
+                    exception,
+                    now
+            );
+            return false;
+        }
     }
 
     private void reschedule(

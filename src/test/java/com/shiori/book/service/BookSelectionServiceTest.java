@@ -78,4 +78,16 @@ class BookSelectionServiceTest {
                 exception.getErrorCode()
         );
     }
+    @Test
+    void locksSavedBook() {
+        Book book = mock(Book.class);
+
+        when(bookRepository.findForUpdate(101L))
+                .thenReturn(Optional.of(book));
+
+        Book result =
+                service.resolveForUpdate(101L);
+
+        assertSame(book, result);
+    }
 }
