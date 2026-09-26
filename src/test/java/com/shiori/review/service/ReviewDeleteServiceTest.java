@@ -1,6 +1,7 @@
 package com.shiori.review.service;
 
 import com.shiori.book.entity.Book;
+import com.shiori.search.event.ReviewSearchIndexChangedEvent;
 import com.shiori.book.repository.BookStatsRepository;
 import com.shiori.book.service.BookEmotionStatsService;
 import com.shiori.global.exception.BusinessException;
@@ -27,6 +28,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import org.springframework.context.ApplicationEventPublisher;
+
 class ReviewDeleteServiceTest {
 
     private ReviewRepository reviewRepository;
@@ -34,6 +37,7 @@ class ReviewDeleteServiceTest {
     private HashtagStatsRepository hashtagStatsRepository;
     private BookEmotionStatsService emotionStatsService;
     private ReviewDeleteService service;
+    private ApplicationEventPublisher eventPublisher;
 
     @BeforeEach
     void setUp() {
@@ -49,12 +53,16 @@ class ReviewDeleteServiceTest {
         emotionStatsService =
                 mock(BookEmotionStatsService.class);
 
+        eventPublisher = mock(ApplicationEventPublisher.class);
+
         service = new ReviewDeleteService(
                 reviewRepository,
                 bookStatsRepository,
                 hashtagStatsRepository,
-                emotionStatsService
+                emotionStatsService,
+                eventPublisher
         );
+
     }
 
     @Test
@@ -80,7 +88,8 @@ class ReviewDeleteServiceTest {
         verifyNoInteractions(
                 bookStatsRepository,
                 hashtagStatsRepository,
-                emotionStatsService
+                emotionStatsService,
+                eventPublisher
         );
     }
 
@@ -136,8 +145,9 @@ class ReviewDeleteServiceTest {
                         Set.of(30L)
                 );
 
-        verify(emotionStatsService)
-                .refresh(book);
+        verify(eventPublisher).publishEvent(
+                new ReviewSearchIndexChangedEvent(12L, 20L, 7L)
+        );
     }
 
     @Test

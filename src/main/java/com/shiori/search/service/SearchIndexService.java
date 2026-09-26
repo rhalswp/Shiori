@@ -119,6 +119,102 @@ public class SearchIndexService {
         }
     }
 
+    @Transactional(
+            readOnly = true,
+            propagation = Propagation.REQUIRES_NEW
+    )
+    public void syncReview(Long reviewId) {
+        reviewRepository.findSearchableReviewById(
+                reviewId,
+                ReviewStatus.PUBLISHED
+        ).ifPresentOrElse(
+                review -> operations.save(
+                        toReviewDocument(review)
+                ),
+                () -> operations.delete(
+                        reviewId.toString(),
+                        ReviewSearchDocument.class
+                )
+        );
+    }
+
+    @Transactional(
+            readOnly = true,
+            propagation = Propagation.REQUIRES_NEW
+    )
+    public void syncBook(Long bookId) {
+        bookRepository.findById(bookId).ifPresentOrElse(
+                book -> {
+                    List<Review> publishedReviews =
+                            reviewRepository
+                                    .findSearchableReviewsByBookId(
+                                            bookId,
+                                            ReviewStatus.PUBLISHED
+                                    );
+
+                    Map<Long, Map<String, Integer>> hashtagCounts =
+                            collectBookHashtags(publishedReviews);
+
+                    List<Long> emotionIds =
+                            bookEmotionRepository.findByBook_Id(bookId)
+                                    .stream()
+                                    .filter(bookEmotion ->
+                                            bookEmotion.getMergedScore() != null
+                                                    && bookEmotion
+                                                    .getMergedScore()
+                                                    .compareTo(
+                                                            EMOTION_FILTER_THRESHOLD
+                                                    ) >= 0
+                                    )
+                                    .map(bookEmotion ->
+                                            bookEmotion.getId()
+                                                    .getEmotionId()
+                                    )
+                                    .distinct()
+                                    .toList();
+
+                    String author = book.getAuthor();
+                    Genre genre = book.getGenre();
+
+                    operations.save(
+                            new BookSearchDocument(
+                                    book.getId(),
+                                    book.getIsbn(),
+                                    book.getTitle(),
+                                    normalize(book.getTitle()),
+                                    toInitials(book.getTitle()),
+                                    author,
+                                    author == null || author.isBlank()
+                                            ? null
+                                            : normalize(author),
+                                    author == null || author.isBlank()
+                                            ? null
+                                            : toInitials(author),
+                                    book.getPublisher(),
+                                    book.getThumbnailUrl(),
+                                    genre == null ? null : genre.getId(),
+                                    genre == null ? null : genre.getName(),
+                                    emotionIds,
+                                    book.getReviewCount(),
+                                    book.getRatingSum(),
+                                    book.getRatingCount(),
+                                    book.getWishCount(),
+                                    book.getViewCount(),
+                                    topHashtags(
+                                            hashtagCounts.get(bookId)
+                                    ),
+                                    SearchSuffixes.from(book.getTitle()),
+                                    SearchSuffixes.from(author)
+                            )
+                    );
+                },
+                () -> operations.delete(
+                        bookId.toString(),
+                        BookSearchDocument.class
+                )
+        );
+    }
+
     @Transactional(readOnly = true)
     public void reindexAll() {
         ensureIndices();
