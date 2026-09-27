@@ -1,7 +1,12 @@
 package com.shiori.main.service;
 
+import com.shiori.book.entity.Book;
+import com.shiori.main.dto.response.PopularReviewResponse;
+import com.shiori.main.dto.response.PopularReviewsResponse;
 import com.shiori.main.repository.MainPopularReviewRepository;
 import com.shiori.review.entity.Review;
+import com.shiori.review.entity.ReviewStatus;
+import com.shiori.user.entity.User;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,10 +20,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import com.shiori.book.entity.Book;
-import com.shiori.main.dto.response.PopularReviewResponse;
-import com.shiori.main.dto.response.PopularReviewsResponse;
-import com.shiori.user.entity.User;
 
 @Service
 @RequiredArgsConstructor
@@ -47,7 +48,11 @@ public class MainPopularReviewService {
                 Math.min(MAX_RESULTS, shuffled.size())
         );
 
-        Map<Long, Review> reviewsById = repository.findByIdIn(selectedIds)
+        Map<Long, Review> reviewsById = repository
+                .findByIdInAndStatusAndDeletedAtIsNull(
+                        selectedIds,
+                        ReviewStatus.PUBLISHED
+                )
                 .stream()
                 .collect(Collectors.toMap(Review::getId, Function.identity()));
 

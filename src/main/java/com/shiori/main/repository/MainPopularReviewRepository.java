@@ -1,6 +1,7 @@
 package com.shiori.main.repository;
 
 import com.shiori.review.entity.Review;
+import com.shiori.review.entity.ReviewStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
@@ -33,5 +34,8 @@ public interface MainPopularReviewRepository extends Repository<Review, Long> {
     );
 
     @EntityGraph(attributePaths = {"book", "user"})
-    List<Review> findByIdIn(Collection<Long> ids);
+    List<Review> findByIdInAndStatusAndDeletedAtIsNull(
+            Collection<Long> ids,
+            ReviewStatus status
+    );
 }

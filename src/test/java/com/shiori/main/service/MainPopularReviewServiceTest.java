@@ -1,7 +1,11 @@
 package com.shiori.main.service;
 
+import com.shiori.book.entity.Book;
+import com.shiori.main.dto.response.PopularReviewsResponse;
 import com.shiori.main.repository.MainPopularReviewRepository;
 import com.shiori.review.entity.Review;
+import com.shiori.review.entity.ReviewStatus;
+import com.shiori.user.entity.User;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -19,14 +23,12 @@ import java.util.stream.LongStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import com.shiori.book.entity.Book;
-import com.shiori.main.dto.response.PopularReviewsResponse;
-import com.shiori.user.entity.User;
 
 @ExtendWith(MockitoExtension.class)
 class MainPopularReviewServiceTest {
@@ -45,7 +47,9 @@ class MainPopularReviewServiceTest {
         when(repository.findTopCandidates(any(), any()))
                 .thenReturn(candidates);
 
-        when(repository.findByIdIn(anyCollection())).thenAnswer(invocation -> {
+        when(repository.findByIdInAndStatusAndDeletedAtIsNull(
+                anyCollection(), eq(ReviewStatus.PUBLISHED)
+        )).thenAnswer(invocation -> {
             Collection<Long> ids = invocation.getArgument(0);
             List<Review> reviews = new ArrayList<>();
 
@@ -64,7 +68,10 @@ class MainPopularReviewServiceTest {
         @SuppressWarnings("unchecked")
         ArgumentCaptor<Collection<Long>> idsCaptor =
                 ArgumentCaptor.forClass(Collection.class);
-        verify(repository).findByIdIn(idsCaptor.capture());
+        verify(repository).findByIdInAndStatusAndDeletedAtIsNull(
+                idsCaptor.capture(),
+                eq(ReviewStatus.PUBLISHED)
+        );
 
         List<Long> selectedIds = new ArrayList<>(idsCaptor.getValue());
         List<Long> resultIds = result.stream()
@@ -97,7 +104,9 @@ class MainPopularReviewServiceTest {
 
         when(repository.findTopCandidates(any(), any()))
                 .thenReturn(List.of(501L));
-        when(repository.findByIdIn(anyCollection()))
+        when(repository.findByIdInAndStatusAndDeletedAtIsNull(
+                anyCollection(), eq(ReviewStatus.PUBLISHED)
+        ))
                 .thenReturn(List.of(review));
 
         when(review.getId()).thenReturn(501L);

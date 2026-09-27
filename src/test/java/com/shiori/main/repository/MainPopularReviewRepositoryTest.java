@@ -1,5 +1,7 @@
 package com.shiori.main.repository;
 
+import com.shiori.review.entity.Review;
+import com.shiori.review.entity.ReviewStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -97,5 +99,37 @@ class MainPopularReviewRepositoryTest {
                 userId, bookId, status, likes, bookmarks, comments,
                 publishedAt, deletedAt
         );
+    }
+
+    @Test
+    void excludesReviewDeletedAfterCandidateSelection() {
+        OffsetDateTime now = OffsetDateTime.parse("2099-01-08T12:00:00Z");
+        Long userId = insertUser();
+        Long deletedId = insertReview(
+                userId, "PUBLISHED", 5, 0, 0, now.minusDays(1), null
+        );
+        Long visibleId = insertReview(
+                userId, "PUBLISHED", 4, 0, 0, now.minusDays(1), null
+        );
+
+        List<Long> candidateIds = repository.findTopCandidates(
+                now.minusDays(7), now
+        );
+        assertEquals(List.of(deletedId, visibleId), candidateIds);
+
+        jdbcTemplate.update(
+                "UPDATE reviews SET deleted_at = ? WHERE id = ?",
+                now, deletedId
+        );
+
+        List<Long> visibleIds = repository
+                .findByIdInAndStatusAndDeletedAtIsNull(
+                        candidateIds, ReviewStatus.PUBLISHED
+                )
+                .stream()
+                .map(Review::getId)
+                .toList();
+
+        assertEquals(List.of(visibleId), visibleIds);
     }
 }
