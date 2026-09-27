@@ -1,6 +1,7 @@
 package com.shiori.review.service;
 
 import com.shiori.book.entity.Book;
+import com.shiori.search.event.ReviewSearchIndexChangedEvent;
 import com.shiori.book.repository.BookStatsRepository;
 import com.shiori.book.service.BookEmotionStatsService;
 import com.shiori.global.exception.BusinessException;
@@ -10,6 +11,7 @@ import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.repository.HashtagStatsRepository;
 import com.shiori.review.repository.ReviewRepository;
+import com.shiori.search.service.SearchIndexTaskEnqueueService;
 import com.shiori.user.entity.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,6 +29,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import org.springframework.context.ApplicationEventPublisher;
+
 class ReviewDeleteServiceTest {
 
     private ReviewRepository reviewRepository;
@@ -34,6 +38,8 @@ class ReviewDeleteServiceTest {
     private HashtagStatsRepository hashtagStatsRepository;
     private BookEmotionStatsService emotionStatsService;
     private ReviewDeleteService service;
+    private ApplicationEventPublisher eventPublisher;
+    private SearchIndexTaskEnqueueService searchIndexTaskEnqueueService;
 
     @BeforeEach
     void setUp() {
@@ -49,12 +55,20 @@ class ReviewDeleteServiceTest {
         emotionStatsService =
                 mock(BookEmotionStatsService.class);
 
+        eventPublisher = mock(ApplicationEventPublisher.class);
+
+        searchIndexTaskEnqueueService =
+                mock(SearchIndexTaskEnqueueService.class);
+
         service = new ReviewDeleteService(
                 reviewRepository,
                 bookStatsRepository,
                 hashtagStatsRepository,
-                emotionStatsService
+                emotionStatsService,
+                eventPublisher,
+                searchIndexTaskEnqueueService
         );
+
     }
 
     @Test
@@ -80,7 +94,8 @@ class ReviewDeleteServiceTest {
         verifyNoInteractions(
                 bookStatsRepository,
                 hashtagStatsRepository,
-                emotionStatsService
+                emotionStatsService,
+                eventPublisher
         );
     }
 
@@ -136,8 +151,12 @@ class ReviewDeleteServiceTest {
                         Set.of(30L)
                 );
 
-        verify(emotionStatsService)
-                .refresh(book);
+        verify(eventPublisher).publishEvent(
+                new ReviewSearchIndexChangedEvent(12L, 20L, 7L)
+        );
+
+        verify(searchIndexTaskEnqueueService)
+                .enqueueReviewChange(12L, 20L, 7L);
     }
 
     @Test

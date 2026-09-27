@@ -58,7 +58,10 @@ public class SecurityConfig {
                                 "/api/v1/meta/genres",
                                 "/api/v1/meta/emotions",
                                 "/api/v1/search/suggest",
-                                "/api/v1/main/best-books"
+                                "/api/v1/search",
+                                "/api/v1/books",
+                                "/api/v1/main/best-books",
+                                "/api/v1/main/popular-reviews"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
