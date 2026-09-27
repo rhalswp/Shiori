@@ -11,6 +11,7 @@ import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.repository.HashtagStatsRepository;
 import com.shiori.review.repository.ReviewRepository;
+import com.shiori.search.service.SearchIndexTaskEnqueueService;
 import com.shiori.user.entity.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,7 @@ class ReviewDeleteServiceTest {
     private BookEmotionStatsService emotionStatsService;
     private ReviewDeleteService service;
     private ApplicationEventPublisher eventPublisher;
+    private SearchIndexTaskEnqueueService searchIndexTaskEnqueueService;
 
     @BeforeEach
     void setUp() {
@@ -55,12 +57,16 @@ class ReviewDeleteServiceTest {
 
         eventPublisher = mock(ApplicationEventPublisher.class);
 
+        searchIndexTaskEnqueueService =
+                mock(SearchIndexTaskEnqueueService.class);
+
         service = new ReviewDeleteService(
                 reviewRepository,
                 bookStatsRepository,
                 hashtagStatsRepository,
                 emotionStatsService,
-                eventPublisher
+                eventPublisher,
+                searchIndexTaskEnqueueService
         );
 
     }
@@ -148,6 +154,9 @@ class ReviewDeleteServiceTest {
         verify(eventPublisher).publishEvent(
                 new ReviewSearchIndexChangedEvent(12L, 20L, 7L)
         );
+
+        verify(searchIndexTaskEnqueueService)
+                .enqueueReviewChange(12L, 20L, 7L);
     }
 
     @Test

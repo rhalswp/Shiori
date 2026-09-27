@@ -4,6 +4,7 @@ import com.shiori.book.entity.Book;
 import com.shiori.book.repository.BookStatsRepository;
 import com.shiori.book.service.BookEmotionStatsService;
 import com.shiori.search.event.ReviewSearchIndexChangedEvent;
+import com.shiori.search.service.SearchIndexTaskEnqueueService;
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
 import com.shiori.review.entity.Review;
@@ -27,19 +28,22 @@ public class ReviewDeleteService {
     private final BookStatsRepository bookStatsRepository;
     private final HashtagStatsRepository hashtagStatsRepository;
     private final BookEmotionStatsService emotionStatsService;
+    private final SearchIndexTaskEnqueueService searchIndexTaskEnqueueService;
 
     public ReviewDeleteService(
             ReviewRepository reviewRepository,
             BookStatsRepository bookStatsRepository,
             HashtagStatsRepository hashtagStatsRepository,
             BookEmotionStatsService emotionStatsService,
-            ApplicationEventPublisher eventPublisher
+            ApplicationEventPublisher eventPublisher,
+            SearchIndexTaskEnqueueService searchIndexTaskEnqueueService
     ) {
         this.reviewRepository = reviewRepository;
         this.bookStatsRepository = bookStatsRepository;
         this.hashtagStatsRepository = hashtagStatsRepository;
         this.emotionStatsService = emotionStatsService;
         this.eventPublisher = eventPublisher;
+        this.searchIndexTaskEnqueueService = searchIndexTaskEnqueueService;
     }
 
     /** 작성자 본인의 리뷰를 삭제한다. */
@@ -67,6 +71,12 @@ public class ReviewDeleteService {
 
         deletePublished(review);
 
+        searchIndexTaskEnqueueService.enqueueReviewChange(
+                reviewId,
+                review.getBook().getId(),
+                userId
+        );
+
         eventPublisher.publishEvent(
                 new ReviewSearchIndexChangedEvent(
                         reviewId,
@@ -74,6 +84,7 @@ public class ReviewDeleteService {
                         userId
                 )
         );
+
     }
 
     private Review findReview(Long reviewId) {

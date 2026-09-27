@@ -3,6 +3,7 @@ package com.shiori.review.service;
 import com.shiori.book.entity.Book;
 import com.shiori.book.service.BookSelectionService;
 import com.shiori.search.event.ReviewSearchIndexChangedEvent;
+import com.shiori.search.service.SearchIndexTaskEnqueueService;
 import com.shiori.emotion.entity.Emotion;
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
@@ -48,6 +49,7 @@ class ReviewPublishServiceTest {
     private ReviewPublishEffectsService effectsService;
     private ReviewPublishService publishService;
     private ApplicationEventPublisher eventPublisher;
+    private SearchIndexTaskEnqueueService searchIndexTaskEnqueueService;
 
     @BeforeEach
     void setUp() {
@@ -68,6 +70,9 @@ class ReviewPublishServiceTest {
 
         eventPublisher = mock(ApplicationEventPublisher.class);
 
+        searchIndexTaskEnqueueService =
+                mock(SearchIndexTaskEnqueueService.class);
+
         publishService = new ReviewPublishService(
                 userRepository,
                 reviewRepository,
@@ -76,7 +81,8 @@ class ReviewPublishServiceTest {
                 hashtagService,
                 imageService,
                 effectsService,
-                eventPublisher
+                eventPublisher,
+                searchIndexTaskEnqueueService
         );
     }
 
@@ -199,6 +205,9 @@ class ReviewPublishServiceTest {
                 review.getHashtags(),
                 review.getPublishedAt()
         );
+
+        verify(searchIndexTaskEnqueueService)
+                .enqueueReviewChange(10L, 2L, 1L);
 
         ArgumentCaptor<ReviewSearchIndexChangedEvent> eventCaptor =
                 ArgumentCaptor.forClass(ReviewSearchIndexChangedEvent.class);

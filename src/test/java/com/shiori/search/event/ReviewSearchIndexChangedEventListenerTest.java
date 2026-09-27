@@ -1,6 +1,7 @@
 package com.shiori.search.event;
 
-import com.shiori.search.service.SearchIndexService;
+import com.shiori.search.entity.SearchDocumentType;
+import com.shiori.search.service.SearchIndexTaskProcessor;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -10,6 +11,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -24,10 +26,10 @@ class ReviewSearchIndexChangedEventListenerTest {
     private PlatformTransactionManager transactionManager;
 
     @MockitoBean
-    private SearchIndexService searchIndexService;
+    private SearchIndexTaskProcessor processor;
 
     @Test
-    void synchronizesOnlyAfterCommit() {
+    void processesOnlyAfterCommit() {
         TransactionTemplate transaction =
                 new TransactionTemplate(transactionManager);
 
@@ -36,32 +38,30 @@ class ReviewSearchIndexChangedEventListenerTest {
                     new ReviewSearchIndexChangedEvent(12L, 20L, 7L)
             );
 
-            verify(searchIndexService, never()).syncReview(anyLong());
-            verify(searchIndexService, never()).syncBook(anyLong());
-            verify(searchIndexService, never()).syncUser(anyLong());
+            verify(processor, never()).processNow(any(), anyLong());
         });
 
-        verify(searchIndexService).syncReview(12L);
-        verify(searchIndexService).syncBook(20L);
-        verify(searchIndexService).syncUser(7L);
+        verify(processor).processNow(SearchDocumentType.REVIEW, 12L);
+        verify(processor).processNow(SearchDocumentType.BOOK, 20L);
+        verify(processor).processNow(SearchDocumentType.USER, 7L);
     }
 
     @Test
-    void doesNotSynchronizeAfterRollback() {
+    void doesNotProcessAfterRollback() {
         TransactionTemplate transaction =
                 new TransactionTemplate(transactionManager);
 
         assertThrows(RuntimeException.class, () ->
                 transaction.executeWithoutResult(status -> {
                     eventPublisher.publishEvent(
-                            new ReviewSearchIndexChangedEvent(12L, 20L, 7L)
+                            new ReviewSearchIndexChangedEvent(
+                                    12L, 20L, 7L
+                            )
                     );
                     throw new RuntimeException("rollback");
                 })
         );
 
-        verify(searchIndexService, never()).syncReview(anyLong());
-        verify(searchIndexService, never()).syncBook(anyLong());
-        verify(searchIndexService, never()).syncUser(anyLong());
+        verify(processor, never()).processNow(any(), anyLong());
     }
 }
