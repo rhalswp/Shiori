@@ -64,6 +64,10 @@ public enum ErrorCode {
             HttpStatus.NOT_FOUND,
             "리뷰를 찾을 수 없습니다."
     ),
+    REVIEW_IMAGE_NOT_FOUND(
+            HttpStatus.NOT_FOUND,
+            "삭제할 리뷰 이미지를 찾을 수 없습니다."
+    ),
     BOOK_NOT_FOUND(
             HttpStatus.NOT_FOUND,
             "도서를 찾을 수 없습니다."
@@ -71,6 +75,10 @@ public enum ErrorCode {
     RESOURCE_DELETED(
             HttpStatus.GONE,
             "접근할 수 없는 리소스입니다."
+    ),
+    DUPLICATE_REVIEW(
+            HttpStatus.CONFLICT,
+            "이미 해당 도서에 작성한 리뷰가 있습니다."
     ),
     TOO_MANY_REQUESTS(
             HttpStatus.TOO_MANY_REQUESTS,

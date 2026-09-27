@@ -25,6 +25,24 @@ public interface BookStatsRepository
             @Param("rating") short rating
     );
 
+    /** 발행 리뷰 통계를 음수가 되지 않도록 원자적으로 감소시킨다. */
+    @Modifying(flushAutomatically = true)
+    @Transactional
+    @Query("""
+        update Book book
+        set book.reviewCount = book.reviewCount - 1,
+            book.ratingCount = book.ratingCount - 1,
+            book.ratingSum = book.ratingSum - :rating
+        where book.id = :bookId
+          and book.reviewCount > 0
+          and book.ratingCount > 0
+          and book.ratingSum >= :rating
+        """)
+    int decrementPublishedReviewStats(
+            @Param("bookId") Long bookId,
+            @Param("rating") short rating
+    );
+
     /** 읽은 사용자 수를 DB에서 원자적으로 증가시킨다. */
     @Modifying(flushAutomatically = true)
     @Transactional

@@ -17,6 +17,13 @@ import java.util.Optional;
 public interface ReviewRepository
         extends JpaRepository<Review, Long> {
 
+    /** 사용자가 같은 도서에 작성한 공개 리뷰가 있는지 확인한다. */
+    boolean existsByUser_IdAndBook_IdAndStatusAndDeletedAtIsNull(
+            Long userId,
+            Long bookId,
+            ReviewStatus status
+    );
+
     @Query("""
             select distinct review
             from Review review
@@ -45,12 +52,6 @@ public interface ReviewRepository
             @Param("userId") Long userId
     );
 
-    Page<Review> findByUser_IdAndStatusAndDeletedAtIsNull(
-            Long userId,
-            ReviewStatus status,
-            Pageable pageable
-    );
-
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select review
@@ -59,6 +60,35 @@ public interface ReviewRepository
             """)
     Optional<Review> findByIdForUpdate(
             @Param("reviewId") Long reviewId
+    );
+
+    /** 삭제되지 않은 공개 리뷰 수를 조회한다. */
+    long countByBook_IdAndStatusAndDeletedAtIsNull(
+            Long bookId,
+            ReviewStatus status
+    );
+
+    /** 삭제되지 않은 공개 리뷰에서 감정별 선택 횟수를 조회한다. */
+    @Query("""
+            select
+                emotion.id as emotionId,
+                count(review.id) as pickedCount
+            from Review review
+            join review.emotions emotion
+            where review.book.id = :bookId
+              and review.status = :status
+              and review.deletedAt is null
+            group by emotion.id
+            """)
+    List<EmotionCount> countEmotions(
+            @Param("bookId") Long bookId,
+            @Param("status") ReviewStatus status
+    );
+
+    Page<Review> findByUser_IdAndStatusAndDeletedAtIsNull(
+            Long userId,
+            ReviewStatus status,
+            Pageable pageable
     );
 
     @Modifying
@@ -90,4 +120,11 @@ public interface ReviewRepository
     Optional<Integer> findBookmarkCount(
             @Param("reviewId") Long reviewId
     );
+
+    interface EmotionCount {
+
+        Long getEmotionId();
+
+        long getPickedCount();
+    }
 }

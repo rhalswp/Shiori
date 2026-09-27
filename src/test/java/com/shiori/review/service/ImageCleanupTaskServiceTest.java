@@ -25,6 +25,19 @@ class ImageCleanupTaskServiceTest {
     }
 
     @Test
+    void recordsPendingDeletion() {
+        String imageUrl =
+                "https://example.com/reviews/pending.jpg";
+
+        taskService.enqueuePending(imageUrl);
+
+        verify(taskRepository).enqueue(
+                imageUrl,
+                "Pending image deletion"
+        );
+    }
+
+    @Test
     void recordsFailedCleanup() {
         String imageUrl =
                 "https://example.com/reviews/orphan.jpg";

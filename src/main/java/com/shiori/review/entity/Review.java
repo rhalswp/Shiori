@@ -169,6 +169,18 @@ public class Review {
         this.hashtags.clear();
         this.hashtags.addAll(newHashtags);
     }
+    /** 임시글의 미리보기 이미지를 변경한다. */
+    public void changeDraftThumbnail(
+            String thumbnailUrl
+    ) {
+        if (status != ReviewStatus.DRAFT) {
+            throw new IllegalStateException(
+                    "발행된 리뷰의 대표 이미지는 임시글 기능으로 변경할 수 없습니다."
+            );
+        }
+
+        this.thumbnailUrl = thumbnailUrl;
+    }
     /** 임시저장 상태에서만 리뷰 내용을 변경한다. */
     public void writeDraft(
             Book book,
@@ -224,6 +236,17 @@ public class Review {
 
     public Set<Hashtag> getHashtags() {
         return Collections.unmodifiableSet(hashtags);
+    }
+
+    /** 리뷰를 삭제 상태로 변경한다. */
+    public void delete(OffsetDateTime at) {
+        if (deletedAt != null) {
+            throw new IllegalStateException(
+                    "이미 삭제된 리뷰입니다."
+            );
+        }
+
+        deletedAt = Objects.requireNonNull(at);
     }
 
     @PrePersist

@@ -141,4 +141,91 @@ class HashtagStatsRepositoryTest {
             executor.shutdownNow();
         }
     }
+
+    @Test
+    void decrementsUsageCountOnce()
+            throws Exception {
+        jdbcTemplate.update(
+                """
+                UPDATE hashtags
+                SET usage_count = 1
+                WHERE id = ?
+                """,
+                hashtagId
+        );
+
+        ExecutorService executor =
+                Executors.newFixedThreadPool(2);
+
+        CountDownLatch ready =
+                new CountDownLatch(2);
+
+        CountDownLatch start =
+                new CountDownLatch(1);
+
+        try {
+            List<Future<Integer>> futures =
+                    new ArrayList<>();
+
+            for (int index = 0; index < 2; index++) {
+                futures.add(
+                        executor.submit(() -> {
+                            ready.countDown();
+                            start.await();
+
+                            return hashtagStatsRepository
+                                    .decrementUsageCounts(
+                                            Set.of(hashtagId)
+                                    );
+                        })
+                );
+            }
+
+            assertTrue(
+                    ready.await(
+                            2,
+                            TimeUnit.SECONDS
+                    )
+            );
+
+            start.countDown();
+
+            int updated = 0;
+
+            int updatedCount = 0;
+
+            for (Future<Integer> future : futures) {
+                updatedCount += future.get(
+                        10,
+                        TimeUnit.SECONDS
+                );
+            }
+
+            int totalUpdated = updatedCount;
+
+            Integer usageCount =
+                    jdbcTemplate.queryForObject(
+                            """
+                            SELECT usage_count
+                            FROM hashtags
+                            WHERE id = ?
+                            """,
+                            Integer.class,
+                            hashtagId
+                    );
+
+            assertAll(
+                    () -> assertEquals(
+                            1,
+                            totalUpdated
+                    ),
+                    () -> assertEquals(
+                            0,
+                            usageCount
+                    )
+            );
+        } finally {
+            executor.shutdownNow();
+        }
+    }
 }
