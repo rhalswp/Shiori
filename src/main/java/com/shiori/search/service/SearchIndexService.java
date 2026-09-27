@@ -1,7 +1,10 @@
 package com.shiori.search.service;
 
 import com.shiori.book.entity.Book;
+import com.shiori.book.entity.BookEmotion;
+import com.shiori.book.repository.BookEmotionRepository;
 import com.shiori.book.repository.BookRepository;
+import com.shiori.genre.entity.Genre;
 import com.shiori.review.entity.Hashtag;
 import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
@@ -17,12 +20,14 @@ import org.springframework.data.elasticsearch.core.SearchHitsIterator;
 import org.springframework.data.elasticsearch.core.document.Document;
 import org.springframework.data.elasticsearch.core.query.Query;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -35,21 +40,27 @@ public class SearchIndexService {
     private static final String KOREAN_INITIALS =
             "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
 
+    private static final BigDecimal EMOTION_FILTER_THRESHOLD =
+            BigDecimal.valueOf(0.3);
+
     private final ElasticsearchOperations operations;
     private final BookRepository bookRepository;
     private final ReviewRepository reviewRepository;
     private final UserRepository userRepository;
+    private final BookEmotionRepository bookEmotionRepository;
 
     public SearchIndexService(
             ElasticsearchOperations operations,
             BookRepository bookRepository,
             ReviewRepository reviewRepository,
-            UserRepository userRepository
+            UserRepository userRepository,
+            BookEmotionRepository bookEmotionRepository
     ) {
         this.operations = operations;
         this.bookRepository = bookRepository;
         this.reviewRepository = reviewRepository;
         this.userRepository = userRepository;
+        this.bookEmotionRepository = bookEmotionRepository;
     }
 
     public boolean ensureIndices() {
@@ -67,7 +78,24 @@ public class SearchIndexService {
     public void syncUser(Long userId) {
         userRepository.findByIdAndDeletedAtIsNull(userId)
                 .ifPresentOrElse(
-                        user -> operations.save(toUserDocument(user)),
+                        user -> {
+                            int reviewViewCount =
+                                    reviewRepository
+                                            .findSearchableReviewsByUserId(
+                                                    ReviewStatus.PUBLISHED,
+                                                    userId
+                                            )
+                                            .stream()
+                                            .mapToInt(Review::getViewCount)
+                                            .sum();
+
+                            operations.save(
+                                    toUserDocument(
+                                            user,
+                                            reviewViewCount
+                                    )
+                            );
+                        },
                         () -> operations.delete(
                                 userId.toString(),
                                 UserSearchDocument.class
@@ -91,6 +119,102 @@ public class SearchIndexService {
         }
     }
 
+    @Transactional(
+            readOnly = true,
+            propagation = Propagation.REQUIRES_NEW
+    )
+    public void syncReview(Long reviewId) {
+        reviewRepository.findSearchableReviewById(
+                reviewId,
+                ReviewStatus.PUBLISHED
+        ).ifPresentOrElse(
+                review -> operations.save(
+                        toReviewDocument(review)
+                ),
+                () -> operations.delete(
+                        reviewId.toString(),
+                        ReviewSearchDocument.class
+                )
+        );
+    }
+
+    @Transactional(
+            readOnly = true,
+            propagation = Propagation.REQUIRES_NEW
+    )
+    public void syncBook(Long bookId) {
+        bookRepository.findById(bookId).ifPresentOrElse(
+                book -> {
+                    List<Review> publishedReviews =
+                            reviewRepository
+                                    .findSearchableReviewsByBookId(
+                                            bookId,
+                                            ReviewStatus.PUBLISHED
+                                    );
+
+                    Map<Long, Map<String, Integer>> hashtagCounts =
+                            collectBookHashtags(publishedReviews);
+
+                    List<Long> emotionIds =
+                            bookEmotionRepository.findByBook_Id(bookId)
+                                    .stream()
+                                    .filter(bookEmotion ->
+                                            bookEmotion.getMergedScore() != null
+                                                    && bookEmotion
+                                                    .getMergedScore()
+                                                    .compareTo(
+                                                            EMOTION_FILTER_THRESHOLD
+                                                    ) >= 0
+                                    )
+                                    .map(bookEmotion ->
+                                            bookEmotion.getId()
+                                                    .getEmotionId()
+                                    )
+                                    .distinct()
+                                    .toList();
+
+                    String author = book.getAuthor();
+                    Genre genre = book.getGenre();
+
+                    operations.save(
+                            new BookSearchDocument(
+                                    book.getId(),
+                                    book.getIsbn(),
+                                    book.getTitle(),
+                                    normalize(book.getTitle()),
+                                    toInitials(book.getTitle()),
+                                    author,
+                                    author == null || author.isBlank()
+                                            ? null
+                                            : normalize(author),
+                                    author == null || author.isBlank()
+                                            ? null
+                                            : toInitials(author),
+                                    book.getPublisher(),
+                                    book.getThumbnailUrl(),
+                                    genre == null ? null : genre.getId(),
+                                    genre == null ? null : genre.getName(),
+                                    emotionIds,
+                                    book.getReviewCount(),
+                                    book.getRatingSum(),
+                                    book.getRatingCount(),
+                                    book.getWishCount(),
+                                    book.getViewCount(),
+                                    topHashtags(
+                                            hashtagCounts.get(bookId)
+                                    ),
+                                    SearchSuffixes.from(book.getTitle()),
+                                    SearchSuffixes.from(author)
+                            )
+                    );
+                },
+                () -> operations.delete(
+                        bookId.toString(),
+                        BookSearchDocument.class
+                )
+        );
+    }
+
     @Transactional(readOnly = true)
     public void reindexAll() {
         ensureIndices();
@@ -105,20 +229,48 @@ public class SearchIndexService {
         Map<Long, Map<String, Integer>> bookHashtagCounts =
                 collectBookHashtags(publishedReviews);
 
+        Map<Long, List<Long>> bookEmotionIds =
+                collectSearchableEmotionIds();
+
+        Map<Long, Integer> userReviewViewCounts =
+                collectUserReviewViewCounts(publishedReviews);
+
         for (Book book : books) {
+            String author = book.getAuthor();
+            Genre genre = book.getGenre();
+
             operations.save(
                     new BookSearchDocument(
                             book.getId(),
+                            book.getIsbn(),
                             book.getTitle(),
                             normalize(book.getTitle()),
                             toInitials(book.getTitle()),
-                            book.getAuthor(),
+                            author,
+                            author == null || author.isBlank()
+                                    ? null
+                                    : normalize(author),
+                            author == null || author.isBlank()
+                                    ? null
+                                    : toInitials(author),
                             book.getPublisher(),
                             book.getThumbnailUrl(),
+                            genre == null ? null : genre.getId(),
+                            genre == null ? null : genre.getName(),
+                            bookEmotionIds.getOrDefault(
+                                    book.getId(),
+                                    List.of()
+                            ),
+                            book.getReviewCount(),
+                            book.getRatingSum(),
+                            book.getRatingCount(),
+                            book.getWishCount(),
+                            book.getViewCount(),
                             topHashtags(
                                     bookHashtagCounts.get(book.getId())
                             ),
-                            SearchSuffixes.from(book.getTitle())
+                            SearchSuffixes.from(book.getTitle()),
+                            SearchSuffixes.from(author)
                     )
             );
         }
@@ -128,7 +280,15 @@ public class SearchIndexService {
         }
 
         for (User user : activeUsers) {
-            operations.save(toUserDocument(user));
+            operations.save(
+                    toUserDocument(
+                            user,
+                            userReviewViewCounts.getOrDefault(
+                                    user.getId(),
+                                    0
+                            )
+                    )
+            );
         }
 
         deleteStaleDocuments(
@@ -172,6 +332,50 @@ public class SearchIndexService {
         }
     }
 
+    private Map<Long, Integer> collectUserReviewViewCounts(
+            List<Review> reviews
+    ) {
+        Map<Long, Integer> result = new HashMap<>();
+
+        for (Review review : reviews) {
+            if (review.getUser() == null) {
+                continue;
+            }
+
+            result.merge(
+                    review.getUser().getId(),
+                    review.getViewCount(),
+                    Integer::sum
+            );
+        }
+
+        return result;
+    }
+
+    private Map<Long, List<Long>> collectSearchableEmotionIds() {
+        Map<Long, Set<Long>> grouped = new HashMap<>();
+
+        for (BookEmotion bookEmotion :
+                bookEmotionRepository.findAllWithEmotion()) {
+            if (bookEmotion.getMergedScore() == null
+                    || bookEmotion.getMergedScore()
+                    .compareTo(EMOTION_FILTER_THRESHOLD) < 0) {
+                continue;
+            }
+
+            grouped.computeIfAbsent(
+                    bookEmotion.getId().getBookId(),
+                    ignored -> new LinkedHashSet<>()
+            ).add(bookEmotion.getId().getEmotionId());
+        }
+
+        Map<Long, List<Long>> result = new HashMap<>();
+        grouped.forEach((bookId, emotionIds) ->
+                result.put(bookId, List.copyOf(emotionIds))
+        );
+        return result;
+    }
+
     private Map<Long, Map<String, Integer>> collectBookHashtags(
             List<Review> reviews
     ) {
@@ -205,9 +409,17 @@ public class SearchIndexService {
     private ReviewSearchDocument toReviewDocument(Review review) {
         Book book = review.getBook();
         User user = review.getUser();
+
         String authorNickname = user.getDeletedAt() == null
                 ? user.getNickname()
                 : "탈퇴한 사용자";
+
+        List<Long> emotionIds = review.getEmotions() == null
+                ? List.of()
+                : review.getEmotions()
+                  .stream()
+                  .map(emotion -> emotion.getId())
+                  .toList();
 
         return new ReviewSearchDocument(
                 review.getId(),
@@ -232,7 +444,14 @@ public class SearchIndexService {
                         .sorted()
                         .limit(5)
                         .toList(),
-                SearchSuffixes.from(review.getTitle())
+                SearchSuffixes.from(review.getTitle()),
+                book.getGenre() == null
+                        ? null
+                        : book.getGenre().getId(),
+                emotionIds,
+                review.getPublishedAt(),
+                review.getLikeCount(),
+                review.getViewCount()
         );
     }
 
@@ -263,26 +482,119 @@ public class SearchIndexService {
                 operations.indexOps(documentType);
 
         if (!indexOperations.exists()) {
-            return indexOperations.createWithMapping();
+            if (!indexOperations.createWithMapping()) {
+                throw new IllegalStateException(
+                        "Failed to create search index: "
+                                + documentType.getSimpleName()
+                );
+            }
+            return true;
         }
 
         Map<String, Object> mapping = indexOperations.getMapping();
-        Object properties = mapping.get("properties");
+        Object properties = mapping == null
+                ? null
+                : mapping.get("properties");
 
-        if (properties instanceof Map<?, ?> fields
-                && fields.containsKey("searchSuffixes")) {
+        Map<?, ?> fields = properties instanceof Map<?, ?> existing
+                ? existing
+                : Map.of();
+
+        List<String> requiredFields;
+        String mappingJson;
+
+        if (documentType == BookSearchDocument.class) {
+            requiredFields = List.of(
+                    "searchSuffixes",
+                    "isbn",
+                    "authorExact",
+                    "authorInitials",
+                    "authorSearchSuffixes",
+                    "genreId",
+                    "genreName",
+                    "emotionIds",
+                    "reviewCount",
+                    "ratingSum",
+                    "ratingCount",
+                    "wishCount",
+                    "viewCount"
+            );
+
+            mappingJson = """
+                {
+                  "properties": {
+                    "searchSuffixes": {"type": "keyword"},
+                    "isbn": {"type": "keyword"},
+                    "authorExact": {"type": "keyword"},
+                    "authorInitials": {"type": "keyword"},
+                    "authorSearchSuffixes": {"type": "keyword"},
+                    "genreId": {"type": "long"},
+                    "genreName": {"type": "keyword"},
+                    "emotionIds": {"type": "long"},
+                    "reviewCount": {"type": "integer"},
+                    "ratingSum": {"type": "integer"},
+                    "ratingCount": {"type": "integer"},
+                    "wishCount": {"type": "integer"},
+                    "viewCount": {"type": "integer"}
+                  }
+                }
+                """;
+        } else if (documentType == ReviewSearchDocument.class) {
+            requiredFields = List.of(
+                    "searchSuffixes",
+                    "genreId",
+                    "emotionIds",
+                    "publishedAt",
+                    "likeCount",
+                    "viewCount"
+            );
+
+            mappingJson = """
+                {
+                  "properties": {
+                    "searchSuffixes": {"type": "keyword"},
+                    "genreId": {"type": "long"},
+                    "emotionIds": {"type": "long"},
+                    "publishedAt": {"type": "date"},
+                    "likeCount": {"type": "integer"},
+                    "viewCount": {"type": "integer"}
+                  }
+                }
+                """;
+        } else if (documentType == UserSearchDocument.class) {
+            requiredFields = List.of(
+                    "searchSuffixes",
+                    "followerCount",
+                    "reviewViewCount"
+            );
+
+            mappingJson = """
+                {
+                  "properties": {
+                    "searchSuffixes": {"type": "keyword"},
+                    "followerCount": {"type": "integer"},
+                    "reviewViewCount": {"type": "integer"}
+                  }
+                }
+                """;
+        } else {
+            throw new IllegalArgumentException(
+                    "Unsupported search document: "
+                            + documentType.getName()
+            );
+        }
+
+        if (requiredFields.stream().allMatch(fields::containsKey)) {
             return false;
         }
 
         boolean updated = indexOperations.putMapping(
-                Document.parse(
-                        "{\"properties\":{\"searchSuffixes\":{\"type\":\"keyword\"}}}"
-                )
+                Document.parse(mappingJson)
         );
 
         if (!updated) {
             throw new IllegalStateException(
-                    "Failed to add searchSuffixes mapping: "
+                    "Failed to update search index mapping: "
                             + documentType.getSimpleName()
             );
         }
@@ -318,14 +630,19 @@ public class SearchIndexService {
         return result.toString();
     }
 
-    private UserSearchDocument toUserDocument(User user) {
+    private UserSearchDocument toUserDocument(
+            User user,
+            int reviewViewCount
+    ) {
         return new UserSearchDocument(
                 user.getId(),
                 user.getNickname(),
                 normalize(user.getNickname()),
                 toInitials(user.getNickname()),
                 user.getProfileImageUrl(),
-                SearchSuffixes.from(user.getNickname())
+                SearchSuffixes.from(user.getNickname()),
+                user.getFollowerCount(),
+                reviewViewCount
         );
     }
 }

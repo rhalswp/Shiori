@@ -11,6 +11,9 @@ import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.repository.ReviewRepository;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
+import com.shiori.search.event.ReviewSearchIndexChangedEvent;
+import com.shiori.search.service.SearchIndexTaskEnqueueService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,6 +32,8 @@ public class ReviewPublishService {
     private final HashtagService hashtagService;
     private final ImageAttachService imageService;
     private final ReviewPublishEffectsService effectsService;
+    private final ApplicationEventPublisher eventPublisher;
+    private final SearchIndexTaskEnqueueService searchIndexTaskEnqueueService;
 
     public ReviewPublishService(
             UserRepository userRepository,
@@ -37,7 +42,9 @@ public class ReviewPublishService {
             EmotionService emotionService,
             HashtagService hashtagService,
             ImageAttachService imageService,
-            ReviewPublishEffectsService effectsService
+            ReviewPublishEffectsService effectsService,
+            ApplicationEventPublisher eventPublisher,
+            SearchIndexTaskEnqueueService searchIndexTaskEnqueueService
     ) {
         this.userRepository = userRepository;
         this.reviewRepository = reviewRepository;
@@ -46,6 +53,8 @@ public class ReviewPublishService {
         this.hashtagService = hashtagService;
         this.imageService = imageService;
         this.effectsService = effectsService;
+        this.eventPublisher = eventPublisher;
+        this.searchIndexTaskEnqueueService = searchIndexTaskEnqueueService;
     }
 
     /** 요청 내용을 새 리뷰로 바로 발행한다. */
@@ -106,6 +115,20 @@ public class ReviewPublishService {
                 saved.getRating(),
                 saved.getHashtags(),
                 publishedAt
+        );
+
+        searchIndexTaskEnqueueService.enqueueReviewChange(
+                saved.getId(),
+                book.getId(),
+                userId
+        );
+
+        eventPublisher.publishEvent(
+                new ReviewSearchIndexChangedEvent(
+                        saved.getId(),
+                        book.getId(),
+                        userId
+                )
         );
 
         return new ReviewCreateResponse(

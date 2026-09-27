@@ -2,6 +2,7 @@ package com.shiori.search.service;
 
 import com.shiori.book.entity.Book;
 import com.shiori.book.repository.BookRepository;
+import com.shiori.book.repository.BookEmotionRepository;
 import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.repository.ReviewRepository;
 import com.shiori.search.document.BookSearchDocument;
@@ -18,6 +19,7 @@ import org.springframework.data.elasticsearch.core.IndexOperations;
 import org.springframework.data.elasticsearch.core.SearchHit;
 import org.springframework.data.elasticsearch.core.SearchHitsIterator;
 import org.springframework.data.elasticsearch.core.query.Query;
+import org.springframework.data.elasticsearch.core.document.Document;
 
 import java.util.List;
 import java.util.Map;
@@ -45,6 +47,9 @@ class SearchIndexServiceTest {
     private UserRepository userRepository;
 
     @Mock
+    private BookEmotionRepository bookEmotionRepository;
+
+    @Mock
     private IndexOperations bookIndexOperations;
 
     @Mock
@@ -70,7 +75,8 @@ class SearchIndexServiceTest {
                 operations,
                 bookRepository,
                 reviewRepository,
-                userRepository
+                userRepository,
+                bookEmotionRepository
         );
 
         when(operations.indexOps(BookSearchDocument.class))
@@ -98,6 +104,13 @@ class SearchIndexServiceTest {
                 .thenReturn(existingMapping);
         when(userIndexOperations.getMapping())
                 .thenReturn(existingMapping);
+
+        when(bookIndexOperations.putMapping(any(Document.class)))
+                .thenReturn(true);
+        when(reviewIndexOperations.putMapping(any(Document.class)))
+                .thenReturn(true);
+        when(userIndexOperations.putMapping(any(Document.class)))
+                .thenReturn(true);
 
         when(reviewRepository.findSearchableReviews(
                 ReviewStatus.PUBLISHED

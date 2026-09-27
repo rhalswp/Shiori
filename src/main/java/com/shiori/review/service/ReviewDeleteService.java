@@ -3,6 +3,8 @@ package com.shiori.review.service;
 import com.shiori.book.entity.Book;
 import com.shiori.book.repository.BookStatsRepository;
 import com.shiori.book.service.BookEmotionStatsService;
+import com.shiori.search.event.ReviewSearchIndexChangedEvent;
+import com.shiori.search.service.SearchIndexTaskEnqueueService;
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
 import com.shiori.review.entity.Review;
@@ -11,6 +13,7 @@ import com.shiori.review.repository.HashtagStatsRepository;
 import com.shiori.review.repository.ReviewRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -20,21 +23,27 @@ import java.util.stream.Collectors;
 @Service
 public class ReviewDeleteService {
 
+    private final ApplicationEventPublisher eventPublisher;
     private final ReviewRepository reviewRepository;
     private final BookStatsRepository bookStatsRepository;
     private final HashtagStatsRepository hashtagStatsRepository;
     private final BookEmotionStatsService emotionStatsService;
+    private final SearchIndexTaskEnqueueService searchIndexTaskEnqueueService;
 
     public ReviewDeleteService(
             ReviewRepository reviewRepository,
             BookStatsRepository bookStatsRepository,
             HashtagStatsRepository hashtagStatsRepository,
-            BookEmotionStatsService emotionStatsService
+            BookEmotionStatsService emotionStatsService,
+            ApplicationEventPublisher eventPublisher,
+            SearchIndexTaskEnqueueService searchIndexTaskEnqueueService
     ) {
         this.reviewRepository = reviewRepository;
         this.bookStatsRepository = bookStatsRepository;
         this.hashtagStatsRepository = hashtagStatsRepository;
         this.emotionStatsService = emotionStatsService;
+        this.eventPublisher = eventPublisher;
+        this.searchIndexTaskEnqueueService = searchIndexTaskEnqueueService;
     }
 
     /** 작성자 본인의 리뷰를 삭제한다. */
@@ -61,6 +70,21 @@ public class ReviewDeleteService {
         }
 
         deletePublished(review);
+
+        searchIndexTaskEnqueueService.enqueueReviewChange(
+                reviewId,
+                review.getBook().getId(),
+                userId
+        );
+
+        eventPublisher.publishEvent(
+                new ReviewSearchIndexChangedEvent(
+                        reviewId,
+                        review.getBook().getId(),
+                        userId
+                )
+        );
+
     }
 
     private Review findReview(Long reviewId) {

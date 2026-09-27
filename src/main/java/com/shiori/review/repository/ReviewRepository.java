@@ -51,6 +51,36 @@ public interface ReviewRepository
             @Param("userId") Long userId
     );
 
+    @Query("""
+        select distinct review
+        from Review review
+        join fetch review.book
+        join fetch review.user
+        left join fetch review.hashtags
+        where review.id = :reviewId
+          and review.status = :status
+          and review.deletedAt is null
+        """)
+    Optional<Review> findSearchableReviewById(
+            @Param("reviewId") Long reviewId,
+            @Param("status") ReviewStatus status
+    );
+
+    @Query("""
+        select distinct review
+        from Review review
+        join fetch review.book
+        join fetch review.user
+        left join fetch review.hashtags
+        where review.book.id = :bookId
+          and review.status = :status
+          and review.deletedAt is null
+        """)
+    List<Review> findSearchableReviewsByBookId(
+            @Param("bookId") Long bookId,
+            @Param("status") ReviewStatus status
+    );
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select review
