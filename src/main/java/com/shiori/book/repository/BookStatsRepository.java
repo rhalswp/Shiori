@@ -67,4 +67,16 @@ public interface BookStatsRepository
     int decrementWishCountIfPositive(
             @Param("bookId") Long bookId
     );
+
+    /** 조회수를 DB에서 원자적으로 증가시킨다. */
+    @Modifying(flushAutomatically = true)
+    @Transactional
+    @Query("""
+        update Book book
+        set book.viewCount = book.viewCount + 1
+        where book.id = :bookId
+        """)
+    int incrementViewCount(
+            @Param("bookId") Long bookId
+    );
 }
