@@ -50,46 +50,49 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Modifying
     @Query("""
-            update User user
-            set user.followerCount = user.followerCount + 1
-            where user.id = :userId
-            """)
+        update User user
+        set user.followerCount = user.followerCount + 1,
+            user.version = user.version + 1
+        where user.id = :userId
+        """)
     int incrementFollowerCount(
             @Param("userId") Long userId
     );
 
     @Modifying
     @Query("""
-            update User user
-            set user.followerCount = user.followerCount - 1
-            where user.id = :userId
-              and user.followerCount > 0
-            """)
+        update User user
+        set user.followerCount = user.followerCount - 1,
+            user.version = user.version + 1
+        where user.id = :userId
+          and user.followerCount > 0
+        """)
     int decrementFollowerCount(
             @Param("userId") Long userId
     );
 
     @Modifying
     @Query("""
-            update User user
-            set user.followingCount = user.followingCount + 1
-            where user.id = :userId
-            """)
+        update User user
+        set user.followingCount = user.followingCount + 1,
+            user.version = user.version + 1
+        where user.id = :userId
+        """)
     int incrementFollowingCount(
             @Param("userId") Long userId
     );
 
     @Modifying
     @Query("""
-            update User user
-            set user.followingCount = user.followingCount - 1
-            where user.id = :userId
-              and user.followingCount > 0
-            """)
+        update User user
+        set user.followingCount = user.followingCount - 1,
+            user.version = user.version + 1
+        where user.id = :userId
+          and user.followingCount > 0
+        """)
     int decrementFollowingCount(
             @Param("userId") Long userId
     );
-
     @Query("""
             select user.followerCount
             from User user
