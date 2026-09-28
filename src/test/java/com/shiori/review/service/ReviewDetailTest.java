@@ -5,6 +5,7 @@ import com.shiori.global.exception.BusinessException;
 import com.shiori.review.dto.response.ReviewDetail;
 import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
+import com.shiori.review.repository.ReviewImageRepository;
 import com.shiori.review.repository.ReviewRepository;
 import com.shiori.user.entity.User;
 import org.junit.jupiter.api.Test;
@@ -14,6 +15,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -32,6 +34,9 @@ class ReviewDetailTest {
     @Mock
     private ReviewRepository reviewRepository;
 
+    @Mock
+    private ReviewImageRepository imageRepository;
+
     @InjectMocks
     private ReviewDetailService reviewDetailService;
 
@@ -40,8 +45,11 @@ class ReviewDetailTest {
         User author = mock(User.class);
         Book book = mock(Book.class);
         Review review = mock(Review.class);
-        OffsetDateTime publishedAt = OffsetDateTime.now();
-        OffsetDateTime updatedAt = publishedAt.plusMinutes(1);
+
+        OffsetDateTime publishedAt =
+                OffsetDateTime.now();
+        OffsetDateTime updatedAt =
+                publishedAt.plusMinutes(1);
 
         when(reviewRepository.findById(REVIEW_ID))
                 .thenReturn(Optional.of(review));
@@ -67,12 +75,20 @@ class ReviewDetailTest {
         when(author.getId()).thenReturn(AUTHOR_ID);
         when(author.getDeletedAt()).thenReturn(null);
         when(author.getNickname()).thenReturn("reviewer");
-        when(author.getProfileImageUrl()).thenReturn("profile.jpg");
+        when(author.getProfileImageUrl())
+                .thenReturn("profile.jpg");
 
         when(book.getId()).thenReturn(20L);
         when(book.getTitle()).thenReturn("도서 제목");
         when(book.getAuthor()).thenReturn("도서 저자");
-        when(book.getThumbnailUrl()).thenReturn("book.jpg");
+        when(book.getThumbnailUrl())
+                .thenReturn("book.jpg");
+
+        when(imageRepository
+                .findByReview_IdOrderByDisplayOrderAscIdAsc(
+                        REVIEW_ID
+                ))
+                .thenReturn(List.of());
 
         ReviewDetail result =
                 reviewDetailService.getDetail(
@@ -84,15 +100,25 @@ class ReviewDetailTest {
         assertEquals("리뷰 제목", result.title());
         assertEquals("리뷰 본문", result.content());
         assertEquals((short) 8, result.rating());
-        assertEquals(ReviewStatus.PUBLISHED, result.status());
+        assertEquals(
+                ReviewStatus.PUBLISHED,
+                result.status()
+        );
         assertEquals(20L, result.book().id());
         assertEquals(AUTHOR_ID, result.author().id());
+        assertEquals(List.of(), result.images());
         assertEquals(3, result.likeCount());
         assertEquals(2, result.commentCount());
         assertEquals(1, result.bookmarkCount());
         assertFalse(result.isMine());
-        assertEquals(publishedAt, result.publishedAt());
-        assertEquals(updatedAt, result.updatedAt());
+        assertEquals(
+                publishedAt,
+                result.publishedAt()
+        );
+        assertEquals(
+                updatedAt,
+                result.updatedAt()
+        );
     }
 
     @Test
@@ -127,6 +153,7 @@ class ReviewDetailTest {
         when(review.getStatus())
                 .thenReturn(ReviewStatus.DRAFT);
         when(review.getUser()).thenReturn(author);
+
         when(author.getId()).thenReturn(AUTHOR_ID);
         when(author.getDeletedAt()).thenReturn(null);
 
