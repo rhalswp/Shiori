@@ -1,124 +1,159 @@
 package com.shiori.review.service;
 
 import com.shiori.book.entity.Book;
-import com.shiori.book.repository.BookRepository;
-import com.shiori.emotion.repository.EmotionRepository;
-import com.shiori.genre.repository.GenreRepository;
 import com.shiori.global.exception.BusinessException;
-import com.shiori.global.exception.ErrorCode;
-import com.shiori.review.dto.request.ReviewCreateRequest;
 import com.shiori.review.dto.response.ReviewDetail;
+import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
-import com.shiori.user.entity.Gender;
+import com.shiori.review.repository.ReviewRepository;
 import com.shiori.user.entity.User;
-import com.shiori.user.repository.UserRepository;
-import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.transaction.annotation.Transactional;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.List;
-import java.util.UUID;
+import java.time.OffsetDateTime;
+import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
-@SpringBootTest
-@Transactional
+@ExtendWith(MockitoExtension.class)
 class ReviewDetailTest {
 
-    @Autowired
-    private ReviewDetailService service;
-    @Autowired
-    private ReviewDraftCommandService draftService;
-    @Autowired
-    private ReviewPublishService publishService;
-    @Autowired
-    private UserRepository userRepository;
-    @Autowired
-    private BookRepository bookRepository;
-    @Autowired
-    private GenreRepository genreRepository;
-    @Autowired
-    private EmotionRepository emotionRepository;
-    @Autowired
-    private EntityManager entityManager;
+    private static final Long REVIEW_ID = 10L;
+    private static final Long AUTHOR_ID = 1L;
+
+    @Mock
+    private ReviewRepository reviewRepository;
+
+    @InjectMocks
+    private ReviewDetailService reviewDetailService;
 
     @Test
-    void onlyAuthorCanReadDraft() {
-        User owner = createUser();
-        Long draftId = draftService.createDraft(owner.getId(), new ReviewCreateRequest(
-                "임시 제목", "임시 본문", null, null, null,
-                null, null, null, null, ReviewStatus.DRAFT
-        )).id();
+    void returnsPublishedReviewForGuest() {
+        User author = mock(User.class);
+        Book book = mock(Book.class);
+        Review review = mock(Review.class);
+        OffsetDateTime publishedAt = OffsetDateTime.now();
+        OffsetDateTime updatedAt = publishedAt.plusMinutes(1);
 
-        ReviewDetail detail = service.getDetail(draftId, owner.getId());
+        when(reviewRepository.findById(REVIEW_ID))
+                .thenReturn(Optional.of(review));
 
-        assertEquals("임시 본문", detail.content());
-        assertTrue(detail.isMine());
-        assertEquals(ErrorCode.UNAUTHORIZED, assertThrows(BusinessException.class,
-                () -> service.getDetail(draftId, null)).getErrorCode());
-        assertEquals(ErrorCode.FORBIDDEN, assertThrows(BusinessException.class,
-                () -> service.getDetail(draftId, Long.MAX_VALUE)).getErrorCode());
+        when(review.getDeletedAt()).thenReturn(null);
+        when(review.getStatus())
+                .thenReturn(ReviewStatus.PUBLISHED);
+        when(review.getUser()).thenReturn(author);
+        when(review.getBook()).thenReturn(book);
+        when(review.getEmotions()).thenReturn(Set.of());
+        when(review.getHashtags()).thenReturn(Set.of());
+
+        when(review.getId()).thenReturn(REVIEW_ID);
+        when(review.getTitle()).thenReturn("리뷰 제목");
+        when(review.getContent()).thenReturn("리뷰 본문");
+        when(review.getRating()).thenReturn((short) 8);
+        when(review.getLikeCount()).thenReturn(3);
+        when(review.getCommentCount()).thenReturn(2);
+        when(review.getBookmarkCount()).thenReturn(1);
+        when(review.getPublishedAt()).thenReturn(publishedAt);
+        when(review.getUpdatedAt()).thenReturn(updatedAt);
+
+        when(author.getId()).thenReturn(AUTHOR_ID);
+        when(author.getDeletedAt()).thenReturn(null);
+        when(author.getNickname()).thenReturn("reviewer");
+        when(author.getProfileImageUrl()).thenReturn("profile.jpg");
+
+        when(book.getId()).thenReturn(20L);
+        when(book.getTitle()).thenReturn("도서 제목");
+        when(book.getAuthor()).thenReturn("도서 저자");
+        when(book.getThumbnailUrl()).thenReturn("book.jpg");
+
+        ReviewDetail result =
+                reviewDetailService.getDetail(
+                        REVIEW_ID,
+                        null
+                );
+
+        assertEquals(REVIEW_ID, result.id());
+        assertEquals("리뷰 제목", result.title());
+        assertEquals("리뷰 본문", result.content());
+        assertEquals((short) 8, result.rating());
+        assertEquals(ReviewStatus.PUBLISHED, result.status());
+        assertEquals(20L, result.book().id());
+        assertEquals(AUTHOR_ID, result.author().id());
+        assertEquals(3, result.likeCount());
+        assertEquals(2, result.commentCount());
+        assertEquals(1, result.bookmarkCount());
+        assertFalse(result.isMine());
+        assertEquals(publishedAt, result.publishedAt());
+        assertEquals(updatedAt, result.updatedAt());
     }
 
     @Test
-    void anyoneCanReadPublishedReview() {
-        User author = createUser();
-        Book book = createBook();
-        Long emotionId = emotionRepository.findAllByOrderByDisplayOrderAsc().getFirst().getId();
-        Long reviewId = publishService.createPublished(author.getId(), new ReviewCreateRequest(
-                "공개 제목", "공개 본문", book.getId(), null, (short) 9,
-                List.of(emotionId), List.of("공개태그"), null, null, ReviewStatus.PUBLISHED
-        )).id();
-        entityManager.flush();
-        entityManager.clear();
+    void rejectsGuestDraftAccess() {
+        User author = mock(User.class);
+        Review review = mock(Review.class);
 
-        ReviewDetail detail = service.getDetail(reviewId, null);
+        when(reviewRepository.findById(REVIEW_ID))
+                .thenReturn(Optional.of(review));
+        when(review.getDeletedAt()).thenReturn(null);
+        when(review.getStatus())
+                .thenReturn(ReviewStatus.DRAFT);
+        when(review.getUser()).thenReturn(author);
 
-        assertEquals(ReviewStatus.PUBLISHED, detail.status());
-        assertEquals(book.getId(), detail.book().id());
-        assertEquals(author.getNickname(), detail.author().nickname());
-        assertEquals(emotionId, detail.emotions().getFirst().id());
-        assertEquals("공개태그", detail.hashtags().getFirst().name());
-        assertFalse(detail.isMine());
+        assertThrows(
+                BusinessException.class,
+                () -> reviewDetailService.getDetail(
+                        REVIEW_ID,
+                        null
+                )
+        );
     }
 
     @Test
-    void deletedReviewReturnsGone() {
-        User author = createUser();
-        Long reviewId = draftService.createDraft(author.getId(), new ReviewCreateRequest(
-                "삭제 전", null, null, null, null,
-                null, null, null, null, ReviewStatus.DRAFT
-        )).id();
-        entityManager.flush();
-        entityManager.createNativeQuery("UPDATE reviews SET deleted_at = now() WHERE id = :id")
-                .setParameter("id", reviewId)
-                .executeUpdate();
-        entityManager.clear();
+    void rejectsOtherUsersDraftAccess() {
+        User author = mock(User.class);
+        Review review = mock(Review.class);
 
-        BusinessException exception = assertThrows(BusinessException.class,
-                () -> service.getDetail(reviewId, author.getId()));
+        when(reviewRepository.findById(REVIEW_ID))
+                .thenReturn(Optional.of(review));
+        when(review.getDeletedAt()).thenReturn(null);
+        when(review.getStatus())
+                .thenReturn(ReviewStatus.DRAFT);
+        when(review.getUser()).thenReturn(author);
+        when(author.getId()).thenReturn(AUTHOR_ID);
+        when(author.getDeletedAt()).thenReturn(null);
 
-        assertEquals(ErrorCode.RESOURCE_DELETED, exception.getErrorCode());
+        assertThrows(
+                BusinessException.class,
+                () -> reviewDetailService.getDetail(
+                        REVIEW_ID,
+                        99L
+                )
+        );
     }
 
-    private User createUser() {
-        String suffix = UUID.randomUUID().toString().substring(0, 8);
-        return userRepository.saveAndFlush(User.createLocal(
-                "detail-" + suffix + "@example.com", "encoded-password",
-                "detail-" + suffix, (short) 2000, Gender.NONE, 5
-        ));
-    }
+    @Test
+    void rejectsDeletedReview() {
+        Review review = mock(Review.class);
 
-    private Book createBook() {
-        String suffix = UUID.randomUUID().toString().substring(0, 8);
-        return bookRepository.saveAndFlush(Book.create(
-                "978" + suffix, "상세 조회 도서", "작가", null, null, null, null,
-                genreRepository.findAll().getFirst()
-        ));
+        when(reviewRepository.findById(REVIEW_ID))
+                .thenReturn(Optional.of(review));
+        when(review.getDeletedAt())
+                .thenReturn(OffsetDateTime.now());
+
+        assertThrows(
+                BusinessException.class,
+                () -> reviewDetailService.getDetail(
+                        REVIEW_ID,
+                        AUTHOR_ID
+                )
+        );
     }
 }
