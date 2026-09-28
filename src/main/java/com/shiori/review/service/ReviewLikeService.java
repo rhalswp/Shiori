@@ -103,7 +103,8 @@ public class ReviewLikeService {
     ) {
         Long ownerId = review.getUser().getId();
 
-        if (ownerId.equals(actorUserId)) {
+        if (ownerId.equals(actorUserId)
+                || review.getUser().getDeletedAt() != null) {
             return;
         }
 
