@@ -19,6 +19,8 @@ public record ReviewDetail(
         int likeCount,
         int commentCount,
         int bookmarkCount,
+        boolean isLiked,
+        boolean isBookmarked,
         boolean isMine,
         OffsetDateTime publishedAt,
         OffsetDateTime updatedAt

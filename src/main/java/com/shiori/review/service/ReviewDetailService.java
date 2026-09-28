@@ -6,7 +6,9 @@ import com.shiori.global.exception.ErrorCode;
 import com.shiori.review.dto.response.ReviewDetail;
 import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
+import com.shiori.review.repository.ReviewBookmarkRepository;
 import com.shiori.review.repository.ReviewImageRepository;
+import com.shiori.review.repository.ReviewLikeRepository;
 import com.shiori.review.repository.ReviewRepository;
 import com.shiori.user.entity.User;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,8 @@ public class ReviewDetailService {
 
     private final ReviewRepository reviewRepository;
     private final ReviewImageRepository imageRepository;
+    private final ReviewLikeRepository likeRepository;
+    private final ReviewBookmarkRepository bookmarkRepository;
 
     @Transactional(readOnly = true)
     public ReviewDetail getDetail(
@@ -51,25 +55,12 @@ public class ReviewDetailService {
         )
                 && author.getDeletedAt() == null;
 
-        if (review.getStatus() == ReviewStatus.DRAFT
-                && author.getDeletedAt() != null
-                && Objects.equals(
-                author.getId(),
-                viewerId
-        )) {
-            throw new BusinessException(
-                    ErrorCode.UNAUTHORIZED
-            );
-        }
-
-        if (review.getStatus() == ReviewStatus.DRAFT
-                && !mine) {
-            throw new BusinessException(
-                    viewerId == null
-                            ? ErrorCode.UNAUTHORIZED
-                            : ErrorCode.FORBIDDEN
-            );
-        }
+        validateDraftAccess(
+                review,
+                author,
+                viewerId,
+                mine
+        );
 
         Book book = review.getBook();
 
@@ -145,6 +136,23 @@ public class ReviewDetailService {
                         )
                         .toList();
 
+        boolean published =
+                review.getStatus() == ReviewStatus.PUBLISHED;
+
+        boolean liked = viewerId != null
+                && published
+                && likeRepository.existsByUserIdAndReviewId(
+                viewerId,
+                reviewId
+        );
+
+        boolean bookmarked = viewerId != null
+                && published
+                && bookmarkRepository.existsByUserIdAndReviewId(
+                viewerId,
+                reviewId
+        );
+
         return new ReviewDetail(
                 review.getId(),
                 review.getTitle(),
@@ -159,9 +167,40 @@ public class ReviewDetailService {
                 review.getLikeCount(),
                 review.getCommentCount(),
                 review.getBookmarkCount(),
+                liked,
+                bookmarked,
                 mine,
                 review.getPublishedAt(),
                 review.getUpdatedAt()
         );
+    }
+
+    private void validateDraftAccess(
+            Review review,
+            User author,
+            Long viewerId,
+            boolean mine
+    ) {
+        if (review.getStatus() != ReviewStatus.DRAFT) {
+            return;
+        }
+
+        if (author.getDeletedAt() != null
+                && Objects.equals(
+                author.getId(),
+                viewerId
+        )) {
+            throw new BusinessException(
+                    ErrorCode.UNAUTHORIZED
+            );
+        }
+
+        if (!mine) {
+            throw new BusinessException(
+                    viewerId == null
+                            ? ErrorCode.UNAUTHORIZED
+                            : ErrorCode.FORBIDDEN
+            );
+        }
     }
 }
