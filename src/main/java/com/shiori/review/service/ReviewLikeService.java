@@ -8,8 +8,12 @@ import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.repository.ReviewLikeRepository;
 import com.shiori.review.repository.ReviewRepository;
+import com.shiori.search.entity.SearchDocumentType;
+import com.shiori.search.event.SearchIndexTaskRequestedEvent;
+import com.shiori.search.service.SearchIndexTaskEnqueueService;
 import com.shiori.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +25,8 @@ public class ReviewLikeService {
     private final ReviewRepository reviewRepository;
     private final ReviewLikeRepository likeRepository;
     private final NotificationEventService notificationEventService;
+    private final SearchIndexTaskEnqueueService searchIndexTaskEnqueueService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public ReviewLikeResponse save(
@@ -39,6 +45,7 @@ public class ReviewLikeService {
         if (inserted == 1) {
             reviewRepository.incrementLikeCount(reviewId);
             notifyReviewOwner(userId, review);
+            requestReviewIndex(reviewId);
         }
 
         return response(reviewId, true);
@@ -60,6 +67,7 @@ public class ReviewLikeService {
 
         if (deleted == 1) {
             reviewRepository.decrementLikeCount(reviewId);
+            requestReviewIndex(reviewId);
         }
 
         return response(reviewId, false);
@@ -112,6 +120,20 @@ public class ReviewLikeService {
                 ownerId,
                 actorUserId,
                 review.getId()
+        );
+    }
+
+    private void requestReviewIndex(Long reviewId) {
+        searchIndexTaskEnqueueService.enqueue(
+                SearchDocumentType.REVIEW,
+                reviewId
+        );
+
+        eventPublisher.publishEvent(
+                new SearchIndexTaskRequestedEvent(
+                        SearchDocumentType.REVIEW,
+                        reviewId
+                )
         );
     }
 

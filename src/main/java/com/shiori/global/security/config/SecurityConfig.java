@@ -47,6 +47,10 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(
                                 new RegexRequestMatcher(
+                                        "^/api/v1/reviews/[0-9]+$",
+                                        "GET"
+                                ),
+                                new RegexRequestMatcher(
                                         "^/api/v1/books/[0-9]+$",
                                         "GET"
                                 )

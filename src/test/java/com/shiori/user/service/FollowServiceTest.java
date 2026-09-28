@@ -2,6 +2,9 @@ package com.shiori.user.service;
 
 import com.shiori.global.exception.BusinessException;
 import com.shiori.notification.service.NotificationEventService;
+import com.shiori.search.entity.SearchDocumentType;
+import com.shiori.search.event.SearchIndexTaskRequestedEvent;
+import com.shiori.search.service.SearchIndexTaskEnqueueService;
 import com.shiori.user.dto.response.FollowResponse;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.FollowRepository;
@@ -11,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.List;
 import java.util.Optional;
@@ -39,6 +43,12 @@ class FollowServiceTest {
 
     @Mock
     private NotificationEventService notificationEventService;
+
+    @Mock
+    private SearchIndexTaskEnqueueService searchIndexTaskEnqueueService;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private FollowService followService;
@@ -73,6 +83,8 @@ class FollowServiceTest {
                         FOLLOWING_ID,
                         FOLLOWER_ID
                 );
+
+        verifyUserIndexRequested();
     }
 
     @Test
@@ -100,7 +112,11 @@ class FollowServiceTest {
                 .incrementFollowingCount(FOLLOWER_ID);
         verify(userRepository, never())
                 .incrementFollowerCount(FOLLOWING_ID);
-        verifyNoInteractions(notificationEventService);
+        verifyNoInteractions(
+                notificationEventService,
+                searchIndexTaskEnqueueService,
+                eventPublisher
+        );
     }
 
     @Test
@@ -129,6 +145,8 @@ class FollowServiceTest {
         verify(userRepository)
                 .decrementFollowerCount(FOLLOWING_ID);
         verifyNoInteractions(notificationEventService);
+
+        verifyUserIndexRequested();
     }
 
     @Test
@@ -156,7 +174,11 @@ class FollowServiceTest {
                 .decrementFollowingCount(FOLLOWER_ID);
         verify(userRepository, never())
                 .decrementFollowerCount(FOLLOWING_ID);
-        verifyNoInteractions(notificationEventService);
+        verifyNoInteractions(
+                notificationEventService,
+                searchIndexTaskEnqueueService,
+                eventPublisher
+        );
     }
 
     @Test
@@ -172,7 +194,9 @@ class FollowServiceTest {
         verifyNoInteractions(
                 userRepository,
                 followRepository,
-                notificationEventService
+                notificationEventService,
+                searchIndexTaskEnqueueService,
+                eventPublisher
         );
     }
 
@@ -208,7 +232,9 @@ class FollowServiceTest {
 
         verifyNoInteractions(
                 followRepository,
-                notificationEventService
+                notificationEventService,
+                searchIndexTaskEnqueueService,
+                eventPublisher
         );
     }
 
@@ -225,6 +251,20 @@ class FollowServiceTest {
                 List.of(
                         follower,
                         following
+                )
+        );
+    }
+
+    private void verifyUserIndexRequested() {
+        verify(searchIndexTaskEnqueueService).enqueue(
+                SearchDocumentType.USER,
+                FOLLOWING_ID
+        );
+
+        verify(eventPublisher).publishEvent(
+                new SearchIndexTaskRequestedEvent(
+                        SearchDocumentType.USER,
+                        FOLLOWING_ID
                 )
         );
     }
