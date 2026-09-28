@@ -2,9 +2,12 @@ package com.shiori.book.controller;
 
 import com.shiori.book.dto.response.BookDetailResponse;
 import com.shiori.book.service.BookDetailService;
+import com.shiori.book.service.BookViewIdentityService;
 import com.shiori.book.service.BookViewService;
 import com.shiori.global.response.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -19,42 +22,55 @@ public class BookDetailController {
 
     private final BookDetailService bookDetailService;
     private final BookViewService bookViewService;
+    private final BookViewIdentityService identityService;
 
     public BookDetailController(
             BookDetailService bookDetailService,
-            BookViewService bookViewService
+            BookViewService bookViewService,
+            BookViewIdentityService identityService
     ) {
         this.bookDetailService = bookDetailService;
         this.bookViewService = bookViewService;
+        this.identityService = identityService;
     }
 
     @GetMapping("/{bookId}")
     public ResponseEntity<ApiResponse<BookDetailResponse>> getDetail(
             @PathVariable Long bookId,
             @AuthenticationPrincipal Jwt jwt,
-            HttpServletRequest request
+            HttpServletRequest request,
+            HttpServletResponse response
     ) {
         Long viewerId = jwt == null
                 ? null
                 : Long.valueOf(jwt.getSubject());
 
-        String viewerKey = jwt == null
-                ? "ip:" + request.getRemoteAddr()
-                : "user:" + jwt.getSubject();
+        BookViewIdentityService.Identity identity =
+                identityService.resolve(
+                        viewerId,
+                        request
+                );
+
+        if (identity.cookie() != null) {
+            response.addHeader(
+                    HttpHeaders.SET_COOKIE,
+                    identity.cookie().toString()
+            );
+        }
 
         bookViewService.record(
                 bookId,
-                viewerKey
+                identity.viewerKey()
         );
 
-        BookDetailResponse response =
+        BookDetailResponse detail =
                 bookDetailService.getDetail(
                         bookId,
                         viewerId
                 );
 
         return ResponseEntity.ok(
-                ApiResponse.success(response)
+                ApiResponse.success(detail)
         );
     }
 }

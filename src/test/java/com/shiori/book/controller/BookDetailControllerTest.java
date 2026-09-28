@@ -2,15 +2,19 @@ package com.shiori.book.controller;
 
 import com.shiori.book.dto.response.BookDetailResponse;
 import com.shiori.book.service.BookDetailService;
+import com.shiori.book.service.BookViewIdentityService;
 import com.shiori.book.service.BookViewService;
 import com.shiori.global.security.config.SecurityConfig;
 import com.shiori.global.security.handler.RestAccessDeniedHandler;
 import com.shiori.global.security.handler.RestAuthenticationEntryPoint;
 import com.shiori.global.security.jwt.JwtRoleConverter;
+import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -19,10 +23,15 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -32,6 +41,9 @@ class BookDetailControllerTest {
 
     private static final Long BOOK_ID = 10L;
 
+    private static final String VISITOR_ID =
+            "7a4f80aa-182d-4b89-b773-36b38845c075";
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -40,6 +52,9 @@ class BookDetailControllerTest {
 
     @MockitoBean
     private BookViewService bookViewService;
+
+    @MockitoBean
+    private BookViewIdentityService identityService;
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
@@ -55,6 +70,26 @@ class BookDetailControllerTest {
 
     @Test
     void returnsBookDetailForGuest() throws Exception {
+        ResponseCookie cookie =
+                ResponseCookie.from(
+                                BookViewIdentityService.COOKIE_NAME,
+                                VISITOR_ID
+                        )
+                        .httpOnly(true)
+                        .sameSite("Lax")
+                        .path("/")
+                        .build();
+
+        when(identityService.resolve(
+                isNull(),
+                any(HttpServletRequest.class)
+        )).thenReturn(
+                new BookViewIdentityService.Identity(
+                        "visitor:" + VISITOR_ID,
+                        cookie
+                )
+        );
+
         when(bookDetailService.getDetail(
                 BOOK_ID,
                 null
@@ -62,10 +97,6 @@ class BookDetailControllerTest {
 
         mockMvc.perform(
                         get("/api/v1/books/{bookId}", BOOK_ID)
-                                .with(request -> {
-                                    request.setRemoteAddr("127.0.0.1");
-                                    return request;
-                                })
                 )
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
@@ -85,11 +116,20 @@ class BookDetailControllerTest {
                         jsonPath("$.data.popularHashtags[0].name")
                                 .value("인생책")
                 )
+                .andExpect(
+                        header().string(
+                                HttpHeaders.SET_COOKIE,
+                                containsString(
+                                        "bookViewVisitor="
+                                                + VISITOR_ID
+                                )
+                        )
+                )
                 .andExpect(jsonPath("$.error").isEmpty());
 
         verify(bookViewService).record(
                 BOOK_ID,
-                "ip:127.0.0.1"
+                "visitor:" + VISITOR_ID
         );
 
         verify(bookDetailService).getDetail(
@@ -100,6 +140,16 @@ class BookDetailControllerTest {
 
     @Test
     void returnsBookDetailForLoggedInUser() throws Exception {
+        when(identityService.resolve(
+                eq(20L),
+                any(HttpServletRequest.class)
+        )).thenReturn(
+                new BookViewIdentityService.Identity(
+                        "user:20",
+                        null
+                )
+        );
+
         when(bookDetailService.getDetail(
                 BOOK_ID,
                 20L
@@ -114,7 +164,12 @@ class BookDetailControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(BOOK_ID))
                 .andExpect(jsonPath("$.data.isWished").value(true))
-                .andExpect(jsonPath("$.data.isRead").value(true));
+                .andExpect(jsonPath("$.data.isRead").value(true))
+                .andExpect(
+                        header().doesNotExist(
+                                HttpHeaders.SET_COOKIE
+                        )
+                );
 
         verify(bookViewService).record(
                 BOOK_ID,
@@ -130,6 +185,16 @@ class BookDetailControllerTest {
     @Test
     void allowsBookDetailWithoutAuthentication()
             throws Exception {
+        when(identityService.resolve(
+                isNull(),
+                any(HttpServletRequest.class)
+        )).thenReturn(
+                new BookViewIdentityService.Identity(
+                        "visitor:" + VISITOR_ID,
+                        null
+                )
+        );
+
         when(bookDetailService.getDetail(
                 BOOK_ID,
                 null
