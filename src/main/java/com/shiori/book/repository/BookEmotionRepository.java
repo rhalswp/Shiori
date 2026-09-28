@@ -19,4 +19,9 @@ public interface BookEmotionRepository
 
     /** 도서에 저장된 감정 통계를 모두 조회한다. */
     List<BookEmotion> findByBook_Id(Long bookId);
+
+    List<BookEmotion>
+    findTop3ByBook_IdOrderByMergedScoreDescEmotion_IdAsc(
+            Long bookId
+    );
 }
