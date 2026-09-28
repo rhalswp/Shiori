@@ -61,7 +61,7 @@ public interface ReviewImageRepository
     Optional<ReviewImage> findForDelete(
             @Param("imageId") Long imageId
     );
-    
+
     List<ReviewImage> findByReview_IdOrderByDisplayOrderAscIdAsc(
             Long reviewId
     );
