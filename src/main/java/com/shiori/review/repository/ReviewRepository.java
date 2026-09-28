@@ -53,30 +53,30 @@ public interface ReviewRepository
     );
 
     @Query("""
-        select distinct review
-        from Review review
-        join fetch review.book
-        join fetch review.user
-        left join fetch review.hashtags
-        where review.id = :reviewId
-          and review.status = :status
-          and review.deletedAt is null
-        """)
+            select distinct review
+            from Review review
+            join fetch review.book
+            join fetch review.user
+            left join fetch review.hashtags
+            where review.id = :reviewId
+              and review.status = :status
+              and review.deletedAt is null
+            """)
     Optional<Review> findSearchableReviewById(
             @Param("reviewId") Long reviewId,
             @Param("status") ReviewStatus status
     );
 
     @Query("""
-        select distinct review
-        from Review review
-        join fetch review.book
-        join fetch review.user
-        left join fetch review.hashtags
-        where review.book.id = :bookId
-          and review.status = :status
-          and review.deletedAt is null
-        """)
+            select distinct review
+            from Review review
+            join fetch review.book
+            join fetch review.user
+            left join fetch review.hashtags
+            where review.book.id = :bookId
+              and review.status = :status
+              and review.deletedAt is null
+            """)
     List<Review> findSearchableReviewsByBookId(
             @Param("bookId") Long bookId,
             @Param("status") ReviewStatus status
@@ -148,6 +148,36 @@ public interface ReviewRepository
             where review.id = :reviewId
             """)
     Optional<Integer> findBookmarkCount(
+            @Param("reviewId") Long reviewId
+    );
+
+    @Modifying
+    @Query("""
+            update Review review
+            set review.likeCount = review.likeCount + 1
+            where review.id = :reviewId
+            """)
+    int incrementLikeCount(
+            @Param("reviewId") Long reviewId
+    );
+
+    @Modifying
+    @Query("""
+            update Review review
+            set review.likeCount = review.likeCount - 1
+            where review.id = :reviewId
+              and review.likeCount > 0
+            """)
+    int decrementLikeCount(
+            @Param("reviewId") Long reviewId
+    );
+
+    @Query("""
+            select review.likeCount
+            from Review review
+            where review.id = :reviewId
+            """)
+    Optional<Integer> findLikeCount(
             @Param("reviewId") Long reviewId
     );
 
