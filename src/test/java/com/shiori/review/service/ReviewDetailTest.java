@@ -122,6 +122,58 @@ class ReviewDetailTest {
     }
 
     @Test
+    void returnsOwnDraft() {
+        User author = mock(User.class);
+        Review review = mock(Review.class);
+
+        when(reviewRepository.findById(REVIEW_ID))
+                .thenReturn(Optional.of(review));
+
+        when(review.getDeletedAt()).thenReturn(null);
+        when(review.getStatus())
+                .thenReturn(ReviewStatus.DRAFT);
+        when(review.getUser()).thenReturn(author);
+        when(review.getBook()).thenReturn(null);
+        when(review.getEmotions()).thenReturn(Set.of());
+        when(review.getHashtags()).thenReturn(Set.of());
+
+        when(review.getId()).thenReturn(REVIEW_ID);
+        when(review.getTitle()).thenReturn("임시글 제목");
+        when(review.getContent()).thenReturn("임시글 본문");
+
+        when(author.getId()).thenReturn(AUTHOR_ID);
+        when(author.getDeletedAt()).thenReturn(null);
+        when(author.getNickname()).thenReturn("reviewer");
+        when(author.getProfileImageUrl())
+                .thenReturn("profile.jpg");
+
+        when(imageRepository
+                .findByReview_IdOrderByDisplayOrderAscIdAsc(
+                        REVIEW_ID
+                ))
+                .thenReturn(List.of());
+
+        ReviewDetail result =
+                reviewDetailService.getDetail(
+                        REVIEW_ID,
+                        AUTHOR_ID
+                );
+
+        assertEquals(REVIEW_ID, result.id());
+        assertEquals("임시글 제목", result.title());
+        assertEquals("임시글 본문", result.content());
+        assertEquals(ReviewStatus.DRAFT, result.status());
+        assertTrue(result.isMine());
+        assertFalse(result.isLiked());
+        assertFalse(result.isBookmarked());
+
+        verifyNoInteractions(
+                likeRepository,
+                bookmarkRepository
+        );
+    }
+
+    @Test
     void rejectsGuestDraftAccess() {
         User author = mock(User.class);
         Review review = mock(Review.class);
