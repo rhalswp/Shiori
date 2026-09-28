@@ -6,6 +6,9 @@ import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.repository.ReviewLikeRepository;
 import com.shiori.review.repository.ReviewRepository;
+import com.shiori.search.entity.SearchDocumentType;
+import com.shiori.search.event.SearchIndexTaskRequestedEvent;
+import com.shiori.search.service.SearchIndexTaskEnqueueService;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -13,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.Optional;
 
@@ -43,6 +47,12 @@ class ReviewLikeServiceTest {
 
     @Mock
     private NotificationEventService notificationEventService;
+
+    @Mock
+    private SearchIndexTaskEnqueueService searchIndexTaskEnqueueService;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private ReviewLikeService likeService;
@@ -80,6 +90,8 @@ class ReviewLikeServiceTest {
                         USER_ID,
                         REVIEW_ID
                 );
+
+        verifyReviewIndexRequested();
     }
 
     @Test
@@ -104,7 +116,11 @@ class ReviewLikeServiceTest {
 
         verify(reviewRepository, never())
                 .incrementLikeCount(REVIEW_ID);
-        verifyNoInteractions(notificationEventService);
+        verifyNoInteractions(
+                notificationEventService,
+                searchIndexTaskEnqueueService,
+                eventPublisher
+        );
     }
 
     @Test
@@ -133,6 +149,8 @@ class ReviewLikeServiceTest {
         verify(reviewRepository)
                 .incrementLikeCount(REVIEW_ID);
         verifyNoInteractions(notificationEventService);
+
+        verifyReviewIndexRequested();
     }
 
     @Test
@@ -160,6 +178,8 @@ class ReviewLikeServiceTest {
         verify(reviewRepository)
                 .decrementLikeCount(REVIEW_ID);
         verifyNoInteractions(notificationEventService);
+
+        verifyReviewIndexRequested();
     }
 
     @Test
@@ -186,7 +206,11 @@ class ReviewLikeServiceTest {
 
         verify(reviewRepository, never())
                 .decrementLikeCount(REVIEW_ID);
-        verifyNoInteractions(notificationEventService);
+        verifyNoInteractions(
+                notificationEventService,
+                searchIndexTaskEnqueueService,
+                eventPublisher
+        );
     }
 
     private Review publishedReview() {
@@ -198,5 +222,19 @@ class ReviewLikeServiceTest {
                 .thenReturn(null);
 
         return review;
+    }
+
+    private void verifyReviewIndexRequested() {
+        verify(searchIndexTaskEnqueueService).enqueue(
+                SearchDocumentType.REVIEW,
+                REVIEW_ID
+        );
+
+        verify(eventPublisher).publishEvent(
+                new SearchIndexTaskRequestedEvent(
+                        SearchDocumentType.REVIEW,
+                        REVIEW_ID
+                )
+        );
     }
 }

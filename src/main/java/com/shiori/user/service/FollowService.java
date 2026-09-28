@@ -3,11 +3,15 @@ package com.shiori.user.service;
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
 import com.shiori.notification.service.NotificationEventService;
+import com.shiori.search.entity.SearchDocumentType;
+import com.shiori.search.event.SearchIndexTaskRequestedEvent;
+import com.shiori.search.service.SearchIndexTaskEnqueueService;
 import com.shiori.user.dto.response.FollowResponse;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.FollowRepository;
 import com.shiori.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +24,8 @@ public class FollowService {
     private final UserRepository userRepository;
     private final FollowRepository followRepository;
     private final NotificationEventService notificationEventService;
+    private final SearchIndexTaskEnqueueService searchIndexTaskEnqueueService;
+    private final ApplicationEventPublisher eventPublisher;
 
     @Transactional
     public FollowResponse follow(
@@ -49,6 +55,8 @@ public class FollowService {
                     followingId,
                     followerId
             );
+
+            requestUserIndex(followingId);
         }
 
         return response(
@@ -80,6 +88,8 @@ public class FollowService {
         if (deleted == 1) {
             userRepository.decrementFollowingCount(followerId);
             userRepository.decrementFollowerCount(followingId);
+
+            requestUserIndex(followingId);
         }
 
         return response(
@@ -119,6 +129,20 @@ public class FollowService {
                     ErrorCode.USER_NOT_FOUND
             );
         }
+    }
+
+    private void requestUserIndex(Long userId) {
+        searchIndexTaskEnqueueService.enqueue(
+                SearchDocumentType.USER,
+                userId
+        );
+
+        eventPublisher.publishEvent(
+                new SearchIndexTaskRequestedEvent(
+                        SearchDocumentType.USER,
+                        userId
+                )
+        );
     }
 
     private FollowResponse response(
