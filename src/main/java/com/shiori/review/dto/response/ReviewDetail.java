@@ -22,8 +22,7 @@ public record ReviewDetail(
         boolean isLiked,
         boolean isBookmarked,
         boolean isMine,
-        OffsetDateTime publishedAt,
-        OffsetDateTime updatedAt
+        OffsetDateTime publishedAt
 ) {
 
     public record BookInfo(

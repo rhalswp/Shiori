@@ -53,7 +53,7 @@ class ReviewDetailTest {
 
     @Test
     void returnsPublishedReviewForGuest() {
-        Review review = mockPublishedReview();
+        mockPublishedReview();
 
         ReviewDetail result =
                 reviewDetailService.getDetail(
@@ -208,8 +208,6 @@ class ReviewDetailTest {
 
         OffsetDateTime publishedAt =
                 OffsetDateTime.now();
-        OffsetDateTime updatedAt =
-                publishedAt.plusMinutes(1);
 
         when(reviewRepository.findById(REVIEW_ID))
                 .thenReturn(Optional.of(review));
@@ -230,7 +228,6 @@ class ReviewDetailTest {
         when(review.getCommentCount()).thenReturn(2);
         when(review.getBookmarkCount()).thenReturn(1);
         when(review.getPublishedAt()).thenReturn(publishedAt);
-        when(review.getUpdatedAt()).thenReturn(updatedAt);
 
         when(author.getId()).thenReturn(AUTHOR_ID);
         when(author.getDeletedAt()).thenReturn(null);

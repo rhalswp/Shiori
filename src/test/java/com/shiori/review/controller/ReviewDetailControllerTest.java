@@ -76,8 +76,9 @@ class ReviewDetailControllerTest {
                         .value(1))
                 .andExpect(jsonPath("$.data.images[0].id")
                         .value(11))
-                .andExpect(jsonPath("$.data.images[0].isThumbnail")
-                        .value(true))
+                .andExpect(jsonPath(
+                        "$.data.images[0].isThumbnail"
+                ).value(true))
                 .andExpect(jsonPath("$.data.isLiked")
                         .value(false))
                 .andExpect(jsonPath("$.data.isBookmarked")
@@ -182,7 +183,6 @@ class ReviewDetailControllerTest {
                 liked,
                 bookmarked,
                 mine,
-                publishedAt,
                 publishedAt
         );
     }

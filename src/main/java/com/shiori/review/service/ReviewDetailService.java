@@ -170,8 +170,7 @@ public class ReviewDetailService {
                 liked,
                 bookmarked,
                 mine,
-                review.getPublishedAt(),
-                review.getUpdatedAt()
+                review.getPublishedAt()
         );
     }
 
