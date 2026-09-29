@@ -180,6 +180,30 @@ public interface ReviewRepository
     Optional<Integer> findLikeCount(
             @Param("reviewId") Long reviewId
     );
+    @Modifying
+    @Query("""
+        update Review review
+        set review.commentCount = review.commentCount + 1
+        where review.id = :reviewId
+          and review.status = :status
+          and review.deletedAt is null
+        """)
+    int incrementCommentCount(
+            @Param("reviewId") Long reviewId,
+            @Param("status") ReviewStatus status
+    );
+
+    @Query("""
+        select review.commentCount
+        from Review review
+        where review.id = :reviewId
+          and review.status = :status
+          and review.deletedAt is null
+        """)
+    Optional<Integer> findCommentCount(
+            @Param("reviewId") Long reviewId,
+            @Param("status") ReviewStatus status
+    );
 
     interface EmotionCount {
 

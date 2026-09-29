@@ -68,6 +68,10 @@ public enum ErrorCode {
             HttpStatus.NOT_FOUND,
             "리뷰를 찾을 수 없습니다."
     ),
+    COMMENT_NOT_FOUND(
+            HttpStatus.NOT_FOUND,
+            "댓글을 찾을 수 없습니다."
+    ),
     REVIEW_IMAGE_NOT_FOUND(
             HttpStatus.NOT_FOUND,
             "삭제할 리뷰 이미지를 찾을 수 없습니다."
