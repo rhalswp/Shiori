@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import com.shiori.book.entity.ShelfStatus;
 
 import java.util.Optional;
 
@@ -24,4 +25,6 @@ public interface UserBookRepository
             @Param("userId") Long userId,
             @Param("bookId") Long bookId
     );
+
+    long countByUser_IdAndShelfStatus(Long userId, ShelfStatus shelfStatus);
 }

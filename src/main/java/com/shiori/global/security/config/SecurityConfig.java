@@ -73,7 +73,8 @@ public class SecurityConfig {
                                 "/api/v1/books",
                                 "/api/v1/main/best-books",
                                 "/api/v1/main/popular-reviews",
-                                "/api/v1/main/curation"
+                                "/api/v1/main/curation",
+                                "/api/v1/main/hero/common"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
