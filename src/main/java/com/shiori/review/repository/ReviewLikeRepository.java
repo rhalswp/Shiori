@@ -51,10 +51,10 @@ public interface ReviewLikeRepository
     );
 
     @Query("""
-        select bookmark.review.id
-        from ReviewBookmark bookmark
-        where bookmark.user.id = :userId
-          and bookmark.review.id in :reviewIds
+        select reviewLike.review.id
+        from ReviewLike reviewLike
+        where reviewLike.user.id = :userId
+          and reviewLike.review.id in :reviewIds
         """)
     List<Long> findReviewIdsByUserIdAndReviewIdIn(
             @Param("userId") Long userId,
