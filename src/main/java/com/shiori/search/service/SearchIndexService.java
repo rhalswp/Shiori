@@ -14,6 +14,8 @@ import com.shiori.search.document.ReviewSearchDocument;
 import com.shiori.search.document.UserSearchDocument;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
+import com.shiori.review.repository.HashtagRepository;
+import com.shiori.search.document.HashtagSearchDocument;
 import org.springframework.data.elasticsearch.core.ElasticsearchOperations;
 import org.springframework.data.elasticsearch.core.IndexOperations;
 import org.springframework.data.elasticsearch.core.SearchHitsIterator;
@@ -48,26 +50,32 @@ public class SearchIndexService {
     private final ReviewRepository reviewRepository;
     private final UserRepository userRepository;
     private final BookEmotionRepository bookEmotionRepository;
+    private final HashtagRepository hashtagRepository;
 
     public SearchIndexService(
             ElasticsearchOperations operations,
             BookRepository bookRepository,
             ReviewRepository reviewRepository,
             UserRepository userRepository,
-            BookEmotionRepository bookEmotionRepository
+            BookEmotionRepository bookEmotionRepository,
+            HashtagRepository hashtagRepository
     ) {
         this.operations = operations;
         this.bookRepository = bookRepository;
         this.reviewRepository = reviewRepository;
         this.userRepository = userRepository;
         this.bookEmotionRepository = bookEmotionRepository;
+        this.hashtagRepository = hashtagRepository;
     }
 
     public boolean ensureIndices() {
         boolean changed = false;
+
         changed |= ensureIndex(BookSearchDocument.class);
         changed |= ensureIndex(ReviewSearchDocument.class);
         changed |= ensureIndex(UserSearchDocument.class);
+        changed |= ensureIndex(HashtagSearchDocument.class);
+
         return changed;
     }
 
@@ -225,6 +233,7 @@ public class SearchIndexService {
                 );
         List<Book> books = bookRepository.findAll();
         List<User> activeUsers = userRepository.findActiveUsers();
+        List<Hashtag> hashtags = hashtagRepository.findAll();
 
         Map<Long, Map<String, Integer>> bookHashtagCounts =
                 collectBookHashtags(publishedReviews);
@@ -291,6 +300,20 @@ public class SearchIndexService {
             );
         }
 
+        for (Hashtag hashtag : hashtags) {
+            operations.save(
+                    new HashtagSearchDocument(
+                            hashtag.getId(),
+                            hashtag.getName(),
+                            normalize(hashtag.getName()),
+                            SearchSuffixes.from(
+                                    hashtag.getName()
+                            ),
+                            hashtag.getUsageCount()
+                    )
+            );
+        }
+
         deleteStaleDocuments(
                 BookSearchDocument.class,
                 books.stream()
@@ -309,6 +332,15 @@ public class SearchIndexService {
                 UserSearchDocument.class,
                 activeUsers.stream()
                         .map(user -> user.getId().toString())
+                        .collect(Collectors.toSet())
+        );
+
+        deleteStaleDocuments(
+                HashtagSearchDocument.class,
+                hashtags.stream()
+                        .map(hashtag ->
+                                hashtag.getId().toString()
+                        )
                         .collect(Collectors.toSet())
         );
     }
@@ -417,9 +449,9 @@ public class SearchIndexService {
         List<Long> emotionIds = review.getEmotions() == null
                 ? List.of()
                 : review.getEmotions()
-                  .stream()
-                  .map(emotion -> emotion.getId())
-                  .toList();
+                .stream()
+                .map(emotion -> emotion.getId())
+                .toList();
 
         return new ReviewSearchDocument(
                 review.getId(),
@@ -521,24 +553,24 @@ public class SearchIndexService {
             );
 
             mappingJson = """
-                {
-                  "properties": {
-                    "searchSuffixes": {"type": "keyword"},
-                    "isbn": {"type": "keyword"},
-                    "authorExact": {"type": "keyword"},
-                    "authorInitials": {"type": "keyword"},
-                    "authorSearchSuffixes": {"type": "keyword"},
-                    "genreId": {"type": "long"},
-                    "genreName": {"type": "keyword"},
-                    "emotionIds": {"type": "long"},
-                    "reviewCount": {"type": "integer"},
-                    "ratingSum": {"type": "integer"},
-                    "ratingCount": {"type": "integer"},
-                    "wishCount": {"type": "integer"},
-                    "viewCount": {"type": "integer"}
-                  }
-                }
-                """;
+                    {
+                      "properties": {
+                        "searchSuffixes": {"type": "keyword"},
+                        "isbn": {"type": "keyword"},
+                        "authorExact": {"type": "keyword"},
+                        "authorInitials": {"type": "keyword"},
+                        "authorSearchSuffixes": {"type": "keyword"},
+                        "genreId": {"type": "long"},
+                        "genreName": {"type": "keyword"},
+                        "emotionIds": {"type": "long"},
+                        "reviewCount": {"type": "integer"},
+                        "ratingSum": {"type": "integer"},
+                        "ratingCount": {"type": "integer"},
+                        "wishCount": {"type": "integer"},
+                        "viewCount": {"type": "integer"}
+                      }
+                    }
+                    """;
         } else if (documentType == ReviewSearchDocument.class) {
             requiredFields = List.of(
                     "searchSuffixes",
@@ -550,17 +582,17 @@ public class SearchIndexService {
             );
 
             mappingJson = """
-                {
-                  "properties": {
-                    "searchSuffixes": {"type": "keyword"},
-                    "genreId": {"type": "long"},
-                    "emotionIds": {"type": "long"},
-                    "publishedAt": {"type": "date"},
-                    "likeCount": {"type": "integer"},
-                    "viewCount": {"type": "integer"}
-                  }
-                }
-                """;
+                    {
+                      "properties": {
+                        "searchSuffixes": {"type": "keyword"},
+                        "genreId": {"type": "long"},
+                        "emotionIds": {"type": "long"},
+                        "publishedAt": {"type": "date"},
+                        "likeCount": {"type": "integer"},
+                        "viewCount": {"type": "integer"}
+                      }
+                    }
+                    """;
         } else if (documentType == UserSearchDocument.class) {
             requiredFields = List.of(
                     "searchSuffixes",
@@ -569,14 +601,30 @@ public class SearchIndexService {
             );
 
             mappingJson = """
-                {
-                  "properties": {
-                    "searchSuffixes": {"type": "keyword"},
-                    "followerCount": {"type": "integer"},
-                    "reviewViewCount": {"type": "integer"}
-                  }
-                }
-                """;
+                    {
+                      "properties": {
+                        "searchSuffixes": {"type": "keyword"},
+                        "followerCount": {"type": "integer"},
+                        "reviewViewCount": {"type": "integer"}
+                      }
+                    }
+                    """;
+        } else if (documentType == HashtagSearchDocument.class) {
+            requiredFields = List.of(
+                    "nameExact",
+                    "searchSuffixes",
+                    "usageCount"
+            );
+
+            mappingJson = """
+                    {
+                      "properties": {
+                        "nameExact": {"type": "keyword"},
+                        "searchSuffixes": {"type": "keyword"},
+                        "usageCount": {"type": "integer"}
+                      }
+                    }
+                    """;
         } else {
             throw new IllegalArgumentException(
                     "Unsupported search document: "
