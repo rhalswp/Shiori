@@ -1,6 +1,7 @@
 package com.shiori.review.dto.response;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 
 public record UserReviewSummaryResponse(
         Long id,
@@ -9,6 +10,9 @@ public record UserReviewSummaryResponse(
         String summary,
         Short rating,
         BookInfo book,
+        AuthorInfo author,
+        List<EmotionInfo> emotions,
+        List<HashtagInfo> hashtags,
         int likeCount,
         int commentCount,
         int bookmarkCount,
@@ -21,6 +25,25 @@ public record UserReviewSummaryResponse(
             Long id,
             String title,
             String author
+    ) {
+    }
+
+    public record AuthorInfo(
+            Long id,
+            String nickname,
+            String profileImageUrl
+    ) {
+    }
+
+    public record EmotionInfo(
+            Long id,
+            String name
+    ) {
+    }
+
+    public record HashtagInfo(
+            Long id,
+            String name
     ) {
     }
 }
