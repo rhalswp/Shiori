@@ -50,8 +50,7 @@ class SearchIndexTaskProcessorIntegrationTest {
         jdbcTemplate.update(
                 """
                 DELETE FROM search_index_tasks
-                WHERE document_type = 'REVIEW'
-                  AND document_id = ?
+                WHERE document_id = ?
                 """,
                 documentId
         );
@@ -96,6 +95,40 @@ class SearchIndexTaskProcessorIntegrationTest {
 
         verify(searchIndexService).syncReview(documentId);
         assertEquals(0, taskCount());
+    }
+
+    @Test
+    void processesHashtagIndexTask() {
+        TransactionTemplate transaction =
+                new TransactionTemplate(transactionManager);
+
+        transaction.executeWithoutResult(status ->
+                enqueueService.enqueue(
+                        SearchDocumentType.HASHTAG,
+                        documentId
+                )
+        );
+
+        processor.processNow(
+                SearchDocumentType.HASHTAG,
+                documentId
+        );
+
+        verify(searchIndexService)
+                .syncHashtag(documentId);
+
+        int remainingTasks = jdbcTemplate.queryForObject(
+                """
+                SELECT count(*)
+                FROM search_index_tasks
+                WHERE document_type = 'HASHTAG'
+                  AND document_id = ?
+                """,
+                Integer.class,
+                documentId
+        );
+
+        assertEquals(0, remainingTasks);
     }
 
     @Test
