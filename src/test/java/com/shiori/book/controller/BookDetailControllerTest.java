@@ -8,6 +8,7 @@ import com.shiori.global.security.config.SecurityConfig;
 import com.shiori.global.security.handler.RestAccessDeniedHandler;
 import com.shiori.global.security.handler.RestAuthenticationEntryPoint;
 import com.shiori.global.security.jwt.JwtRoleConverter;
+import com.shiori.book.repository.BookViewRateLimitRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,9 +26,11 @@ import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -55,6 +58,9 @@ class BookDetailControllerTest {
 
     @MockitoBean
     private BookViewIdentityService identityService;
+
+    @MockitoBean
+    private BookViewRateLimitRepository rateLimitRepository;
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
@@ -89,6 +95,9 @@ class BookDetailControllerTest {
                         cookie
                 )
         );
+
+        when(rateLimitRepository.isAllowed(anyString()))
+                .thenReturn(true);
 
         when(bookDetailService.getDetail(
                 BOOK_ID,
@@ -204,6 +213,45 @@ class BookDetailControllerTest {
                         get("/api/v1/books/{bookId}", BOOK_ID)
                 )
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void rejectsNewGuestWhenRateLimitExceeded()
+            throws Exception {
+        ResponseCookie cookie =
+                ResponseCookie.from(
+                                BookViewIdentityService.COOKIE_NAME,
+                                VISITOR_ID
+                        )
+                        .httpOnly(true)
+                        .sameSite("Lax")
+                        .path("/")
+                        .build();
+
+        when(identityService.resolve(
+                isNull(),
+                any(HttpServletRequest.class)
+        )).thenReturn(
+                new BookViewIdentityService.Identity(
+                        "visitor:" + VISITOR_ID,
+                        cookie
+                )
+        );
+
+        when(rateLimitRepository.isAllowed(anyString()))
+                .thenReturn(false);
+
+        mockMvc.perform(
+                        get("/api/v1/books/{bookId}", BOOK_ID)
+                )
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.error.code")
+                        .value("TOO_MANY_REQUESTS"));
+
+        verifyNoInteractions(
+                bookViewService,
+                bookDetailService
+        );
     }
 
     private BookDetailResponse response(
