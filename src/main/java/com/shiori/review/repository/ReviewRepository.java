@@ -121,6 +121,32 @@ public interface ReviewRepository
             Pageable pageable
     );
 
+    @Query(
+            value = """
+                select review
+                from Review review
+                join fetch review.book
+                join fetch review.user
+                where review.user.id = :userId
+                  and review.status = :status
+                  and review.deletedAt is null
+                order by review.publishedAt desc,
+                         review.id desc
+                """,
+            countQuery = """
+                select count(review)
+                from Review review
+                where review.user.id = :userId
+                  and review.status = :status
+                  and review.deletedAt is null
+                """
+    )
+    Page<Review> findPublishedReviewsByUserId(
+            @Param("userId") Long userId,
+            @Param("status") ReviewStatus status,
+            Pageable pageable
+    );
+
     @Modifying
     @Query("""
             update Review review
