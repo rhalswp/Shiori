@@ -15,8 +15,6 @@ import com.shiori.search.dto.response.IntegratedSearchPageResponse;
 import com.shiori.search.dto.response.IntegratedSearchResponse;
 import com.shiori.search.dto.response.IntegratedUserSearchItemResponse;
 import com.shiori.search.dto.response.RelatedSearchItemResponse;
-import com.shiori.search.document.HashtagSearchDocument;
-import com.shiori.search.dto.response.HashtagSearchItemResponse;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -111,12 +109,6 @@ public class IntegratedSearchService {
                             page,
                             size
                     );
-                    case HASHTAG -> searchHashtags(
-                            keyword,
-                            page,
-                            size
-                    );
-
                 };
 
         return new IntegratedSearchResponse(
@@ -166,21 +158,10 @@ public class IntegratedSearchService {
                         UserSearchDocument.class
                 ).getTotalHits();
 
-        long hashtagCount =
-                operations.search(
-                        buildHashtagQuery(
-                                keyword,
-                                false,
-                                PageRequest.of(0, 1)
-                        ),
-                        HashtagSearchDocument.class
-                ).getTotalHits();
-
         return new IntegratedSearchCountResponse(
                 bookCount,
                 reviewCount,
-                userCount,
-                hashtagCount
+                userCount
         );
     }
 
@@ -383,52 +364,6 @@ public class IntegratedSearchService {
         );
     }
 
-    private IntegratedSearchPageResponse searchHashtags(
-            String keyword,
-            int page,
-            int size
-    ) {
-        Pageable pageable = PageRequest.of(
-                page,
-                size,
-                Sort.by(
-                        Sort.Order.desc("usageCount"),
-                        Sort.Order.asc("id")
-                )
-        );
-
-        SearchHits<HashtagSearchDocument> hits =
-                operations.search(
-                        buildHashtagQuery(
-                                keyword,
-                                false,
-                                pageable
-                        ),
-                        HashtagSearchDocument.class
-                );
-
-        List<HashtagSearchItemResponse> content =
-                hits.getSearchHits()
-                        .stream()
-                        .map(SearchHit::getContent)
-                        .map(hashtag ->
-                                new HashtagSearchItemResponse(
-                                        hashtag.getId(),
-                                        hashtag.getName(),
-                                        hashtag.getUsageCount()
-                                )
-                        )
-                        .toList();
-
-        return toPageResponse(
-                content,
-                hits.getTotalHits(),
-                page,
-                size
-        );
-    }
-
-
     private NativeQuery buildBookQuery(
             String keyword,
             boolean exact,
@@ -472,33 +407,7 @@ public class IntegratedSearchService {
 
         return builder.build();
     }
-
-    private NativeQuery buildHashtagQuery(
-            String keyword,
-            boolean exact,
-            Pageable pageable
-    ) {
-        NativeQueryBuilder builder =
-                NativeQuery.builder()
-                        .withPageable(pageable);
-
-        builder.withQuery(root -> root.bool(bool -> {
-            addKeywordClauses(
-                    bool,
-                    keyword,
-                    exact,
-                    new String[]{
-                            "nameExact"
-                    },
-                    new String[]{}
-            );
-
-            return bool;
-        }));
-
-        return builder.build();
-    }
-
+    
     private NativeQuery buildReviewQuery(
             String keyword,
             boolean exact,
