@@ -7,6 +7,8 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
+
 public interface ReviewBookmarkRepository
         extends JpaRepository<ReviewBookmark, ReviewBookmarkId> {
 
@@ -43,5 +45,16 @@ public interface ReviewBookmarkRepository
     int deleteByUserIdAndReviewId(
             @Param("userId") Long userId,
             @Param("reviewId") Long reviewId
+    );
+
+    @Query("""
+        select bookmark.review.id
+        from ReviewBookmark bookmark
+        where bookmark.user.id = :userId
+          and bookmark.review.id in :reviewIds
+        """)
+    List<Long> findReviewIdsByUserIdAndReviewIdIn(
+            @Param("userId") Long userId,
+            @Param("reviewIds") List<Long> reviewIds
     );
 }
