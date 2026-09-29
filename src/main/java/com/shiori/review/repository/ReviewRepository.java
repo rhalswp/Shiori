@@ -147,6 +147,19 @@ public interface ReviewRepository
             Pageable pageable
     );
 
+    @Query("""
+        select distinct review
+        from Review review
+        join fetch review.book
+        join fetch review.user
+        left join fetch review.emotions
+        left join fetch review.hashtags
+        where review.id in :reviewIds
+        """)
+    List<Review> findAllWithDetailsByIdIn(
+            @Param("reviewIds") List<Long> reviewIds
+    );
+
     @Modifying
     @Query("""
             update Review review
