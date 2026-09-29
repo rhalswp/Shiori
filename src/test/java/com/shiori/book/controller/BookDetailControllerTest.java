@@ -2,20 +2,16 @@ package com.shiori.book.controller;
 
 import com.shiori.book.dto.response.BookDetailResponse;
 import com.shiori.book.service.BookDetailService;
-import com.shiori.book.service.BookViewIdentityService;
 import com.shiori.book.service.BookViewService;
 import com.shiori.global.security.config.SecurityConfig;
 import com.shiori.global.security.handler.RestAccessDeniedHandler;
 import com.shiori.global.security.handler.RestAuthenticationEntryPoint;
 import com.shiori.global.security.jwt.JwtRoleConverter;
-import com.shiori.book.repository.BookViewRateLimitRepository;
-import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseCookie;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -24,28 +20,16 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-import static org.hamcrest.Matchers.containsString;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(BookDetailController.class)
 @Import(SecurityConfig.class)
 class BookDetailControllerTest {
 
     private static final Long BOOK_ID = 10L;
-
-    private static final String VISITOR_ID =
-            "7a4f80aa-182d-4b89-b773-36b38845c075";
 
     @Autowired
     private MockMvc mockMvc;
@@ -55,12 +39,6 @@ class BookDetailControllerTest {
 
     @MockitoBean
     private BookViewService bookViewService;
-
-    @MockitoBean
-    private BookViewIdentityService identityService;
-
-    @MockitoBean
-    private BookViewRateLimitRepository rateLimitRepository;
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
@@ -76,28 +54,6 @@ class BookDetailControllerTest {
 
     @Test
     void returnsBookDetailForGuest() throws Exception {
-        ResponseCookie cookie =
-                ResponseCookie.from(
-                                BookViewIdentityService.COOKIE_NAME,
-                                VISITOR_ID
-                        )
-                        .httpOnly(true)
-                        .sameSite("Lax")
-                        .path("/")
-                        .build();
-
-        when(identityService.resolve(
-                isNull(),
-                any(HttpServletRequest.class)
-        )).thenReturn(
-                new BookViewIdentityService.Identity(
-                        "visitor:" + VISITOR_ID,
-                        cookie
-                )
-        );
-
-        when(rateLimitRepository.isAllowed(anyString()))
-                .thenReturn(true);
 
         when(bookDetailService.getDetail(
                 BOOK_ID,
@@ -125,21 +81,10 @@ class BookDetailControllerTest {
                         jsonPath("$.data.popularHashtags[0].name")
                                 .value("인생책")
                 )
-                .andExpect(
-                        header().string(
-                                HttpHeaders.SET_COOKIE,
-                                containsString(
-                                        "bookViewVisitor="
-                                                + VISITOR_ID
-                                )
-                        )
-                )
+                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
                 .andExpect(jsonPath("$.error").isEmpty());
 
-        verify(bookViewService).record(
-                BOOK_ID,
-                "visitor:" + VISITOR_ID
-        );
+        verifyNoInteractions(bookViewService);
 
         verify(bookDetailService).getDetail(
                 BOOK_ID,
@@ -149,15 +94,6 @@ class BookDetailControllerTest {
 
     @Test
     void returnsBookDetailForLoggedInUser() throws Exception {
-        when(identityService.resolve(
-                eq(20L),
-                any(HttpServletRequest.class)
-        )).thenReturn(
-                new BookViewIdentityService.Identity(
-                        "user:20",
-                        null
-                )
-        );
 
         when(bookDetailService.getDetail(
                 BOOK_ID,
@@ -181,8 +117,7 @@ class BookDetailControllerTest {
                 );
 
         verify(bookViewService).record(
-                BOOK_ID,
-                "user:20"
+                BOOK_ID, 20L
         );
 
         verify(bookDetailService).getDetail(
@@ -192,17 +127,7 @@ class BookDetailControllerTest {
     }
 
     @Test
-    void allowsBookDetailWithoutAuthentication()
-            throws Exception {
-        when(identityService.resolve(
-                isNull(),
-                any(HttpServletRequest.class)
-        )).thenReturn(
-                new BookViewIdentityService.Identity(
-                        "visitor:" + VISITOR_ID,
-                        null
-                )
-        );
+    void allowsBookDetailWithoutAuthentication() throws Exception {
 
         when(bookDetailService.getDetail(
                 BOOK_ID,
@@ -213,45 +138,8 @@ class BookDetailControllerTest {
                         get("/api/v1/books/{bookId}", BOOK_ID)
                 )
                 .andExpect(status().isOk());
-    }
 
-    @Test
-    void rejectsNewGuestWhenRateLimitExceeded()
-            throws Exception {
-        ResponseCookie cookie =
-                ResponseCookie.from(
-                                BookViewIdentityService.COOKIE_NAME,
-                                VISITOR_ID
-                        )
-                        .httpOnly(true)
-                        .sameSite("Lax")
-                        .path("/")
-                        .build();
-
-        when(identityService.resolve(
-                isNull(),
-                any(HttpServletRequest.class)
-        )).thenReturn(
-                new BookViewIdentityService.Identity(
-                        "visitor:" + VISITOR_ID,
-                        cookie
-                )
-        );
-
-        when(rateLimitRepository.isAllowed(anyString()))
-                .thenReturn(false);
-
-        mockMvc.perform(
-                        get("/api/v1/books/{bookId}", BOOK_ID)
-                )
-                .andExpect(status().isTooManyRequests())
-                .andExpect(jsonPath("$.error.code")
-                        .value("TOO_MANY_REQUESTS"));
-
-        verifyNoInteractions(
-                bookViewService,
-                bookDetailService
-        );
+        verifyNoInteractions(bookViewService);
     }
 
     private BookDetailResponse response(

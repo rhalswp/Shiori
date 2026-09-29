@@ -57,7 +57,7 @@ class BookViewServiceTest {
 
         boolean recorded = bookViewService.record(
                 BOOK_ID,
-                VIEWER_KEY
+                20L
         );
 
         assertTrue(recorded);
@@ -85,7 +85,7 @@ class BookViewServiceTest {
 
         boolean recorded = bookViewService.record(
                 BOOK_ID,
-                VIEWER_KEY
+                20L
         );
 
         assertFalse(recorded);
@@ -110,7 +110,7 @@ class BookViewServiceTest {
                 BusinessException.class,
                 () -> bookViewService.record(
                         BOOK_ID,
-                        VIEWER_KEY
+                        20L
                 )
         );
 
@@ -143,7 +143,7 @@ class BookViewServiceTest {
                 IllegalStateException.class,
                 () -> bookViewService.record(
                         BOOK_ID,
-                        VIEWER_KEY
+                        20L
                 )
         );
 

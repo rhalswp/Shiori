@@ -1,9 +1,9 @@
 package com.shiori.book.service;
 
-import com.shiori.global.exception.BusinessException;
-import com.shiori.global.exception.ErrorCode;
 import com.shiori.book.repository.BookStatsRepository;
 import com.shiori.book.repository.BookViewDedupRepository;
+import com.shiori.global.exception.BusinessException;
+import com.shiori.global.exception.ErrorCode;
 import com.shiori.search.entity.SearchDocumentType;
 import com.shiori.search.service.SearchIndexTaskEnqueueService;
 import org.springframework.stereotype.Service;
@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 @Service
@@ -31,10 +32,10 @@ public class BookViewService {
     }
 
     @Transactional
-    public boolean record(
-            Long bookId,
-            String viewerKey
-    ) {
+    public boolean record(Long bookId, Long userId) {
+        Objects.requireNonNull(userId, "userId");
+        String viewerKey = "user:" + userId;
+
         boolean acquired = dedupRepository.tryAcquire(
                 bookId,
                 viewerKey
