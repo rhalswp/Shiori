@@ -25,7 +25,6 @@ public interface CommentRepository
     Optional<Comment> findByIdForUpdate(
             @Param("commentId") Long commentId
     );
-    
     @Query("""
         select distinct comment
         from Comment comment
