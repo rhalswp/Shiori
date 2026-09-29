@@ -137,7 +137,7 @@ class ReviewCommentControllerTest {
 
         verifyNoInteractions(commentCreateService);
     }
-    
+
     @Test
     void requiresLogin() throws Exception {
         doAnswer(invocation -> {
