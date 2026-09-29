@@ -150,6 +150,23 @@ public class SearchIndexService {
             readOnly = true,
             propagation = Propagation.REQUIRES_NEW
     )
+    public void syncHashtag(Long hashtagId) {
+        hashtagRepository.findById(hashtagId)
+                .ifPresentOrElse(
+                        hashtag -> operations.save(
+                                toHashtagDocument(hashtag)
+                        ),
+                        () -> operations.delete(
+                                hashtagId.toString(),
+                                HashtagSearchDocument.class
+                        )
+                );
+    }
+
+    @Transactional(
+            readOnly = true,
+            propagation = Propagation.REQUIRES_NEW
+    )
     public void syncBook(Long bookId) {
         bookRepository.findById(bookId).ifPresentOrElse(
                 book -> {
@@ -301,17 +318,7 @@ public class SearchIndexService {
         }
 
         for (Hashtag hashtag : hashtags) {
-            operations.save(
-                    new HashtagSearchDocument(
-                            hashtag.getId(),
-                            hashtag.getName(),
-                            normalize(hashtag.getName()),
-                            SearchSuffixes.from(
-                                    hashtag.getName()
-                            ),
-                            hashtag.getUsageCount()
-                    )
-            );
+            operations.save(toHashtagDocument(hashtag));
         }
 
         deleteStaleDocuments(
@@ -676,6 +683,18 @@ public class SearchIndexService {
         }
 
         return result.toString();
+    }
+
+    private HashtagSearchDocument toHashtagDocument(
+            Hashtag hashtag
+    ) {
+        return new HashtagSearchDocument(
+                hashtag.getId(),
+                hashtag.getName(),
+                normalize(hashtag.getName()),
+                SearchSuffixes.from(hashtag.getName()),
+                hashtag.getUsageCount()
+        );
     }
 
     private UserSearchDocument toUserDocument(
