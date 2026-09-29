@@ -15,6 +15,8 @@ import com.shiori.search.dto.response.IntegratedSearchPageResponse;
 import com.shiori.search.dto.response.IntegratedSearchResponse;
 import com.shiori.search.dto.response.IntegratedUserSearchItemResponse;
 import com.shiori.search.dto.response.RelatedSearchItemResponse;
+import com.shiori.search.document.HashtagSearchDocument;
+import com.shiori.search.dto.response.HashtagSearchItemResponse;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -61,19 +63,23 @@ public class IntegratedSearchService {
             int size
     ) {
         validatePage(page, size);
-        validateIds(genreIds);
-        validateIds(emotionIds);
+
+        IntegratedSearchType searchType =
+                type == null
+                        ? IntegratedSearchType.BOOK
+                        : type;
+
+        if (searchType == IntegratedSearchType.BOOK
+                || searchType == IntegratedSearchType.REVIEW) {
+            validateIds(genreIds);
+            validateIds(emotionIds);
+        }
 
         String keyword = normalizeRequired(rawKeyword);
 
         if (keyword.startsWith("#")) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
-
-        IntegratedSearchType searchType =
-                type == null
-                        ? IntegratedSearchType.BOOK
-                        : type;
 
         IntegratedSearchCountResponse counts =
                 countResults(keyword);
@@ -102,6 +108,11 @@ public class IntegratedSearchService {
                     case USER -> searchUsers(
                             keyword,
                             rawSort,
+                            page,
+                            size
+                    );
+                    case HASHTAG -> searchHashtags(
+                            keyword,
                             page,
                             size
                     );
@@ -155,10 +166,21 @@ public class IntegratedSearchService {
                         UserSearchDocument.class
                 ).getTotalHits();
 
+        long hashtagCount =
+                operations.search(
+                        buildHashtagQuery(
+                                keyword,
+                                false,
+                                PageRequest.of(0, 1)
+                        ),
+                        HashtagSearchDocument.class
+                ).getTotalHits();
+
         return new IntegratedSearchCountResponse(
                 bookCount,
                 reviewCount,
-                userCount
+                userCount,
+                hashtagCount
         );
     }
 
@@ -361,6 +383,51 @@ public class IntegratedSearchService {
         );
     }
 
+    private IntegratedSearchPageResponse searchHashtags(
+            String keyword,
+            int page,
+            int size
+    ) {
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(
+                        Sort.Order.desc("usageCount"),
+                        Sort.Order.asc("id")
+                )
+        );
+
+        SearchHits<HashtagSearchDocument> hits =
+                operations.search(
+                        buildHashtagQuery(
+                                keyword,
+                                false,
+                                pageable
+                        ),
+                        HashtagSearchDocument.class
+                );
+
+        List<HashtagSearchItemResponse> content =
+                hits.getSearchHits()
+                        .stream()
+                        .map(SearchHit::getContent)
+                        .map(hashtag ->
+                                new HashtagSearchItemResponse(
+                                        hashtag.getId(),
+                                        hashtag.getName(),
+                                        hashtag.getUsageCount()
+                                )
+                        )
+                        .toList();
+
+        return toPageResponse(
+                content,
+                hits.getTotalHits(),
+                page,
+                size
+        );
+    }
+
 
     private NativeQuery buildBookQuery(
             String keyword,
@@ -398,6 +465,32 @@ public class IntegratedSearchService {
                     bool,
                     "emotionIds",
                     emotionIds
+            );
+
+            return bool;
+        }));
+
+        return builder.build();
+    }
+
+    private NativeQuery buildHashtagQuery(
+            String keyword,
+            boolean exact,
+            Pageable pageable
+    ) {
+        NativeQueryBuilder builder =
+                NativeQuery.builder()
+                        .withPageable(pageable);
+
+        builder.withQuery(root -> root.bool(bool -> {
+            addKeywordClauses(
+                    bool,
+                    keyword,
+                    exact,
+                    new String[]{
+                            "nameExact"
+                    },
+                    new String[]{}
             );
 
             return bool;

@@ -63,6 +63,10 @@ public class SearchIndexTaskProcessor {
                         searchIndexService.syncUser(
                                 task.getDocumentId()
                         );
+                case HASHTAG ->
+                        searchIndexService.syncHashtag(
+                                task.getDocumentId()
+                        );
             }
 
             taskRepository.delete(task);

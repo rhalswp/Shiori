@@ -14,6 +14,7 @@ import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.repository.ReviewRepository;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
+import com.shiori.review.entity.Hashtag;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -91,6 +92,7 @@ class ReviewPublishServiceTest {
         User user = mock(User.class);
         Book book = mock(Book.class);
         Emotion emotion = mock(Emotion.class);
+        Hashtag hashtag = mock(Hashtag.class);
 
         when(userRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(user));
@@ -100,6 +102,9 @@ class ReviewPublishServiceTest {
 
         when(book.getId())
                 .thenReturn(2L);
+
+        when(hashtag.getId())
+                .thenReturn(30L);
 
         when(book.getThumbnailUrl())
                 .thenReturn(
@@ -118,7 +123,7 @@ class ReviewPublishServiceTest {
                 .thenReturn(Set.of(emotion));
 
         when(hashtagService.resolve(List.of("소설")))
-                .thenReturn(Set.of());
+                .thenReturn(Set.of(hashtag));
 
         when(reviewRepository.save(any(Review.class)))
                 .thenAnswer(invocation -> {
@@ -209,6 +214,9 @@ class ReviewPublishServiceTest {
         verify(searchIndexTaskEnqueueService)
                 .enqueueReviewChange(10L, 2L, 1L);
 
+        verify(searchIndexTaskEnqueueService)
+                .enqueueHashtagChanges(Set.of(30L));
+
         ArgumentCaptor<ReviewSearchIndexChangedEvent> eventCaptor =
                 ArgumentCaptor.forClass(ReviewSearchIndexChangedEvent.class);
 
@@ -217,6 +225,10 @@ class ReviewPublishServiceTest {
         assertEquals(10L, eventCaptor.getValue().reviewId());
         assertEquals(2L, eventCaptor.getValue().bookId());
         assertEquals(1L, eventCaptor.getValue().authorUserId());
+        assertEquals(
+                Set.of(30L),
+                eventCaptor.getValue().hashtagIds()
+        );
     }
 
     @Test

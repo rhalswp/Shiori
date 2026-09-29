@@ -69,6 +69,11 @@ public class ReviewDeleteService {
             return;
         }
 
+        Set<Long> hashtagIds = review.getHashtags()
+                .stream()
+                .map(hashtag -> hashtag.getId())
+                .collect(Collectors.toSet());
+
         deletePublished(review);
 
         searchIndexTaskEnqueueService.enqueueReviewChange(
@@ -77,14 +82,18 @@ public class ReviewDeleteService {
                 userId
         );
 
+        searchIndexTaskEnqueueService.enqueueHashtagChanges(
+                hashtagIds
+        );
+
         eventPublisher.publishEvent(
                 new ReviewSearchIndexChangedEvent(
                         reviewId,
                         review.getBook().getId(),
-                        userId
+                        userId,
+                        hashtagIds
                 )
         );
-
     }
 
     private Review findReview(Long reviewId) {
