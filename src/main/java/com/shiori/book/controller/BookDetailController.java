@@ -4,7 +4,10 @@ import com.shiori.book.dto.response.BookDetailResponse;
 import com.shiori.book.service.BookDetailService;
 import com.shiori.book.service.BookViewIdentityService;
 import com.shiori.book.service.BookViewService;
+import com.shiori.global.exception.BusinessException;
+import com.shiori.global.exception.ErrorCode;
 import com.shiori.global.response.ApiResponse;
+import com.shiori.book.repository.BookViewRateLimitRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
@@ -23,15 +26,18 @@ public class BookDetailController {
     private final BookDetailService bookDetailService;
     private final BookViewService bookViewService;
     private final BookViewIdentityService identityService;
+    private final BookViewRateLimitRepository rateLimitRepository;
 
     public BookDetailController(
             BookDetailService bookDetailService,
             BookViewService bookViewService,
-            BookViewIdentityService identityService
+            BookViewIdentityService identityService,
+            BookViewRateLimitRepository rateLimitRepository
     ) {
         this.bookDetailService = bookDetailService;
         this.bookViewService = bookViewService;
         this.identityService = identityService;
+        this.rateLimitRepository = rateLimitRepository;
     }
 
     @GetMapping("/{bookId}")
@@ -50,6 +56,19 @@ public class BookDetailController {
                         viewerId,
                         request
                 );
+
+        boolean newGuestVisitor =
+                viewerId == null
+                        && identity.cookie() != null;
+
+        if (newGuestVisitor
+                && !rateLimitRepository.isAllowed(
+                request.getRemoteAddr()
+        )) {
+            throw new BusinessException(
+                    ErrorCode.TOO_MANY_REQUESTS
+            );
+        }
 
         if (identity.cookie() != null) {
             response.addHeader(
