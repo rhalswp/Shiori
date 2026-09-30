@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface CommentRepository
@@ -23,5 +24,18 @@ public interface CommentRepository
             """)
     Optional<Comment> findByIdForUpdate(
             @Param("commentId") Long commentId
+    );
+    @Query("""
+        select distinct comment
+        from Comment comment
+        join fetch comment.user
+        left join fetch comment.replyToUser
+        left join fetch comment.parent
+        where comment.review.id = :reviewId
+        order by comment.createdAt asc,
+                 comment.id asc
+        """)
+    List<Comment> findAllByReviewId(
+            @Param("reviewId") Long reviewId
     );
 }
