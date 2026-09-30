@@ -183,13 +183,19 @@ class CommentQueryServiceTest {
     }
 
     @Test
-    void excludesDeletedReply() {
+    void keepsDeletedReply() {
         Review review = publishedReview();
 
         User author = user(
                 VIEWER_ID,
                 "작성자",
                 "author.jpg"
+        );
+
+        User replier = user(
+                30L,
+                "답글 작성자",
+                "replier.jpg"
         );
 
         Comment parent = mock(Comment.class);
@@ -201,7 +207,11 @@ class CommentQueryServiceTest {
         when(parent.getDeletedAt()).thenReturn(null);
 
         Comment deletedReply = mock(Comment.class);
+        when(deletedReply.getId()).thenReturn(301L);
         when(deletedReply.getParent()).thenReturn(parent);
+        when(deletedReply.getUser()).thenReturn(replier);
+        when(deletedReply.getReplyToUser()).thenReturn(author);
+        when(deletedReply.getCreatedAt()).thenReturn(time(13));
         when(deletedReply.getDeletedAt())
                 .thenReturn(time(14));
 
@@ -218,12 +228,18 @@ class CommentQueryServiceTest {
                 );
 
         assertEquals(1, result.content().size());
-        assertTrue(
-                result.content()
-                        .getFirst()
-                        .replies()
-                        .isEmpty()
+
+        var replies = result.content()
+                .getFirst()
+                .replies();
+
+        assertEquals(1, replies.size());
+        assertEquals(
+                "삭제된 댓글입니다",
+                replies.getFirst().content()
         );
+        assertTrue(replies.getFirst().isDeleted());
+        assertFalse(replies.getFirst().isMine());
     }
 
     @Test

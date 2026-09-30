@@ -138,9 +138,6 @@ public class CommentQueryService {
                 isMine(comment, viewerId),
                 comment.getDeletedAt() != null,
                 replies.stream()
-                        .filter(reply ->
-                                reply.getDeletedAt() == null
-                        )
                         .map(reply ->
                                 toReplyResponse(
                                         reply,
@@ -197,7 +194,8 @@ public class CommentQueryService {
     ) {
         User author = comment.getUser();
 
-        return viewerId != null
+        return comment.getDeletedAt() == null
+                && viewerId != null
                 && author.getDeletedAt() == null
                 && Objects.equals(
                 author.getId(),
