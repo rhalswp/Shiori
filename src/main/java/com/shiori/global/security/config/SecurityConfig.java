@@ -61,6 +61,14 @@ public class SecurityConfig {
                                 new RegexRequestMatcher(
                                         "^/api/v1/users/[0-9]+/reviews$",
                                         "GET"
+                                ),
+                                new RegexRequestMatcher(
+                                        "^/api/v1/users/[0-9]+/followers$",
+                                        "GET"
+                                ),
+                                new RegexRequestMatcher(
+                                        "^/api/v1/users/[0-9]+/followings$",
+                                        "GET"
                                 )
                         ).permitAll()
                         .requestMatchers(
