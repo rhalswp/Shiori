@@ -378,6 +378,122 @@ class ReviewRepositoryTest {
         );
         assertTrue(older.getId() < newer.getId());
     }
+    @Test
+    void countsPublishedUserReviews() {
+        String suffix = UUID.randomUUID()
+                .toString()
+                .substring(0, 8);
+
+        User author = userRepository.save(
+                User.createLocal(
+                        "profile-" + suffix + "@example.com",
+                        "encoded-password",
+                        "profile-" + suffix,
+                        (short) 2000,
+                        Gender.NONE,
+                        5
+                )
+        );
+
+        User other = userRepository.save(
+                User.createLocal(
+                        "other-" + suffix + "@example.com",
+                        "encoded-password",
+                        "other-" + suffix,
+                        (short) 2000,
+                        Gender.NONE,
+                        5
+                )
+        );
+
+        Emotion emotion = emotionRepository.findAll()
+                .stream()
+                .findFirst()
+                .orElseThrow();
+
+        createPublishedReview(
+                author,
+                createBook(suffix + "1"),
+                emotion,
+                "공개 리뷰",
+                OffsetDateTime.of(
+                        2026,
+                        9,
+                        20,
+                        12,
+                        0,
+                        0,
+                        0,
+                        ZoneOffset.UTC
+                )
+        );
+
+        Review draft = Review.draft(author);
+        draft.writeDraftText(
+                "임시저장 리뷰",
+                "임시저장 본문"
+        );
+        reviewRepository.save(draft);
+
+        Review deleted = createPublishedReview(
+                author,
+                createBook(suffix + "2"),
+                emotion,
+                "삭제된 리뷰",
+                OffsetDateTime.of(
+                        2026,
+                        9,
+                        21,
+                        12,
+                        0,
+                        0,
+                        0,
+                        ZoneOffset.UTC
+                )
+        );
+
+        deleted.delete(
+                OffsetDateTime.of(
+                        2026,
+                        9,
+                        22,
+                        12,
+                        0,
+                        0,
+                        0,
+                        ZoneOffset.UTC
+                )
+        );
+
+        createPublishedReview(
+                other,
+                createBook(suffix + "3"),
+                emotion,
+                "다른 사용자 리뷰",
+                OffsetDateTime.of(
+                        2026,
+                        9,
+                        23,
+                        12,
+                        0,
+                        0,
+                        0,
+                        ZoneOffset.UTC
+                )
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        long count =
+                reviewRepository
+                        .countByUser_IdAndStatusAndDeletedAtIsNull(
+                                author.getId(),
+                                ReviewStatus.PUBLISHED
+                        );
+
+        assertEquals(1L, count);
+    }
 
     private Book createBook(String suffix) {
         return bookRepository.save(
