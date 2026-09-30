@@ -1,0 +1,99 @@
+package com.shiori.main.repository;
+
+import com.shiori.book.entity.Book;
+import com.shiori.main.entity.RecommendationStrategy;
+import com.shiori.main.entity.UserRecommendation;
+import com.shiori.user.entity.User;
+import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+class UserRecommendationRepositoryTest {
+
+    @Autowired
+    private UserRecommendationRepository repository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Test
+    void savesReadsAndDeletesRecommendation() {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        Long genreId = jdbcTemplate.queryForObject(
+                "SELECT id FROM genres WHERE code <> -1 ORDER BY id LIMIT 1",
+                Long.class
+        );
+        Long userId = jdbcTemplate.queryForObject(
+                """
+                INSERT INTO users (email, password, nickname, birth_year)
+                VALUES (?, 'encoded', ?, 2000)
+                RETURNING id
+                """,
+                Long.class,
+                "recommend-" + suffix + "@example.com",
+                "recommend-" + suffix
+        );
+        Long bookId = jdbcTemplate.queryForObject(
+                """
+                INSERT INTO books (isbn, title, genre_id)
+                VALUES (?, '추천 저장 테스트 도서', ?)
+                RETURNING id
+                """,
+                Long.class,
+                "recommend-" + suffix,
+                genreId
+        );
+
+        User user = entityManager.getReference(User.class, userId);
+        Book book = entityManager.getReference(Book.class, bookId);
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+
+        repository.saveAll(List.of(UserRecommendation.create(
+                user,
+                book,
+                new BigDecimal("0.7500"),
+                RecommendationStrategy.PREFERENCE,
+                now
+        )));
+        entityManager.flush();
+        entityManager.clear();
+
+        List<UserRecommendation> active = repository.findActiveByUserId(
+                userId, now.plusMinutes(1), PageRequest.of(0, 1)
+        );
+
+        assertEquals(1, active.size());
+        assertEquals(bookId, active.getFirst().getBook().getId());
+        assertEquals(RecommendationStrategy.PREFERENCE,
+                active.getFirst().getStrategy());
+        assertTrue(repository.findActiveByUserId(
+                userId, now.plusDays(8), PageRequest.of(0, 1)
+        ).isEmpty());
+
+        assertEquals(1, repository.deleteByUserId(userId));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertTrue(repository.findActiveByUserId(
+                userId, now, PageRequest.of(0, 1)
+        ).isEmpty());
+    }
+}

@@ -27,6 +27,9 @@ public class ReviewSearchIndexChangedEventListener {
         process(SearchDocumentType.REVIEW, event.reviewId());
         process(SearchDocumentType.BOOK, event.bookId());
         process(SearchDocumentType.USER, event.authorUserId());
+        for (Long hashtagId : event.hashtagIds()) {
+            process(SearchDocumentType.HASHTAG, hashtagId);
+        }
     }
 
     private void process(

@@ -10,6 +10,7 @@ import com.shiori.search.document.ReviewSearchDocument;
 import com.shiori.search.document.UserSearchDocument;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
+import com.shiori.review.repository.HashtagRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -49,6 +50,9 @@ class SearchEngagementIndexServiceTest {
     @Mock
     private BookEmotionRepository bookEmotionRepository;
 
+    @Mock
+    private HashtagRepository hashtagRepository;
+
     private SearchIndexService searchIndexService;
 
     @BeforeEach
@@ -58,7 +62,8 @@ class SearchEngagementIndexServiceTest {
                 bookRepository,
                 reviewRepository,
                 userRepository,
-                bookEmotionRepository
+                bookEmotionRepository,
+                hashtagRepository
         );
     }
 

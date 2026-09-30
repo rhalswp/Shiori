@@ -16,6 +16,8 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import java.util.Set;
+
 @SpringBootTest
 class ReviewSearchIndexChangedEventListenerTest {
 
@@ -35,7 +37,12 @@ class ReviewSearchIndexChangedEventListenerTest {
 
         transaction.executeWithoutResult(status -> {
             eventPublisher.publishEvent(
-                    new ReviewSearchIndexChangedEvent(12L, 20L, 7L)
+                    new ReviewSearchIndexChangedEvent(
+                            12L,
+                            20L,
+                            7L,
+                            Set.of(30L, 31L)
+                    )
             );
 
             verify(processor, never()).processNow(any(), anyLong());
@@ -44,6 +51,14 @@ class ReviewSearchIndexChangedEventListenerTest {
         verify(processor).processNow(SearchDocumentType.REVIEW, 12L);
         verify(processor).processNow(SearchDocumentType.BOOK, 20L);
         verify(processor).processNow(SearchDocumentType.USER, 7L);
+        verify(processor).processNow(
+                SearchDocumentType.HASHTAG,
+                30L
+        );
+        verify(processor).processNow(
+                SearchDocumentType.HASHTAG,
+                31L
+        );
     }
 
     @Test
@@ -55,7 +70,10 @@ class ReviewSearchIndexChangedEventListenerTest {
                 transaction.executeWithoutResult(status -> {
                     eventPublisher.publishEvent(
                             new ReviewSearchIndexChangedEvent(
-                                    12L, 20L, 7L
+                                    12L,
+                                    20L,
+                                    7L,
+                                    Set.of(30L)
                             )
                     );
                     throw new RuntimeException("rollback");

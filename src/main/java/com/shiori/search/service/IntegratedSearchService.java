@@ -61,19 +61,23 @@ public class IntegratedSearchService {
             int size
     ) {
         validatePage(page, size);
-        validateIds(genreIds);
-        validateIds(emotionIds);
+
+        IntegratedSearchType searchType =
+                type == null
+                        ? IntegratedSearchType.BOOK
+                        : type;
+
+        if (searchType == IntegratedSearchType.BOOK
+                || searchType == IntegratedSearchType.REVIEW) {
+            validateIds(genreIds);
+            validateIds(emotionIds);
+        }
 
         String keyword = normalizeRequired(rawKeyword);
 
         if (keyword.startsWith("#")) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
-
-        IntegratedSearchType searchType =
-                type == null
-                        ? IntegratedSearchType.BOOK
-                        : type;
 
         IntegratedSearchCountResponse counts =
                 countResults(keyword);
@@ -105,7 +109,6 @@ public class IntegratedSearchService {
                             page,
                             size
                     );
-
                 };
 
         return new IntegratedSearchResponse(
@@ -360,7 +363,6 @@ public class IntegratedSearchService {
                 size
         );
     }
-
 
     private NativeQuery buildBookQuery(
             String keyword,

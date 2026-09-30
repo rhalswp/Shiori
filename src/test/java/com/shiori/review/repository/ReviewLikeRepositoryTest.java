@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -26,6 +27,9 @@ class ReviewLikeRepositoryTest {
 
     @Autowired
     private ReviewRepository reviewRepository;
+
+    @Autowired
+    private ReviewBookmarkRepository bookmarkRepository;
 
     @Autowired
     private UserRepository userRepository;
@@ -68,6 +72,48 @@ class ReviewLikeRepositoryTest {
                         user.getId(),
                         review.getId()
                 )
+        );
+    }
+
+    @Test
+    void findsLikedReviewIds() {
+        User user = createUser("reaction");
+
+        Review likedReview = reviewRepository.save(
+                Review.draft(user)
+        );
+
+        Review bookmarkedReview = reviewRepository.save(
+                Review.draft(user)
+        );
+
+        entityManager.flush();
+
+        likeRepository.insertIfAbsent(
+                user.getId(),
+                likedReview.getId()
+        );
+
+        bookmarkRepository.insertIfAbsent(
+                user.getId(),
+                bookmarkedReview.getId()
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        List<Long> likedReviewIds =
+                likeRepository.findReviewIdsByUserIdAndReviewIdIn(
+                        user.getId(),
+                        List.of(
+                                likedReview.getId(),
+                                bookmarkedReview.getId()
+                        )
+                );
+
+        assertEquals(
+                List.of(likedReview.getId()),
+                likedReviewIds
         );
     }
 

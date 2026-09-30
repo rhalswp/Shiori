@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.Objects;
 
 @Service
@@ -28,6 +29,23 @@ public class SearchIndexTaskEnqueueService {
         enqueue(SearchDocumentType.REVIEW, reviewId);
         enqueue(SearchDocumentType.BOOK, bookId);
         enqueue(SearchDocumentType.USER, authorUserId);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void enqueueHashtagChanges(
+            Collection<Long> hashtagIds
+    ) {
+        Objects.requireNonNull(hashtagIds);
+
+        hashtagIds.stream()
+                .filter(Objects::nonNull)
+                .distinct()
+                .forEach(hashtagId ->
+                        enqueue(
+                                SearchDocumentType.HASHTAG,
+                                hashtagId
+                        )
+                );
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

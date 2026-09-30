@@ -4,11 +4,11 @@ import com.shiori.book.entity.BookEmotion;
 import com.shiori.book.entity.BookEmotionId;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import java.util.Collection;
 
 import java.util.List;
 
-public interface BookEmotionRepository
-        extends JpaRepository<BookEmotion, BookEmotionId> {
+public interface BookEmotionRepository extends JpaRepository<BookEmotion, BookEmotionId> {
 
     @Query("""
             select bookEmotion
@@ -24,4 +24,6 @@ public interface BookEmotionRepository
     findTop3ByBook_IdOrderByMergedScoreDescEmotion_IdAsc(
             Long bookId
     );
+
+    List<BookEmotion> findByBook_IdIn(Collection<Long> bookIds);
 }

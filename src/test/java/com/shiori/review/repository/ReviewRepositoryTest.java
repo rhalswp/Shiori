@@ -1,5 +1,10 @@
 package com.shiori.review.repository;
 
+import com.shiori.book.entity.Book;
+import com.shiori.book.repository.BookRepository;
+import com.shiori.emotion.entity.Emotion;
+import com.shiori.emotion.repository.EmotionRepository;
+import com.shiori.genre.repository.GenreRepository;
 import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
 import com.shiori.user.entity.Gender;
@@ -16,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -31,6 +37,15 @@ class ReviewRepositoryTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private BookRepository bookRepository;
+
+    @Autowired
+    private EmotionRepository emotionRepository;
+
+    @Autowired
+    private GenreRepository genreRepository;
 
     @Autowired
     private EntityManager entityManager;
@@ -211,5 +226,195 @@ class ReviewRepositoryTest {
         );
         assertTrue(result.isFirst());
         assertTrue(result.hasNext());
+    }
+
+    @Test
+    void findsPublishedReviewsByAuthor() {
+        String suffix = UUID.randomUUID()
+                .toString()
+                .substring(0, 8);
+
+        User author = userRepository.save(
+                User.createLocal(
+                        "published-" + suffix + "@example.com",
+                        "encoded-password",
+                        "published-" + suffix,
+                        (short) 2000,
+                        Gender.NONE,
+                        5
+                )
+        );
+
+        User other = userRepository.save(
+                User.createLocal(
+                        "other-published-" + suffix + "@example.com",
+                        "encoded-password",
+                        "other-" + suffix,
+                        (short) 2000,
+                        Gender.NONE,
+                        5
+                )
+        );
+
+        Book olderBook = createBook(suffix + "1");
+        Book newerBook = createBook(suffix + "2");
+        Book deletedBook = createBook(suffix + "3");
+
+        Emotion emotion = emotionRepository
+                .findAllByOrderByDisplayOrderAsc()
+                .getFirst();
+
+        Review older = createPublishedReview(
+                author,
+                olderBook,
+                emotion,
+                "이전 리뷰",
+                OffsetDateTime.of(
+                        2026,
+                        9,
+                        20,
+                        12,
+                        0,
+                        0,
+                        0,
+                        ZoneOffset.UTC
+                )
+        );
+
+        Review newer = createPublishedReview(
+                author,
+                newerBook,
+                emotion,
+                "최신 리뷰",
+                OffsetDateTime.of(
+                        2026,
+                        9,
+                        21,
+                        12,
+                        0,
+                        0,
+                        0,
+                        ZoneOffset.UTC
+                )
+        );
+
+        createPublishedReview(
+                other,
+                olderBook,
+                emotion,
+                "다른 사용자 리뷰",
+                OffsetDateTime.of(
+                        2026,
+                        9,
+                        22,
+                        12,
+                        0,
+                        0,
+                        0,
+                        ZoneOffset.UTC
+                )
+        );
+
+        Review draft = Review.draft(author);
+        draft.writeDraftText("임시저장 리뷰", "본문");
+        reviewRepository.save(draft);
+
+        Review deleted = createPublishedReview(
+                author,
+                deletedBook,
+                emotion,
+                "삭제된 리뷰",
+                OffsetDateTime.of(
+                        2026,
+                        9,
+                        23,
+                        12,
+                        0,
+                        0,
+                        0,
+                        ZoneOffset.UTC
+                )
+        );
+
+        deleted.delete(
+                OffsetDateTime.of(
+                        2026,
+                        9,
+                        24,
+                        12,
+                        0,
+                        0,
+                        0,
+                        ZoneOffset.UTC
+                )
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Page<Review> result =
+                reviewRepository.findPublishedReviewsByUserId(
+                        author.getId(),
+                        ReviewStatus.PUBLISHED,
+                        PageRequest.of(0, 1)
+                );
+
+        assertEquals(1, result.getContent().size());
+        assertEquals(
+                newer.getId(),
+                result.getContent().getFirst().getId()
+        );
+        assertEquals(2L, result.getTotalElements());
+        assertEquals(2, result.getTotalPages());
+        assertTrue(result.isFirst());
+        assertTrue(result.hasNext());
+        assertEquals(
+                newerBook.getId(),
+                result.getContent().getFirst().getBook().getId()
+        );
+        assertEquals(
+                author.getId(),
+                result.getContent().getFirst().getUser().getId()
+        );
+        assertTrue(older.getId() < newer.getId());
+    }
+
+    private Book createBook(String suffix) {
+        return bookRepository.save(
+                Book.create(
+                        "978" + suffix,
+                        "작성자 리뷰 도서",
+                        "테스트 작가",
+                        "테스트 출판사",
+                        null,
+                        null,
+                        null,
+                        genreRepository.findAll().getFirst()
+                )
+        );
+    }
+
+    private Review createPublishedReview(
+            User author,
+            Book book,
+            Emotion emotion,
+            String title,
+            OffsetDateTime publishedAt
+    ) {
+        Review review = Review.draft(author);
+
+        review.writeDraft(
+                book,
+                title,
+                "리뷰 본문",
+                (short) 8,
+                Set.of(emotion),
+                Set.of(),
+                null
+        );
+
+        review.publish(publishedAt);
+
+        return reviewRepository.save(review);
     }
 }

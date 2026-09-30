@@ -152,11 +152,19 @@ class ReviewDeleteServiceTest {
                 );
 
         verify(eventPublisher).publishEvent(
-                new ReviewSearchIndexChangedEvent(12L, 20L, 7L)
+                new ReviewSearchIndexChangedEvent(
+                        12L,
+                        20L,
+                        7L,
+                        Set.of(30L)
+                )
         );
 
         verify(searchIndexTaskEnqueueService)
                 .enqueueReviewChange(12L, 20L, 7L);
+
+        verify(searchIndexTaskEnqueueService)
+                .enqueueHashtagChanges(Set.of(30L));
     }
 
     @Test
@@ -190,6 +198,18 @@ class ReviewDeleteServiceTest {
 
         verifyNoInteractions(
                 hashtagStatsRepository
+        );
+
+        verify(searchIndexTaskEnqueueService)
+                .enqueueHashtagChanges(Set.of());
+
+        verify(eventPublisher).publishEvent(
+                new ReviewSearchIndexChangedEvent(
+                        12L,
+                        20L,
+                        7L,
+                        Set.of()
+                )
         );
 
         verify(emotionStatsService)

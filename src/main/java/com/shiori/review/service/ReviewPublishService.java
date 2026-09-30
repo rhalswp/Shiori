@@ -21,6 +21,8 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class ReviewPublishService {
@@ -117,20 +119,29 @@ public class ReviewPublishService {
                 publishedAt
         );
 
+        Set<Long> hashtagIds = saved.getHashtags()
+                .stream()
+                .map(hashtag -> hashtag.getId())
+                .collect(Collectors.toSet());
+
         searchIndexTaskEnqueueService.enqueueReviewChange(
                 saved.getId(),
                 book.getId(),
                 userId
         );
 
+        searchIndexTaskEnqueueService.enqueueHashtagChanges(
+                hashtagIds
+        );
+
         eventPublisher.publishEvent(
                 new ReviewSearchIndexChangedEvent(
                         saved.getId(),
                         book.getId(),
-                        userId
+                        userId,
+                        hashtagIds
                 )
         );
-
         return new ReviewCreateResponse(
                 saved.getId(),
                 saved.getStatus()

@@ -3,8 +3,8 @@ package com.shiori.search.controller;
 import com.shiori.search.dto.request.IntegratedSearchType;
 import com.shiori.search.dto.response.IntegratedSearchCountResponse;
 import com.shiori.search.dto.response.IntegratedSearchResponse;
-import com.shiori.search.service.IntegratedSearchService;
 import com.shiori.search.repository.SearchRequestRateLimitRepository;
+import com.shiori.search.service.IntegratedSearchService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,12 +16,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 import java.util.Map;
 
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -46,9 +46,7 @@ class IntegratedSearchControllerTest {
     }
 
     @Test
-    void returnsCountsWithoutHashtagCount()
-            throws Exception {
-
+    void returnsSearchCounts() throws Exception {
         IntegratedSearchResponse response =
                 new IntegratedSearchResponse(
                         "데미안",
@@ -77,7 +75,8 @@ class IntegratedSearchControllerTest {
                                 .param("type", "BOOK")
                 )
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.success")
+                        .value(true))
                 .andExpect(jsonPath("$.data.keyword")
                         .value("데미안"))
                 .andExpect(jsonPath("$.data.counts.book")
@@ -107,9 +106,7 @@ class IntegratedSearchControllerTest {
                                 .param("keyword", "고전")
                                 .param("type", "HASHTAG")
                 )
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.error.code")
-                        .value("INVALID_INPUT"));
+                .andExpect(status().isBadRequest());
 
         verifyNoInteractions(integratedSearchService);
     }

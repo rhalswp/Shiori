@@ -46,14 +46,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(
-                                new RegexRequestMatcher(
-                                        "^/api/v1/reviews/[0-9]+$",
-                                        "GET"
-                                ),
-                                new RegexRequestMatcher(
-                                        "^/api/v1/books/[0-9]+$",
-                                        "GET"
-                                )
+                                new RegexRequestMatcher("^/api/v1/reviews/[0-9]+$", "GET"),
+                                new RegexRequestMatcher("^/api/v1/books/[0-9]+$", "GET"),
+                                new RegexRequestMatcher("^/api/v1/users/[0-9]+/reviews$", "GET")
                         ).permitAll()
                         .requestMatchers(
                                 HttpMethod.POST,
@@ -73,7 +68,8 @@ public class SecurityConfig {
                                 "/api/v1/books",
                                 "/api/v1/main/best-books",
                                 "/api/v1/main/popular-reviews",
-                                "/api/v1/main/curation"
+                                "/api/v1/main/curation",
+                                "/api/v1/main/hero/common"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )

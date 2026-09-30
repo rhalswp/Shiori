@@ -8,6 +8,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.elasticsearch.annotations.Document;
 import org.springframework.data.elasticsearch.annotations.Field;
 import org.springframework.data.elasticsearch.annotations.FieldType;
+import java.util.List;
 
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -23,6 +24,9 @@ public class HashtagSearchDocument {
 
     @Field(type = FieldType.Keyword)
     private String nameExact;
+
+    @Field(type = FieldType.Keyword)
+    private List<String> searchSuffixes;
 
     private int usageCount;
 }
