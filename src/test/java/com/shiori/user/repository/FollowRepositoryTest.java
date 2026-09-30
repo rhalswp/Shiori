@@ -3,12 +3,15 @@ package com.shiori.user.repository;
 import com.shiori.user.entity.FollowId;
 import com.shiori.user.entity.Gender;
 import com.shiori.user.entity.User;
+import com.shiori.user.entity.Follow;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 
 import java.util.UUID;
 
@@ -112,6 +115,79 @@ class FollowRepositoryTest {
                     );
                     entityManager.flush();
                 }
+        );
+    }
+
+    @Test
+    void findsFollowers() {
+        User owner = createUser("owner");
+        User first = createUser("follower1");
+        User second = createUser("follower2");
+
+        followRepository.insertIfAbsent(
+                first.getId(),
+                owner.getId()
+        );
+        followRepository.insertIfAbsent(
+                second.getId(),
+                owner.getId()
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Page<Follow> result = followRepository.findFollowers(
+                owner.getId(),
+                PageRequest.of(0, 1)
+        );
+
+        assertEquals(1, result.getContent().size());
+        assertEquals(2L, result.getTotalElements());
+        assertEquals(2, result.getTotalPages());
+        assertTrue(result.isFirst());
+        assertTrue(result.hasNext());
+        assertEquals(
+                second.getId(),
+                result.getContent()
+                        .getFirst()
+                        .getFollower()
+                        .getId()
+        );
+    }
+
+    @Test
+    void findsFollowings() {
+        User owner = createUser("owner2");
+        User first = createUser("follower1");
+        User second = createUser("follower2");
+        followRepository.insertIfAbsent(
+                owner.getId(),
+                first.getId()
+        );
+        followRepository.insertIfAbsent(
+                owner.getId(),
+                second.getId()
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Page<Follow> result = followRepository.findFollowings(
+                owner.getId(),
+                PageRequest.of(0, 1)
+        );
+
+        assertEquals(1, result.getContent().size());
+        assertEquals(2L, result.getTotalElements());
+        assertEquals(2, result.getTotalPages());
+        assertTrue(result.isFirst());
+        assertTrue(result.hasNext());
+        assertEquals(
+                second.getId(),
+                result.getContent()
+                        .getFirst()
+                        .getFollowing()
+                        .getId()
         );
     }
 
