@@ -183,6 +183,50 @@ class CommentQueryServiceTest {
     }
 
     @Test
+    void keepsDeletedCommentWithoutReplies() {
+        Review review = publishedReview();
+
+        User author = user(
+                VIEWER_ID,
+                "작성자",
+                "author.jpg"
+        );
+
+        Comment deleted = mock(Comment.class);
+        when(deleted.getId()).thenReturn(250L);
+        when(deleted.getParent()).thenReturn(null);
+        when(deleted.getUser()).thenReturn(author);
+        when(deleted.getCreatedAt()).thenReturn(time(12));
+        when(deleted.getDeletedAt()).thenReturn(time(14));
+
+        when(reviewRepository.findById(REVIEW_ID))
+                .thenReturn(Optional.of(review));
+
+        when(commentRepository.findAllByReviewId(REVIEW_ID))
+                .thenReturn(List.of(deleted));
+
+        CommentListResponse result =
+                service.getComments(
+                        REVIEW_ID,
+                        VIEWER_ID
+                );
+
+        assertEquals(1, result.content().size());
+        assertEquals(
+                "삭제된 댓글입니다",
+                result.content().getFirst().content()
+        );
+        assertTrue(result.content().getFirst().isDeleted());
+        assertFalse(result.content().getFirst().isMine());
+        assertTrue(
+                result.content()
+                        .getFirst()
+                        .replies()
+                        .isEmpty()
+        );
+    }
+
+    @Test
     void keepsDeletedReply() {
         Review review = publishedReview();
 

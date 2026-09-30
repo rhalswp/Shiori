@@ -47,12 +47,6 @@ public class CommentQueryService {
                 .filter(comment ->
                         comment.getParent() == null
                 )
-                .filter(comment ->
-                        shouldKeepParent(
-                                comment,
-                                repliesByParent
-                        )
-                )
                 .map(comment ->
                         toParentResponse(
                                 comment,
@@ -110,20 +104,6 @@ public class CommentQueryService {
 
         return repliesByParent;
     }
-
-    private boolean shouldKeepParent(
-            Comment parent,
-            Map<Long, List<Comment>> repliesByParent
-    ) {
-        return parent.getDeletedAt() == null
-                || !repliesByParent
-                .getOrDefault(
-                        parent.getId(),
-                        List.of()
-                )
-                .isEmpty();
-    }
-
     private CommentResponse toParentResponse(
             Comment comment,
             Long viewerId,
