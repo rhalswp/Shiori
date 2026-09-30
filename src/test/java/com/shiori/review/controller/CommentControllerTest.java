@@ -3,6 +3,7 @@ package com.shiori.review.controller;
 import com.shiori.review.dto.request.CommentUpdateRequest;
 import com.shiori.review.dto.response.CommentUpdateResponse;
 import com.shiori.review.service.CommentUpdateService;
+import com.shiori.review.service.CommentDeleteService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -10,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -19,6 +21,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -30,6 +33,9 @@ class CommentControllerTest {
 
     @MockitoBean
     private CommentUpdateService commentUpdateService;
+
+    @MockitoBean
+    private CommentDeleteService commentDeleteService;
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
@@ -93,6 +99,45 @@ class CommentControllerTest {
 
         verify(commentUpdateService, never()).update(
                 any(),
+                any(),
+                any()
+        );
+    }
+
+    @Test
+    void deletesComment() throws Exception {
+        mockMvc.perform(
+                        delete(
+                                "/api/v1/comments/{commentId}",
+                                10L
+                        )
+                                .with(jwt().jwt(token ->
+                                        token.subject("42")
+                                ))
+                                .with(csrf())
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.error").doesNotExist());
+
+        verify(commentDeleteService).delete(
+                42L,
+                10L
+        );
+    }
+
+    @Test
+    void requiresLoginForDelete() throws Exception {
+        mockMvc.perform(
+                        delete(
+                                "/api/v1/comments/{commentId}",
+                                10L
+                        )
+                                .with(csrf())
+                )
+                .andExpect(status().isUnauthorized());
+
+        verify(commentDeleteService, never()).delete(
                 any(),
                 any()
         );
