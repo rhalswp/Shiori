@@ -13,6 +13,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
+import java.time.OffsetDateTime;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -50,7 +51,7 @@ class CommentUpdateServiceTest {
         CommentUpdateRequest request =
                 new CommentUpdateRequest("수정한 댓글");
 
-        when(commentRepository.findByIdForUpdate(COMMENT_ID))
+        when(commentRepository.findAnyByIdForUpdate(COMMENT_ID))
                 .thenReturn(Optional.of(comment));
         when(comment.getUser()).thenReturn(author);
         when(author.getId()).thenReturn(USER_ID);
@@ -74,7 +75,7 @@ class CommentUpdateServiceTest {
         CommentUpdateRequest request =
                 new CommentUpdateRequest("수정 시도");
 
-        when(commentRepository.findByIdForUpdate(COMMENT_ID))
+        when(commentRepository.findAnyByIdForUpdate(COMMENT_ID))
                 .thenReturn(Optional.of(comment));
         when(comment.getUser()).thenReturn(author);
         when(author.getId()).thenReturn(OTHER_USER_ID);
@@ -96,7 +97,7 @@ class CommentUpdateServiceTest {
         CommentUpdateRequest request =
                 new CommentUpdateRequest("수정 시도");
 
-        when(commentRepository.findByIdForUpdate(COMMENT_ID))
+        when(commentRepository.findAnyByIdForUpdate(COMMENT_ID))
                 .thenReturn(Optional.empty());
 
         assertThrows(
@@ -107,5 +108,27 @@ class CommentUpdateServiceTest {
                         request
                 )
         );
+    }
+
+    @Test
+    void rejectsDeletedComment() {
+        CommentUpdateRequest request =
+                new CommentUpdateRequest("수정 시도");
+
+        when(commentRepository.findAnyByIdForUpdate(COMMENT_ID))
+                .thenReturn(Optional.of(comment));
+        when(comment.getDeletedAt())
+                .thenReturn(OffsetDateTime.now());
+
+        assertThrows(
+                BusinessException.class,
+                () -> commentUpdateService.update(
+                        USER_ID,
+                        COMMENT_ID,
+                        request
+                )
+        );
+
+        verify(comment, never()).updateContent(request.content());
     }
 }

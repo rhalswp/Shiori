@@ -24,4 +24,15 @@ public interface CommentRepository
     Optional<Comment> findByIdForUpdate(
             @Param("commentId") Long commentId
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        select comment
+        from Comment comment
+        join fetch comment.user
+        where comment.id = :commentId
+        """)
+    Optional<Comment> findAnyByIdForUpdate(
+            @Param("commentId") Long commentId
+    );
 }

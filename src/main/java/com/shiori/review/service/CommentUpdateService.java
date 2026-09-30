@@ -23,12 +23,18 @@ public class CommentUpdateService {
             CommentUpdateRequest request
     ) {
         Comment comment = commentRepository
-                .findByIdForUpdate(commentId)
+                .findAnyByIdForUpdate(commentId)
                 .orElseThrow(
                         () -> new BusinessException(
                                 ErrorCode.COMMENT_NOT_FOUND
                         )
                 );
+
+        if (comment.getDeletedAt() != null) {
+            throw new BusinessException(
+                    ErrorCode.RESOURCE_DELETED
+            );
+        }
 
         if (!comment.getUser().getId().equals(userId)) {
             throw new BusinessException(
