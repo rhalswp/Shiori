@@ -96,6 +96,14 @@ public class Comment {
         this.content = content;
     }
 
+    public void delete() {
+        if (deletedAt != null) {
+            return;
+        }
+
+        deletedAt = OffsetDateTime.now(ZoneOffset.UTC);
+    }
+
     private static String validateContent(String content) {
         if (content == null || content.isBlank()) {
             throw new IllegalArgumentException(
