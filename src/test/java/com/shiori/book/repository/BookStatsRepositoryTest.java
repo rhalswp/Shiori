@@ -196,6 +196,32 @@ class BookStatsRepositoryTest {
         );
     }
 
+    @Test
+    void incrementsViewCount() throws Exception {
+        List<Integer> results = runConcurrently(
+                REQUESTS,
+                () -> repository.incrementViewCount(bookId)
+        );
+
+        Integer viewCount = jdbcTemplate.queryForObject(
+                """
+                SELECT view_count
+                FROM books
+                WHERE id = ?
+                """,
+                Integer.class,
+                bookId
+        );
+
+        assertAll(
+                () -> assertTrue(
+                        results.stream()
+                                .allMatch(result -> result == 1)
+                ),
+                () -> assertEquals(REQUESTS, viewCount)
+        );
+    }
+
     private int[] findStats() {
         return jdbcTemplate.queryForObject(
                 """

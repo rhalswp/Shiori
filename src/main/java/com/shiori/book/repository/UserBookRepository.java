@@ -13,6 +13,11 @@ import java.util.Optional;
 public interface UserBookRepository
         extends JpaRepository<UserBook, Long> {
 
+    Optional<UserBook> findByUser_IdAndBook_Id(
+            Long userId,
+            Long bookId
+    );
+
     /** 리뷰 발행 중 서재 상태가 동시에 변경되지 않도록 잠근다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""

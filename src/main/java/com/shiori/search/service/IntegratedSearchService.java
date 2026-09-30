@@ -407,7 +407,7 @@ public class IntegratedSearchService {
 
         return builder.build();
     }
-    
+
     private NativeQuery buildReviewQuery(
             String keyword,
             boolean exact,
