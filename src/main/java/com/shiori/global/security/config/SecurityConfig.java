@@ -53,6 +53,14 @@ public class SecurityConfig {
                                 new RegexRequestMatcher(
                                         "^/api/v1/reviews/[0-9]+/comments$",
                                         "GET"
+                                ),
+                                new RegexRequestMatcher(
+                                        "^/api/v1/books/[0-9]+$",
+                                        "GET"
+                                ),
+                                new RegexRequestMatcher(
+                                        "^/api/v1/users/[0-9]+/reviews$",
+                                        "GET"
                                 )
                         ).permitAll()
                         .requestMatchers(
@@ -73,7 +81,8 @@ public class SecurityConfig {
                                 "/api/v1/books",
                                 "/api/v1/main/best-books",
                                 "/api/v1/main/popular-reviews",
-                                "/api/v1/main/curation"
+                                "/api/v1/main/curation",
+                                "/api/v1/main/hero/common"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
