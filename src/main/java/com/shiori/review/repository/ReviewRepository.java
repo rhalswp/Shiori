@@ -98,6 +98,11 @@ public interface ReviewRepository
             ReviewStatus status
     );
 
+    long countByUser_IdAndStatusAndDeletedAtIsNull(
+            Long userId,
+            ReviewStatus status
+    );
+
     /** 삭제되지 않은 공개 리뷰에서 감정별 선택 횟수를 조회한다. */
     @Query("""
             select
