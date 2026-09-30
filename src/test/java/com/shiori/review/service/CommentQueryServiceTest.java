@@ -183,6 +183,50 @@ class CommentQueryServiceTest {
     }
 
     @Test
+    void excludesDeletedReply() {
+        Review review = publishedReview();
+
+        User author = user(
+                VIEWER_ID,
+                "작성자",
+                "author.jpg"
+        );
+
+        Comment parent = mock(Comment.class);
+        when(parent.getId()).thenReturn(300L);
+        when(parent.getParent()).thenReturn(null);
+        when(parent.getContent()).thenReturn("부모 댓글");
+        when(parent.getUser()).thenReturn(author);
+        when(parent.getCreatedAt()).thenReturn(time(12));
+        when(parent.getDeletedAt()).thenReturn(null);
+
+        Comment deletedReply = mock(Comment.class);
+        when(deletedReply.getParent()).thenReturn(parent);
+        when(deletedReply.getDeletedAt())
+                .thenReturn(time(14));
+
+        when(reviewRepository.findById(REVIEW_ID))
+                .thenReturn(Optional.of(review));
+
+        when(commentRepository.findAllByReviewId(REVIEW_ID))
+                .thenReturn(List.of(parent, deletedReply));
+
+        CommentListResponse result =
+                service.getComments(
+                        REVIEW_ID,
+                        VIEWER_ID
+                );
+
+        assertEquals(1, result.content().size());
+        assertTrue(
+                result.content()
+                        .getFirst()
+                        .replies()
+                        .isEmpty()
+        );
+    }
+
+    @Test
     void rejectsMissingReview() {
         when(reviewRepository.findById(REVIEW_ID))
                 .thenReturn(Optional.empty());
