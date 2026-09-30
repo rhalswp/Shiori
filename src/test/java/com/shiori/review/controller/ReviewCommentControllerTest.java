@@ -6,7 +6,11 @@ import com.shiori.global.security.handler.RestAuthenticationEntryPoint;
 import com.shiori.global.security.jwt.JwtRoleConverter;
 import com.shiori.review.dto.request.CommentCreateRequest;
 import com.shiori.review.dto.response.CommentCreateResponse;
+import com.shiori.review.dto.response.CommentListResponse;
+import com.shiori.review.dto.response.CommentResponse;
 import com.shiori.review.service.CommentCreateService;
+import com.shiori.review.service.CommentQueryService;
+import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -16,18 +20,21 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import jakarta.servlet.http.HttpServletResponse;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.mockito.Mockito.doAnswer;
 
 @WebMvcTest(ReviewCommentController.class)
 @Import(SecurityConfig.class)
@@ -42,6 +49,9 @@ class ReviewCommentControllerTest {
     private CommentCreateService commentCreateService;
 
     @MockitoBean
+    private CommentQueryService commentQueryService;
+
+    @MockitoBean
     private JwtDecoder jwtDecoder;
 
     @MockitoBean
@@ -52,6 +62,75 @@ class ReviewCommentControllerTest {
 
     @MockitoBean
     private RestAccessDeniedHandler accessDeniedHandler;
+
+    @Test
+    void returnsCommentsForGuest() throws Exception {
+        when(commentQueryService.getComments(
+                REVIEW_ID,
+                null
+        )).thenReturn(commentList(false));
+
+        mockMvc.perform(
+                        get(
+                                "/api/v1/reviews/{reviewId}/comments",
+                                REVIEW_ID
+                        )
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success")
+                        .value(true))
+                .andExpect(jsonPath("$.data.content.length()")
+                        .value(1))
+                .andExpect(jsonPath("$.data.content[0].id")
+                        .value(100))
+                .andExpect(jsonPath("$.data.content[0].content")
+                        .value("부모 댓글"))
+                .andExpect(jsonPath("$.data.content[0].isMine")
+                        .value(false))
+                .andExpect(jsonPath(
+                        "$.data.content[0].isDeleted"
+                ).value(false))
+                .andExpect(jsonPath(
+                        "$.data.content[0].replies.length()"
+                ).value(1))
+                .andExpect(jsonPath(
+                        "$.data.content[0].replies[0].id"
+                ).value(101))
+                .andExpect(jsonPath(
+                        "$.data.content[0].replies[0].replyToUser.id"
+                ).value(20));
+
+        verify(commentQueryService).getComments(
+                REVIEW_ID,
+                null
+        );
+    }
+
+    @Test
+    void returnsViewerOwnership() throws Exception {
+        when(commentQueryService.getComments(
+                REVIEW_ID,
+                20L
+        )).thenReturn(commentList(true));
+
+        mockMvc.perform(
+                        get(
+                                "/api/v1/reviews/{reviewId}/comments",
+                                REVIEW_ID
+                        )
+                                .with(jwt().jwt(token ->
+                                        token.subject("20")
+                                ))
+                )
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].isMine")
+                        .value(true));
+
+        verify(commentQueryService).getComments(
+                REVIEW_ID,
+                20L
+        );
+    }
 
     @Test
     void createsComment() throws Exception {
@@ -173,5 +252,64 @@ class ReviewCommentControllerTest {
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(commentCreateService);
+    }
+
+    private CommentListResponse commentList(
+            boolean mine
+    ) {
+        CommentResponse.UserInfo author =
+                new CommentResponse.UserInfo(
+                        20L,
+                        "작성자",
+                        "author.jpg"
+                );
+
+        CommentResponse.UserInfo replier =
+                new CommentResponse.UserInfo(
+                        30L,
+                        "답글 작성자",
+                        "replier.jpg"
+                );
+
+        CommentResponse reply =
+                new CommentResponse(
+                        101L,
+                        "답글",
+                        replier,
+                        author,
+                        time(13),
+                        false,
+                        false,
+                        List.of()
+                );
+
+        CommentResponse parent =
+                new CommentResponse(
+                        100L,
+                        "부모 댓글",
+                        author,
+                        null,
+                        time(12),
+                        mine,
+                        false,
+                        List.of(reply)
+                );
+
+        return new CommentListResponse(
+                List.of(parent)
+        );
+    }
+
+    private OffsetDateTime time(int hour) {
+        return OffsetDateTime.of(
+                2026,
+                9,
+                29,
+                hour,
+                0,
+                0,
+                0,
+                ZoneOffset.UTC
+        );
     }
 }

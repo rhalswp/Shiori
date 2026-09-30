@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
@@ -132,6 +133,109 @@ class CommentRepositoryTest {
                         "답글입니다.",
                         saved.getContent()
                 )
+        );
+    }
+
+    @Test
+    void findsReviewComments() {
+        User author = saveUser("writer");
+        User replier = saveUser("reader");
+
+        Review review = reviewRepository.save(
+                Review.draft(author)
+        );
+
+        Review otherReview = reviewRepository.save(
+                Review.draft(author)
+        );
+
+        Comment parent = commentRepository.save(
+                Comment.create(
+                        review,
+                        author,
+                        "부모 댓글"
+                )
+        );
+
+        Comment reply = commentRepository.save(
+                Comment.reply(
+                        review,
+                        replier,
+                        parent,
+                        author,
+                        "답글"
+                )
+        );
+
+        Comment deleted = commentRepository.save(
+                Comment.create(
+                        review,
+                        replier,
+                        "삭제 예정 댓글"
+                )
+        );
+
+        commentRepository.save(
+                Comment.create(
+                        otherReview,
+                        author,
+                        "다른 리뷰 댓글"
+                )
+        );
+
+        entityManager.flush();
+
+        entityManager.createNativeQuery("""
+            update comments
+            set deleted_at = current_timestamp
+            where id = :commentId
+            """)
+                .setParameter(
+                        "commentId",
+                        deleted.getId()
+                )
+                .executeUpdate();
+
+        entityManager.clear();
+
+        List<Comment> comments =
+                commentRepository.findAllByReviewId(
+                        review.getId()
+                );
+
+        assertEquals(3, comments.size());
+
+        assertEquals(
+                List.of(
+                        parent.getId(),
+                        reply.getId(),
+                        deleted.getId()
+                ),
+                comments.stream()
+                        .map(Comment::getId)
+                        .toList()
+        );
+
+        Comment savedReply = comments.get(1);
+
+        assertEquals(
+                parent.getId(),
+                savedReply.getParent().getId()
+        );
+        assertEquals(
+                author.getId(),
+                savedReply.getReplyToUser().getId()
+        );
+        assertEquals(
+                replier.getId(),
+                savedReply.getUser().getId()
+        );
+
+        Comment savedDeleted = comments.get(2);
+
+        assertEquals(
+                deleted.getId(),
+                savedDeleted.getId()
         );
     }
 
