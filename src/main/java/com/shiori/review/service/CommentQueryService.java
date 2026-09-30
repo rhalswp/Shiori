@@ -138,6 +138,9 @@ public class CommentQueryService {
                 isMine(comment, viewerId),
                 comment.getDeletedAt() != null,
                 replies.stream()
+                        .filter(reply ->
+                                reply.getDeletedAt() == null
+                        )
                         .map(reply ->
                                 toReplyResponse(
                                         reply,
