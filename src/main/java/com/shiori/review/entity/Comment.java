@@ -91,6 +91,11 @@ public class Comment {
         return comment;
     }
 
+    public void updateContent(String content) {
+        validateContent(content);
+        this.content = content;
+    }
+
     private static String validateContent(String content) {
         if (content == null || content.isBlank()) {
             throw new IllegalArgumentException(

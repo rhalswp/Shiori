@@ -25,16 +25,28 @@ public interface CommentRepository
     Optional<Comment> findByIdForUpdate(
             @Param("commentId") Long commentId
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
-        select distinct comment
-        from Comment comment
-        join fetch comment.user
-        left join fetch comment.replyToUser
-        left join fetch comment.parent
-        where comment.review.id = :reviewId
-        order by comment.createdAt asc,
-                 comment.id asc
-        """)
+            select comment
+            from Comment comment
+            join fetch comment.user
+            where comment.id = :commentId
+            """)
+    Optional<Comment> findAnyByIdForUpdate(
+            @Param("commentId") Long commentId
+    );
+
+    @Query("""
+            select distinct comment
+            from Comment comment
+            join fetch comment.user
+            left join fetch comment.replyToUser
+            left join fetch comment.parent
+            where comment.review.id = :reviewId
+            order by comment.createdAt asc,
+                     comment.id asc
+            """)
     List<Comment> findAllByReviewId(
             @Param("reviewId") Long reviewId
     );
