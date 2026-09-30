@@ -14,6 +14,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 
 import java.util.UUID;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -188,6 +189,35 @@ class FollowRepositoryTest {
                         .getFirst()
                         .getFollowing()
                         .getId()
+        );
+    }
+
+    @Test
+    void findsFollowingIds() {
+        User viewer = createUser("viewer");
+        User followed = createUser("followed");
+        User other = createUser("other");
+
+        followRepository.insertIfAbsent(
+                viewer.getId(),
+                followed.getId()
+        );
+
+        entityManager.flush();
+        entityManager.clear();
+
+        List<Long> result =
+                followRepository.findFollowingIds(
+                        viewer.getId(),
+                        List.of(
+                                followed.getId(),
+                                other.getId()
+                        )
+                );
+
+        assertEquals(
+                List.of(followed.getId()),
+                result
         );
     }
 
