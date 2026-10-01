@@ -23,6 +23,22 @@ public class CommentDeleteService {
             Long userId,
             Long commentId
     ) {
+        Long reviewId = commentRepository
+                .findReviewIdById(commentId)
+                .orElseThrow(
+                        () -> new BusinessException(
+                                ErrorCode.COMMENT_NOT_FOUND
+                        )
+                );
+
+        Review review = reviewRepository
+                .findByIdForUpdate(reviewId)
+                .orElseThrow(
+                        () -> new BusinessException(
+                                ErrorCode.REVIEW_NOT_FOUND
+                        )
+                );
+
         Comment comment = commentRepository
                 .findAnyByIdForUpdate(commentId)
                 .orElseThrow(
@@ -43,8 +59,6 @@ public class CommentDeleteService {
             );
         }
 
-        Review review = comment.getReview();
-
         if (review.getDeletedAt() != null) {
             throw new BusinessException(
                     ErrorCode.RESOURCE_DELETED
@@ -60,7 +74,7 @@ public class CommentDeleteService {
         comment.delete();
 
         reviewRepository.decrementCommentCount(
-                review.getId(),
+                reviewId,
                 ReviewStatus.PUBLISHED
         );
     }

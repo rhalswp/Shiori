@@ -10,6 +10,7 @@ import com.shiori.user.entity.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -19,6 +20,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -58,14 +60,12 @@ class CommentDeleteServiceTest {
 
     @Test
     void deletesComment() {
-        when(commentRepository.findAnyByIdForUpdate(COMMENT_ID))
-                .thenReturn(Optional.of(comment));
+        givenLockedEntities();
+
         when(comment.getUser()).thenReturn(author);
         when(author.getId()).thenReturn(USER_ID);
-        when(comment.getReview()).thenReturn(review);
         when(review.getStatus())
                 .thenReturn(ReviewStatus.PUBLISHED);
-        when(review.getId()).thenReturn(REVIEW_ID);
 
         commentDeleteService.delete(
                 USER_ID,
@@ -77,11 +77,21 @@ class CommentDeleteServiceTest {
                 REVIEW_ID,
                 ReviewStatus.PUBLISHED
         );
+
+        InOrder locks = inOrder(
+                reviewRepository,
+                commentRepository
+        );
+
+        locks.verify(reviewRepository)
+                .findByIdForUpdate(REVIEW_ID);
+        locks.verify(commentRepository)
+                .findAnyByIdForUpdate(COMMENT_ID);
     }
 
     @Test
     void rejectsMissingComment() {
-        when(commentRepository.findAnyByIdForUpdate(COMMENT_ID))
+        when(commentRepository.findReviewIdById(COMMENT_ID))
                 .thenReturn(Optional.empty());
 
         assertThrows(
@@ -92,13 +102,35 @@ class CommentDeleteServiceTest {
                 )
         );
 
+        verify(reviewRepository, never())
+                .findByIdForUpdate(anyLong());
+        verify(comment, never()).delete();
+    }
+
+    @Test
+    void rejectsMissingReview() {
+        when(commentRepository.findReviewIdById(COMMENT_ID))
+                .thenReturn(Optional.of(REVIEW_ID));
+        when(reviewRepository.findByIdForUpdate(REVIEW_ID))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                BusinessException.class,
+                () -> commentDeleteService.delete(
+                        USER_ID,
+                        COMMENT_ID
+                )
+        );
+
+        verify(commentRepository, never())
+                .findAnyByIdForUpdate(COMMENT_ID);
         verify(comment, never()).delete();
     }
 
     @Test
     void rejectsDeletedComment() {
-        when(commentRepository.findAnyByIdForUpdate(COMMENT_ID))
-                .thenReturn(Optional.of(comment));
+        givenLockedEntities();
+
         when(comment.getDeletedAt())
                 .thenReturn(OffsetDateTime.now());
 
@@ -120,8 +152,8 @@ class CommentDeleteServiceTest {
 
     @Test
     void rejectsOtherUser() {
-        when(commentRepository.findAnyByIdForUpdate(COMMENT_ID))
-                .thenReturn(Optional.of(comment));
+        givenLockedEntities();
+
         when(comment.getUser()).thenReturn(author);
         when(author.getId()).thenReturn(OTHER_USER_ID);
 
@@ -143,11 +175,10 @@ class CommentDeleteServiceTest {
 
     @Test
     void rejectsDeletedReview() {
-        when(commentRepository.findAnyByIdForUpdate(COMMENT_ID))
-                .thenReturn(Optional.of(comment));
+        givenLockedEntities();
+
         when(comment.getUser()).thenReturn(author);
         when(author.getId()).thenReturn(USER_ID);
-        when(comment.getReview()).thenReturn(review);
         when(review.getDeletedAt())
                 .thenReturn(OffsetDateTime.now());
 
@@ -165,5 +196,14 @@ class CommentDeleteServiceTest {
                         anyLong(),
                         any()
                 );
+    }
+
+    private void givenLockedEntities() {
+        when(commentRepository.findReviewIdById(COMMENT_ID))
+                .thenReturn(Optional.of(REVIEW_ID));
+        when(reviewRepository.findByIdForUpdate(REVIEW_ID))
+                .thenReturn(Optional.of(review));
+        when(commentRepository.findAnyByIdForUpdate(COMMENT_ID))
+                .thenReturn(Optional.of(comment));
     }
 }
