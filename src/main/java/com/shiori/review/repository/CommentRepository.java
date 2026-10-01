@@ -38,6 +38,13 @@ public interface CommentRepository
     );
 
     @Query("""
+        select comment.review.id
+        from Comment comment
+        where comment.id = ?1
+        """)
+    Optional<Long> findReviewIdById(Long commentId);
+
+    @Query("""
             select distinct comment
             from Comment comment
             join fetch comment.user

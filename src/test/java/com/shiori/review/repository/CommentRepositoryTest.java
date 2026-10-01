@@ -186,12 +186,12 @@ class CommentRepositoryTest {
         entityManager.flush();
 
         entityManager.createNativeQuery("""
-            update comments
-            set deleted_at = current_timestamp
-            where id = :commentId
-            """)
+        update comments
+        set deleted_at = current_timestamp
+        where id = ?1
+        """)
                 .setParameter(
-                        "commentId",
+                        1,
                         deleted.getId()
                 )
                 .executeUpdate();
@@ -237,6 +237,34 @@ class CommentRepositoryTest {
                 deleted.getId(),
                 savedDeleted.getId()
         );
+    }
+
+    @Test
+    void findsDeletedCommentReviewId() {
+        User author = saveUser("review-id");
+
+        Review review = reviewRepository.save(
+                Review.draft(author)
+        );
+
+        Comment comment = commentRepository.save(
+                Comment.create(
+                        review,
+                        author,
+                        "삭제할 댓글"
+                )
+        );
+
+        comment.delete();
+
+        entityManager.flush();
+        entityManager.clear();
+
+        Long reviewId = commentRepository
+                .findReviewIdById(comment.getId())
+                .orElseThrow();
+
+        assertEquals(review.getId(), reviewId);
     }
 
     private User saveUser(String prefix) {
