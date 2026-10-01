@@ -1,5 +1,7 @@
 package com.shiori.review.service;
 
+import com.shiori.book.entity.Book;
+import com.shiori.book.service.BookSelectionService;
 import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
 import com.shiori.review.dto.request.ReviewWriteRequest;
@@ -14,7 +16,10 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -22,60 +27,178 @@ import java.util.stream.Collectors;
 public class ReviewUpdateService {
 
     private final ReviewRepository reviewRepository;
+    private final BookSelectionService bookSelectionService;
     private final EmotionService emotionService;
     private final HashtagService hashtagService;
     private final ReviewImageReplaceService imageReplaceService;
-    private final ReviewUpdateEffectsService effectsService;
+    private final ReviewPublishEffectsService publishEffectsService;
+    private final ReviewUpdateEffectsService updateEffectsService;
     private final SearchIndexTaskEnqueueService indexTaskService;
     private final ApplicationEventPublisher eventPublisher;
 
     public ReviewUpdateService(
             ReviewRepository reviewRepository,
+            BookSelectionService bookSelectionService,
             EmotionService emotionService,
             HashtagService hashtagService,
             ReviewImageReplaceService imageReplaceService,
-            ReviewUpdateEffectsService effectsService,
+            ReviewPublishEffectsService publishEffectsService,
+            ReviewUpdateEffectsService updateEffectsService,
             SearchIndexTaskEnqueueService indexTaskService,
             ApplicationEventPublisher eventPublisher
     ) {
         this.reviewRepository = reviewRepository;
+        this.bookSelectionService = bookSelectionService;
         this.emotionService = emotionService;
         this.hashtagService = hashtagService;
         this.imageReplaceService = imageReplaceService;
-        this.effectsService = effectsService;
+        this.publishEffectsService = publishEffectsService;
+        this.updateEffectsService = updateEffectsService;
         this.indexTaskService = indexTaskService;
         this.eventPublisher = eventPublisher;
     }
 
-    /** 작성자의 발행 리뷰 내용을 수정한다. */
+    /** 작성자의 리뷰를 현재 상태와 요청 상태에 맞게 수정한다. */
     @Transactional
-    public ReviewCreateResponse updatePublished(
+    public ReviewCreateResponse update(
             Long userId,
             Long reviewId,
             ReviewWriteRequest request
     ) {
-        validatePublishedRequest(request);
+        validateRequest(request);
 
         Review review = findReviewForUpdate(
                 userId,
                 reviewId
         );
 
-        validatePublishedReview(review);
-        validateBook(review, request.bookId());
+        if (review.getStatus() == ReviewStatus.DRAFT) {
+            return updateDraft(
+                    userId,
+                    review,
+                    request
+            );
+        }
 
-        short previousRating = review.getRating();
+        return updatePublished(
+                userId,
+                review,
+                request
+        );
+    }
+
+    private ReviewCreateResponse updateDraft(
+            Long userId,
+            Review review,
+            ReviewWriteRequest request
+    ) {
+        Book book = bookSelectionService.resolve(
+                request.bookId()
+        );
+
+        Set<com.shiori.emotion.entity.Emotion> emotions =
+                emotionService.resolve(
+                        valuesOrEmpty(
+                                request.emotionIds()
+                        )
+                );
+
+        Set<Hashtag> hashtags =
+                hashtagService.resolve(
+                        valuesOrEmpty(
+                                request.hashtags()
+                        )
+                );
+
+        try {
+            review.writeDraft(
+                    book,
+                    request.title(),
+                    request.content(),
+                    request.rating(),
+                    emotions,
+                    hashtags,
+                    review.getThumbnailUrl()
+            );
+        } catch (IllegalArgumentException
+                 | IllegalStateException exception) {
+            throw invalidInput();
+        }
+
+        String imageThumbnail =
+                imageReplaceService.replace(
+                        userId,
+                        review,
+                        request.imageIds(),
+                        request.thumbnailImageId()
+                );
+
+        review.changeDraftThumbnail(
+                imageThumbnail != null
+                        ? imageThumbnail
+                        : book == null
+                        ? null
+                        : book.getThumbnailUrl()
+        );
+
+        if (request.status() == ReviewStatus.DRAFT) {
+            return response(review);
+        }
+
+        validatePublishFields(review);
+        checkDuplicate(review, book);
+
+        OffsetDateTime publishedAt =
+                OffsetDateTime.now(ZoneOffset.UTC);
+
+        try {
+            review.publish(publishedAt);
+        } catch (IllegalArgumentException
+                 | IllegalStateException exception) {
+            throw invalidInput();
+        }
+
+        publishEffectsService.apply(
+                review.getUser(),
+                book,
+                review.getRating(),
+                review.getHashtags(),
+                publishedAt
+        );
+
+        enqueueIndexChanges(
+                review,
+                Set.of(),
+                review.getHashtags()
+        );
+
+        return response(review);
+    }
+
+    private ReviewCreateResponse updatePublished(
+            Long userId,
+            Review review,
+            ReviewWriteRequest request
+    ) {
+        if (request.status() != ReviewStatus.PUBLISHED) {
+            throw invalidInput();
+        }
+
+        validateBook(
+                review,
+                request.bookId()
+        );
+
+        short previousRating =
+                review.getRating();
 
         Set<Hashtag> previousHashtags =
                 Set.copyOf(review.getHashtags());
 
         Set<Long> previousEmotionIds =
-                review.getEmotions()
-                        .stream()
-                        .map(emotion -> emotion.getId())
-                        .collect(Collectors.toSet());
+                emotionIds(review);
 
-        var updatedEmotions =
+        Set<com.shiori.emotion.entity.Emotion> updatedEmotions =
                 emotionService.resolve(
                         request.emotionIds()
                 );
@@ -90,13 +213,18 @@ public class ReviewUpdateService {
                         .map(emotion -> emotion.getId())
                         .collect(Collectors.toSet());
 
-        review.updatePublished(
-                request.title(),
-                request.content(),
-                request.rating(),
-                updatedEmotions,
-                updatedHashtags
-        );
+        try {
+            review.updatePublished(
+                    request.title(),
+                    request.content(),
+                    request.rating(),
+                    updatedEmotions,
+                    updatedHashtags
+            );
+        } catch (IllegalArgumentException
+                 | IllegalStateException exception) {
+            throw invalidInput();
+        }
 
         String imageThumbnail =
                 imageReplaceService.replace(
@@ -106,20 +234,17 @@ public class ReviewUpdateService {
                         request.thumbnailImageId()
                 );
 
-        String thumbnailUrl =
+        review.changePublishedThumbnail(
                 imageThumbnail != null
                         ? imageThumbnail
                         : review.getBook()
-                        .getThumbnailUrl();
-
-        review.changePublishedThumbnail(
-                thumbnailUrl
+                        .getThumbnailUrl()
         );
 
-        effectsService.apply(
+        updateEffectsService.apply(
                 review.getBook(),
                 previousRating,
-                request.rating(),
+                review.getRating(),
                 previousHashtags,
                 updatedHashtags,
                 !previousEmotionIds.equals(
@@ -133,10 +258,7 @@ public class ReviewUpdateService {
                 updatedHashtags
         );
 
-        return new ReviewCreateResponse(
-                review.getId(),
-                review.getStatus()
-        );
+        return response(review);
     }
 
     private Review findReviewForUpdate(
@@ -166,28 +288,13 @@ public class ReviewUpdateService {
         return review;
     }
 
-    private void validatePublishedReview(
-            Review review
-    ) {
-        if (review.getStatus()
-                != ReviewStatus.PUBLISHED) {
-            throw new BusinessException(
-                    ErrorCode.INVALID_INPUT
-            );
-        }
-    }
-
-    private void validatePublishedRequest(
+    private void validateRequest(
             ReviewWriteRequest request
     ) {
         if (request == null
-                || request.status()
-                != ReviewStatus.PUBLISHED
-                || request.isbn() != null
-                || request.bookId() == null) {
-            throw new BusinessException(
-                    ErrorCode.INVALID_INPUT
-            );
+                || request.status() == null
+                || request.isbn() != null) {
+            throw invalidInput();
         }
     }
 
@@ -195,12 +302,53 @@ public class ReviewUpdateService {
             Review review,
             Long requestedBookId
     ) {
+        if (requestedBookId == null) {
+            throw invalidInput();
+        }
+
         if (!review.getBook().getId()
                 .equals(requestedBookId)) {
             throw new BusinessException(
                     ErrorCode.BOOK_CHANGE_NOT_ALLOWED
             );
         }
+    }
+
+    private void validatePublishFields(
+            Review review
+    ) {
+        if (review.getBook() == null
+                || review.getRating() == null
+                || review.getEmotions().isEmpty()) {
+            throw invalidInput();
+        }
+    }
+
+    private void checkDuplicate(
+            Review review,
+            Book book
+    ) {
+        boolean duplicate = reviewRepository
+                .existsByUser_IdAndBook_IdAndStatusAndDeletedAtIsNull(
+                        review.getUser().getId(),
+                        book.getId(),
+                        ReviewStatus.PUBLISHED
+                );
+
+        if (duplicate) {
+            throw new BusinessException(
+                    ErrorCode.DUPLICATE_REVIEW
+            );
+        }
+    }
+
+    private Set<Long> emotionIds(
+            Review review
+    ) {
+        return review.getEmotions()
+                .stream()
+                .map(emotion -> emotion.getId())
+                .collect(Collectors.toSet());
     }
 
     private void enqueueIndexChanges(
@@ -235,6 +383,29 @@ public class ReviewUpdateService {
                         review.getUser().getId(),
                         hashtagIds
                 )
+        );
+    }
+
+    private ReviewCreateResponse response(
+            Review review
+    ) {
+        return new ReviewCreateResponse(
+                review.getId(),
+                review.getStatus()
+        );
+    }
+
+    private <T> List<T> valuesOrEmpty(
+            List<T> values
+    ) {
+        return values == null
+                ? List.of()
+                : values;
+    }
+
+    private BusinessException invalidInput() {
+        return new BusinessException(
+                ErrorCode.INVALID_INPUT
         );
     }
 }
