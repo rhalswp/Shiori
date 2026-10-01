@@ -98,6 +98,11 @@ public interface ReviewRepository
             ReviewStatus status
     );
 
+    long countByUser_IdAndStatusAndDeletedAtIsNull(
+            Long userId,
+            ReviewStatus status
+    );
+
     /** 삭제되지 않은 공개 리뷰에서 감정별 선택 횟수를 조회한다. */
     @Query("""
             select
@@ -228,6 +233,20 @@ public interface ReviewRepository
           and review.deletedAt is null
         """)
     int incrementCommentCount(
+            @Param("reviewId") Long reviewId,
+            @Param("status") ReviewStatus status
+    );
+
+    @Modifying
+    @Query("""
+        update Review review
+        set review.commentCount = review.commentCount - 1
+        where review.id = :reviewId
+          and review.status = :status
+          and review.deletedAt is null
+          and review.commentCount > 0
+        """)
+    int decrementCommentCount(
             @Param("reviewId") Long reviewId,
             @Param("status") ReviewStatus status
     );
