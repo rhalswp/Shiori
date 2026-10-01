@@ -9,6 +9,7 @@ import org.springframework.data.repository.query.Param;
 import com.shiori.book.entity.ShelfStatus;
 
 import java.util.Optional;
+import java.time.OffsetDateTime;
 
 public interface UserBookRepository
         extends JpaRepository<UserBook, Long> {
@@ -32,4 +33,19 @@ public interface UserBookRepository
     );
 
     long countByUser_IdAndShelfStatus(Long userId, ShelfStatus shelfStatus);
+
+    @Query("""
+        select count(userBook)
+        from UserBook userBook
+        where userBook.user.id = :userId
+          and userBook.shelfStatus = :status
+          and userBook.readAt >= :startAt
+          and userBook.readAt < :endAt
+        """)
+    long countMonthlyReads(
+            @Param("userId") Long userId,
+            @Param("status") ShelfStatus status,
+            @Param("startAt") OffsetDateTime startAt,
+            @Param("endAt") OffsetDateTime endAt
+    );
 }
