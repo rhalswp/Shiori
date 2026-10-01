@@ -14,6 +14,7 @@ import com.shiori.review.repository.ReviewRepository;
 import com.shiori.search.service.SearchIndexTaskEnqueueService;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.FollowRepository;
+import com.shiori.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -96,12 +97,16 @@ class ReviewUpdateServiceTest {
     @Mock
     private Hashtag updatedHashtag;
 
+    @Mock
+    private UserRepository userRepository;
+
     private ReviewUpdateService service;
 
     @BeforeEach
     void setUp() {
         service = new ReviewUpdateService(
                 reviewRepository,
+                userRepository,
                 bookSelectionService,
                 emotionService,
                 hashtagService,
@@ -113,6 +118,13 @@ class ReviewUpdateServiceTest {
                 indexTaskService,
                 eventPublisher
         );
+        when(userRepository.findByIdForUpdate(
+                USER_ID
+        )).thenReturn(
+                java.util.Optional.of(user)
+        );
+
+        when(user.getDeletedAt()).thenReturn(null);
     }
 
     @Test

@@ -14,6 +14,8 @@ import com.shiori.search.event.ReviewSearchIndexChangedEvent;
 import com.shiori.search.service.SearchIndexTaskEnqueueService;
 import com.shiori.notification.service.NotificationEventService;
 import com.shiori.user.repository.FollowRepository;
+import com.shiori.user.entity.User;
+import com.shiori.user.repository.UserRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +31,7 @@ import java.util.stream.Collectors;
 public class ReviewUpdateService {
 
     private final ReviewRepository reviewRepository;
+    private final UserRepository userRepository;
     private final BookSelectionService bookSelectionService;
     private final EmotionService emotionService;
     private final HashtagService hashtagService;
@@ -42,6 +45,7 @@ public class ReviewUpdateService {
 
     public ReviewUpdateService(
             ReviewRepository reviewRepository,
+            UserRepository userRepository,
             BookSelectionService bookSelectionService,
             EmotionService emotionService,
             HashtagService hashtagService,
@@ -54,6 +58,7 @@ public class ReviewUpdateService {
             ApplicationEventPublisher eventPublisher
     ) {
         this.reviewRepository = reviewRepository;
+        this.userRepository = userRepository;
         this.bookSelectionService = bookSelectionService;
         this.emotionService = emotionService;
         this.hashtagService = hashtagService;
@@ -75,6 +80,7 @@ public class ReviewUpdateService {
             ReviewWriteRequest request
     ) {
         validateRequest(request);
+        activeUserForUpdate(userId);
 
         Review review = findReviewForUpdate(
                 userId,
@@ -378,6 +384,26 @@ public class ReviewUpdateService {
                 .stream()
                 .map(emotion -> emotion.getId())
                 .collect(Collectors.toSet());
+    }
+
+    private User activeUserForUpdate(
+            Long userId
+    ) {
+        User user = userRepository
+                .findByIdForUpdate(userId)
+                .orElseThrow(
+                        () -> new BusinessException(
+                                ErrorCode.UNAUTHORIZED
+                        )
+                );
+
+        if (user.getDeletedAt() != null) {
+            throw new BusinessException(
+                    ErrorCode.UNAUTHORIZED
+            );
+        }
+
+        return user;
     }
 
     private void enqueueIndexChanges(
