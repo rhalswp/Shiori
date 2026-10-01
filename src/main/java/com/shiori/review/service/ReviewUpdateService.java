@@ -12,6 +12,8 @@ import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.repository.ReviewRepository;
 import com.shiori.search.event.ReviewSearchIndexChangedEvent;
 import com.shiori.search.service.SearchIndexTaskEnqueueService;
+import com.shiori.notification.service.NotificationEventService;
+import com.shiori.user.repository.FollowRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,6 +34,8 @@ public class ReviewUpdateService {
     private final HashtagService hashtagService;
     private final ReviewImageReplaceService imageReplaceService;
     private final ReviewPublishEffectsService publishEffectsService;
+    private final FollowRepository followRepository;
+    private final NotificationEventService notificationEventService;
     private final ReviewUpdateEffectsService updateEffectsService;
     private final SearchIndexTaskEnqueueService indexTaskService;
     private final ApplicationEventPublisher eventPublisher;
@@ -44,6 +48,8 @@ public class ReviewUpdateService {
             ReviewImageReplaceService imageReplaceService,
             ReviewPublishEffectsService publishEffectsService,
             ReviewUpdateEffectsService updateEffectsService,
+            FollowRepository followRepository,
+            NotificationEventService notificationEventService,
             SearchIndexTaskEnqueueService indexTaskService,
             ApplicationEventPublisher eventPublisher
     ) {
@@ -54,6 +60,9 @@ public class ReviewUpdateService {
         this.imageReplaceService = imageReplaceService;
         this.publishEffectsService = publishEffectsService;
         this.updateEffectsService = updateEffectsService;
+        this.followRepository = followRepository;
+        this.notificationEventService =
+                notificationEventService;
         this.indexTaskService = indexTaskService;
         this.eventPublisher = eventPublisher;
     }
@@ -166,6 +175,8 @@ public class ReviewUpdateService {
                 publishedAt
         );
 
+        notifyFollowers(review);
+
         enqueueIndexChanges(
                 review,
                 Set.of(),
@@ -173,6 +184,24 @@ public class ReviewUpdateService {
         );
 
         return response(review);
+    }
+
+    private void notifyFollowers(
+            Review review
+    ) {
+        Long authorId =
+                review.getUser().getId();
+
+        followRepository.findActiveFollowerIds(
+                authorId
+        ).forEach(followerId ->
+                notificationEventService
+                        .createNewReviewNotification(
+                                followerId,
+                                authorId,
+                                review.getId()
+                        )
+        );
     }
 
     private ReviewCreateResponse updatePublished(
