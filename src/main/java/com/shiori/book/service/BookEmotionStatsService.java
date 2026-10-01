@@ -6,6 +6,7 @@ import com.shiori.book.repository.BookEmotionRepository;
 import com.shiori.emotion.entity.Emotion;
 import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.repository.ReviewRepository;
+import com.shiori.book.repository.BookRepository;
 import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,15 +19,18 @@ import java.util.stream.Collectors;
 @Service
 public class BookEmotionStatsService {
 
+    private final BookRepository bookRepository;
     private final BookEmotionRepository emotionRepository;
     private final ReviewRepository reviewRepository;
     private final EntityManager entityManager;
 
     public BookEmotionStatsService(
+            BookRepository bookRepository,
             BookEmotionRepository emotionRepository,
             ReviewRepository reviewRepository,
             EntityManager entityManager
     ) {
+        this.bookRepository = bookRepository;
         this.emotionRepository = emotionRepository;
         this.reviewRepository = reviewRepository;
         this.entityManager = entityManager;
@@ -36,6 +40,16 @@ public class BookEmotionStatsService {
     @Transactional
     public void refresh(Book book) {
         Objects.requireNonNull(book);
+
+        Book lockedBook =
+                bookRepository.findForUpdate(
+                                book.getId()
+                        )
+                        .orElseThrow(
+                                () -> new IllegalStateException(
+                                        "감정 통계를 계산할 도서를 찾을 수 없습니다."
+                                )
+                        );
 
         entityManager.flush();
 
@@ -79,7 +93,7 @@ public class BookEmotionStatsService {
             scores.computeIfAbsent(
                     emotionId,
                     id -> createScore(
-                            book,
+                            lockedBook,
                             id
                     )
             );

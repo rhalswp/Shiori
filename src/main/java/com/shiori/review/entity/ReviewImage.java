@@ -64,6 +64,37 @@ public class ReviewImage {
         this.thumbnail = thumbnail;
     }
 
+    /** 같은 리뷰에 연결된 사진의 순서와 대표 여부를 변경한다. */
+    public void updateAttachment(
+            Review review,
+            int displayOrder,
+            boolean thumbnail
+    ) {
+        Objects.requireNonNull(
+                review,
+                "리뷰가 필요합니다."
+        );
+
+        if (this.review == null
+                || !Objects.equals(
+                this.review.getId(),
+                review.getId()
+        )) {
+            throw new IllegalStateException(
+                    "해당 리뷰에 연결된 이미지가 아닙니다."
+            );
+        }
+
+        if (displayOrder < 0) {
+            throw new IllegalArgumentException(
+                    "이미지 순서는 0 이상이어야 합니다."
+            );
+        }
+
+        this.displayOrder = displayOrder;
+        this.thumbnail = thumbnail;
+    }
+
     @PrePersist
     private void prePersist() {
         this.createdAt = OffsetDateTime.now(ZoneOffset.UTC);
