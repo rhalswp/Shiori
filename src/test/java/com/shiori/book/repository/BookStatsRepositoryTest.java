@@ -112,6 +112,38 @@ class BookStatsRepositoryTest {
     }
 
     @Test
+    void updatesRatingSum() {
+        repository.incrementPublishedReviewStats(
+                bookId,
+                (short) 7
+        );
+
+        int updated =
+                repository.updatePublishedReviewRating(
+                        bookId,
+                        2
+                );
+
+        int[] stats = findStats();
+
+        assertAll(
+                () -> assertEquals(1, updated),
+                () -> assertEquals(
+                        1,
+                        stats[0]
+                ),
+                () -> assertEquals(
+                        1,
+                        stats[1]
+                ),
+                () -> assertEquals(
+                        9,
+                        stats[2]
+                )
+        );
+    }
+
+    @Test
     void decrementsReviewStatsOnce()
             throws Exception {
         repository.incrementPublishedReviewStats(
