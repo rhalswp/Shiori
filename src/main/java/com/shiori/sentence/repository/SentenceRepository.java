@@ -1,15 +1,15 @@
-package com.shiori.quote.repository;
+package com.shiori.sentence.repository;
 
-import com.shiori.quote.entity.Quote;
+import com.shiori.sentence.entity.Sentence;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
 import java.util.Optional;
 
-public interface QuoteRepository extends JpaRepository<Quote, Long> {
+public interface SentenceRepository extends JpaRepository<Sentence, Long> {
 
-    Optional<Quote> findByIdAndDeletedAtIsNull(Long id);
+    Optional<Sentence> findByIdAndDeletedAtIsNull(Long id);
 
     @Query(value = """
         SELECT s.*
@@ -20,5 +20,5 @@ public interface QuoteRepository extends JpaRepository<Quote, Long> {
         ORDER BY random()
         LIMIT 5
         """, nativeQuery = true)
-    List<Quote> findRandomQuotes();
+    List<Sentence> findRandomSentences();
 }

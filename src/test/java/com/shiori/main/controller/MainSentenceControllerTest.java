@@ -4,9 +4,9 @@ import com.shiori.global.security.config.SecurityConfig;
 import com.shiori.global.security.handler.RestAccessDeniedHandler;
 import com.shiori.global.security.handler.RestAuthenticationEntryPoint;
 import com.shiori.global.security.jwt.JwtRoleConverter;
-import com.shiori.main.service.MainRecommendedQuoteService;
-import com.shiori.quote.dto.response.QuoteResponse;
-import com.shiori.quote.dto.response.QuotesResponse;
+import com.shiori.main.service.MainSentenceService;
+import com.shiori.sentence.dto.response.SentenceResponse;
+import com.shiori.sentence.dto.response.SentencesResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -22,15 +22,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(MainRecommendedQuoteController.class)
+@WebMvcTest(MainSentenceController.class)
 @Import(SecurityConfig.class)
-class MainRecommendedQuoteControllerTest {
+class MainSentenceControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
 
     @MockitoBean
-    private MainRecommendedQuoteService recommendedQuoteService;
+    private MainSentenceService sentenceService;
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
@@ -45,10 +45,10 @@ class MainRecommendedQuoteControllerTest {
     private RestAccessDeniedHandler accessDeniedHandler;
 
     @Test
-    void returnsRecommendedQuotesWithoutLogin() throws Exception {
-        when(recommendedQuoteService.getRecommendedQuotes()).thenReturn(
-                new QuotesResponse(List.of(
-                        new QuoteResponse(
+    void returnsSentencesWithoutLogin() throws Exception {
+        when(sentenceService.getSentences()).thenReturn(
+                new SentencesResponse(List.of(
+                        new SentenceResponse(
                                 1L,
                                 10L,
                                 "등록된 문장"
@@ -56,30 +56,30 @@ class MainRecommendedQuoteControllerTest {
                 ))
         );
 
-        mockMvc.perform(get("/api/v1/main/recommended-quotes"))
+        mockMvc.perform(get("/api/v1/main/sentences"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.quotes").isArray())
-                .andExpect(jsonPath("$.data.quotes.length()").value(1))
-                .andExpect(jsonPath("$.data.quotes[0].id").value(1))
-                .andExpect(jsonPath("$.data.quotes[0].bookId").value(10))
-                .andExpect(jsonPath("$.data.quotes[0].content")
+                .andExpect(jsonPath("$.data.sentences").isArray())
+                .andExpect(jsonPath("$.data.sentences.length()").value(1))
+                .andExpect(jsonPath("$.data.sentences[0].id").value(1))
+                .andExpect(jsonPath("$.data.sentences[0].bookId").value(10))
+                .andExpect(jsonPath("$.data.sentences[0].content")
                         .value("등록된 문장"))
                 .andExpect(jsonPath("$.error").isEmpty())
                 .andExpect(jsonPath("$.timestamp").exists());
     }
 
     @Test
-    void returnsEmptyListWhenNoQuotesAreAvailable() throws Exception {
-        when(recommendedQuoteService.getRecommendedQuotes()).thenReturn(
-                new QuotesResponse(List.of())
+    void returnsEmptyListWhenNoSentencesAreAvailable() throws Exception {
+        when(sentenceService.getSentences()).thenReturn(
+                new SentencesResponse(List.of())
         );
 
-        mockMvc.perform(get("/api/v1/main/recommended-quotes"))
+        mockMvc.perform(get("/api/v1/main/sentences"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.quotes").isArray())
-                .andExpect(jsonPath("$.data.quotes").isEmpty())
+                .andExpect(jsonPath("$.data.sentences").isArray())
+                .andExpect(jsonPath("$.data.sentences").isEmpty())
                 .andExpect(jsonPath("$.error").isEmpty());
     }
 }

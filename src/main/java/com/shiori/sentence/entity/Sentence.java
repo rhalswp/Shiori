@@ -1,4 +1,4 @@
-package com.shiori.quote.entity;
+package com.shiori.sentence.entity;
 
 import com.shiori.book.entity.Book;
 import com.shiori.user.entity.User;
@@ -22,7 +22,7 @@ import java.time.ZoneId;
 @Table(name = "sentences")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class Quote {
+public class Sentence {
 
     private static final ZoneId SEOUL_ZONE = ZoneId.of("Asia/Seoul");
 
@@ -47,15 +47,15 @@ public class Quote {
     @Column(name = "deleted_at")
     private OffsetDateTime deletedAt;
 
-    private Quote(User user, Book book, String content) {
+    private Sentence(User user, Book book, String content) {
         this.user = user;
         this.book = book;
         this.content = content;
         this.createdAt = OffsetDateTime.now(SEOUL_ZONE);
     }
 
-    public static Quote create(User user, Book book, String content) {
-        return new Quote(user, book, content);
+    public static Sentence create(User user, Book book, String content) {
+        return new Sentence(user, book, content);
     }
 
     public void delete() {
