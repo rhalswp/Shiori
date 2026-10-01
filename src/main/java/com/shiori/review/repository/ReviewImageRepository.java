@@ -56,6 +56,17 @@ public interface ReviewImageRepository
     @Query("""
             SELECT image
             FROM ReviewImage image
+            WHERE image.review.id = :reviewId
+            ORDER BY image.displayOrder, image.id
+            """)
+    List<ReviewImage> findAttachedForUpdate(
+            @Param("reviewId") Long reviewId
+    );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT image
+            FROM ReviewImage image
             WHERE image.id = :imageId
             """)
     Optional<ReviewImage> findForDelete(
