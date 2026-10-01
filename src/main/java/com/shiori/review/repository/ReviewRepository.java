@@ -232,6 +232,20 @@ public interface ReviewRepository
             @Param("status") ReviewStatus status
     );
 
+    @Modifying
+    @Query("""
+        update Review review
+        set review.commentCount = review.commentCount - 1
+        where review.id = :reviewId
+          and review.status = :status
+          and review.deletedAt is null
+          and review.commentCount > 0
+        """)
+    int decrementCommentCount(
+            @Param("reviewId") Long reviewId,
+            @Param("status") ReviewStatus status
+    );
+
     @Query("""
         select review.commentCount
         from Review review

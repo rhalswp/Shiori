@@ -4,6 +4,7 @@ import com.shiori.global.response.ApiResponse;
 import com.shiori.review.dto.request.CommentUpdateRequest;
 import com.shiori.review.dto.response.CommentUpdateResponse;
 import com.shiori.review.service.CommentUpdateService;
+import com.shiori.review.service.CommentDeleteService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.DeleteMapping;
 
 @RestController
 @RequestMapping("/api/v1/comments")
@@ -21,6 +23,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class CommentController {
 
     private final CommentUpdateService commentUpdateService;
+
+    private final CommentDeleteService commentDeleteService;
 
     @PatchMapping("/{commentId}")
     public ResponseEntity<ApiResponse<CommentUpdateResponse>> update(
@@ -39,6 +43,23 @@ public class CommentController {
 
         return ResponseEntity.ok(
                 ApiResponse.success(response)
+        );
+    }
+
+    @DeleteMapping("/{commentId}")
+    public ResponseEntity<ApiResponse<Void>> delete(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long commentId
+    ) {
+        Long userId = Long.valueOf(jwt.getSubject());
+
+        commentDeleteService.delete(
+                userId,
+                commentId
+        );
+
+        return ResponseEntity.ok(
+                ApiResponse.success(null)
         );
     }
 }
