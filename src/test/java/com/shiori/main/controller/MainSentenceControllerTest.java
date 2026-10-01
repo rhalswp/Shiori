@@ -50,8 +50,15 @@ class MainSentenceControllerTest {
                 new SentencesResponse(List.of(
                         new SentenceResponse(
                                 1L,
-                                10L,
-                                "등록된 문장"
+                                "등록된 문장",
+                                new SentenceResponse.AuthorResponse(
+                                        42L,
+                                        "reader"
+                                ),
+                                new SentenceResponse.BookResponse(
+                                        10L,
+                                        "테스트 도서"
+                                )
                         )
                 ))
         );
@@ -62,9 +69,18 @@ class MainSentenceControllerTest {
                 .andExpect(jsonPath("$.data.sentences").isArray())
                 .andExpect(jsonPath("$.data.sentences.length()").value(1))
                 .andExpect(jsonPath("$.data.sentences[0].id").value(1))
-                .andExpect(jsonPath("$.data.sentences[0].bookId").value(10))
                 .andExpect(jsonPath("$.data.sentences[0].content")
                         .value("등록된 문장"))
+                .andExpect(jsonPath("$.data.sentences[0].author.id")
+                        .value(42))
+                .andExpect(jsonPath("$.data.sentences[0].author.nickname")
+                        .value("reader"))
+                .andExpect(jsonPath("$.data.sentences[0].book.id")
+                        .value(10))
+                .andExpect(jsonPath("$.data.sentences[0].book.title")
+                        .value("테스트 도서"))
+                .andExpect(jsonPath("$.data.sentences[0].bookId")
+                        .doesNotExist())
                 .andExpect(jsonPath("$.error").isEmpty())
                 .andExpect(jsonPath("$.timestamp").exists());
     }

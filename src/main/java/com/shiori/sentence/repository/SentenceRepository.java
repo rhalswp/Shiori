@@ -12,13 +12,19 @@ public interface SentenceRepository extends JpaRepository<Sentence, Long> {
     Optional<Sentence> findByIdAndDeletedAtIsNull(Long id);
 
     @Query(value = """
-        SELECT s.*
+        SELECT s.id AS "id",
+               s.content AS "content",
+               u.id AS "authorId",
+               u.nickname AS "authorNickname",
+               b.id AS "bookId",
+               b.title AS "bookTitle"
         FROM sentences s
         JOIN users u ON u.id = s.user_id
+        JOIN books b ON b.id = s.book_id
         WHERE s.deleted_at IS NULL
           AND u.deleted_at IS NULL
         ORDER BY random()
         LIMIT 5
         """, nativeQuery = true)
-    List<Sentence> findRandomSentences();
+    List<SentenceSummary> findRandomSentences();
 }

@@ -14,6 +14,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import java.time.LocalDate;
 
 import java.util.List;
 
@@ -47,19 +48,23 @@ class MainRecommendedBookControllerTest {
     @Test
     void returnsRecommendedBooksWithoutLogin() throws Exception {
         when(recommendedBookService.getTodayBooks()).thenReturn(
-                new RecommendedBooksResponse(List.of(
-                        new RecommendedBookResponse(
-                                101L,
-                                "데미안",
-                                "헤르만 헤세",
-                                "https://example.com/cover.jpg"
+                new RecommendedBooksResponse(
+                        LocalDate.of(2026, 10, 1),
+                        List.of(
+                                new RecommendedBookResponse(
+                                        101L,
+                                        "데미안",
+                                        "헤르만 헤세",
+                                        "https://example.com/cover.jpg"
+                                )
                         )
-                ))
+                )
         );
 
         mockMvc.perform(get("/api/v1/main/recommended-books"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.generatedDate").value("2026-10-01"))
                 .andExpect(jsonPath("$.data.books[0].id").value(101))
                 .andExpect(jsonPath("$.data.books[0].title").value("데미안"))
                 .andExpect(jsonPath("$.data.books[0].author").value("헤르만 헤세"))
@@ -72,12 +77,16 @@ class MainRecommendedBookControllerTest {
     @Test
     void returnsEmptyListWhenNoBooksAreAvailable() throws Exception {
         when(recommendedBookService.getTodayBooks()).thenReturn(
-                new RecommendedBooksResponse(List.of())
+                new RecommendedBooksResponse(
+                        LocalDate.of(2026, 10, 1),
+                        List.of()
+                )
         );
 
         mockMvc.perform(get("/api/v1/main/recommended-books"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.generatedDate").value("2026-10-01"))
                 .andExpect(jsonPath("$.data.books").isArray())
                 .andExpect(jsonPath("$.data.books").isEmpty())
                 .andExpect(jsonPath("$.error").isEmpty());

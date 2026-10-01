@@ -1,10 +1,9 @@
 package com.shiori.main.service;
 
-import com.shiori.book.entity.Book;
 import com.shiori.sentence.dto.response.SentenceResponse;
 import com.shiori.sentence.dto.response.SentencesResponse;
-import com.shiori.sentence.entity.Sentence;
 import com.shiori.sentence.repository.SentenceRepository;
+import com.shiori.sentence.repository.SentenceSummary;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -28,18 +27,34 @@ class MainSentenceServiceTest {
     private MainSentenceService service;
 
     @Test
-    void returnsSentences() {
-        Sentence first = mockSentence(1L, 10L, "첫 번째 문장");
-        Sentence second = mockSentence(2L, 20L, "두 번째 문장");
+    void returnsSentencesWithAuthorAndBook() {
+        SentenceSummary sentence = mock(SentenceSummary.class);
+
+        when(sentence.getId()).thenReturn(1L);
+        when(sentence.getContent()).thenReturn("등록된 문장");
+        when(sentence.getAuthorId()).thenReturn(42L);
+        when(sentence.getAuthorNickname()).thenReturn("reader");
+        when(sentence.getBookId()).thenReturn(10L);
+        when(sentence.getBookTitle()).thenReturn("테스트 도서");
 
         when(sentenceRepository.findRandomSentences())
-                .thenReturn(List.of(first, second));
+                .thenReturn(List.of(sentence));
 
         SentencesResponse response = service.getSentences();
 
         assertThat(response.sentences()).containsExactly(
-                new SentenceResponse(1L, 10L, "첫 번째 문장"),
-                new SentenceResponse(2L, 20L, "두 번째 문장")
+                new SentenceResponse(
+                        1L,
+                        "등록된 문장",
+                        new SentenceResponse.AuthorResponse(
+                                42L,
+                                "reader"
+                        ),
+                        new SentenceResponse.BookResponse(
+                                10L,
+                                "테스트 도서"
+                        )
+                )
         );
 
         verify(sentenceRepository).findRandomSentences();
@@ -55,17 +70,5 @@ class MainSentenceServiceTest {
         assertThat(response.sentences()).isEmpty();
 
         verify(sentenceRepository).findRandomSentences();
-    }
-
-    private Sentence mockSentence(Long id, Long bookId, String content) {
-        Sentence sentence = mock(Sentence.class);
-        Book book = mock(Book.class);
-
-        when(sentence.getId()).thenReturn(id);
-        when(sentence.getBook()).thenReturn(book);
-        when(book.getId()).thenReturn(bookId);
-        when(sentence.getContent()).thenReturn(content);
-
-        return sentence;
     }
 }

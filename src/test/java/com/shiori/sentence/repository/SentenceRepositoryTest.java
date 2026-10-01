@@ -1,6 +1,5 @@
 package com.shiori.sentence.repository;
 
-import com.shiori.sentence.entity.Sentence;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,11 +44,11 @@ class SentenceRepositoryTest {
             );
         }
 
-        List<Sentence> result = repository.findRandomSentences();
+        List<SentenceSummary> result = repository.findRandomSentences();
 
         assertThat(result).hasSize(5);
         assertThat(result)
-                .extracting(Sentence::getId)
+                .extracting(SentenceSummary::getId)
                 .doesNotHaveDuplicates()
                 .allMatch(candidateIds::contains);
     }
@@ -74,17 +73,32 @@ class SentenceRepositoryTest {
                 withdrawnUserId
         );
 
-        List<Sentence> result = repository.findRandomSentences();
+        List<SentenceSummary> result = repository.findRandomSentences();
 
         assertThat(result)
-                .extracting(Sentence::getId)
+                .extracting(SentenceSummary::getId)
                 .containsExactly(availableId);
 
         assertThat(result.getFirst().getContent())
                 .isEqualTo("노출할 문장");
 
-        assertThat(result.getFirst().getBook().getId())
+        assertThat(result.getFirst().getBookId())
                 .isEqualTo(bookId);
+
+        assertThat(result.getFirst().getAuthorId())
+                .isEqualTo(userId);
+
+        String expectedNickname = jdbcTemplate.queryForObject(
+                "SELECT nickname FROM users WHERE id = ?",
+                String.class,
+                userId
+        );
+
+        assertThat(result.getFirst().getAuthorNickname())
+                .isEqualTo(expectedNickname);
+
+        assertThat(result.getFirst().getBookTitle())
+                .isEqualTo("문장 테스트 도서");
     }
 
     @Test
