@@ -80,6 +80,10 @@ public enum ErrorCode {
             HttpStatus.NOT_FOUND,
             "도서를 찾을 수 없습니다."
     ),
+    BOOK_CHANGE_NOT_ALLOWED(
+            HttpStatus.BAD_REQUEST,
+            "발행된 리뷰의 도서는 변경할 수 없습니다."
+    ),
     RESOURCE_DELETED(
             HttpStatus.GONE,
             "접근할 수 없는 리소스입니다."
