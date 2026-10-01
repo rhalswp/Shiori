@@ -24,6 +24,7 @@ public class ReviewUpdateService {
     private final ReviewRepository reviewRepository;
     private final EmotionService emotionService;
     private final HashtagService hashtagService;
+    private final ReviewImageReplaceService imageReplaceService;
     private final ReviewUpdateEffectsService effectsService;
     private final SearchIndexTaskEnqueueService indexTaskService;
     private final ApplicationEventPublisher eventPublisher;
@@ -32,6 +33,7 @@ public class ReviewUpdateService {
             ReviewRepository reviewRepository,
             EmotionService emotionService,
             HashtagService hashtagService,
+            ReviewImageReplaceService imageReplaceService,
             ReviewUpdateEffectsService effectsService,
             SearchIndexTaskEnqueueService indexTaskService,
             ApplicationEventPublisher eventPublisher
@@ -39,6 +41,7 @@ public class ReviewUpdateService {
         this.reviewRepository = reviewRepository;
         this.emotionService = emotionService;
         this.hashtagService = hashtagService;
+        this.imageReplaceService = imageReplaceService;
         this.effectsService = effectsService;
         this.indexTaskService = indexTaskService;
         this.eventPublisher = eventPublisher;
@@ -93,6 +96,24 @@ public class ReviewUpdateService {
                 request.rating(),
                 updatedEmotions,
                 updatedHashtags
+        );
+
+        String imageThumbnail =
+                imageReplaceService.replace(
+                        userId,
+                        review,
+                        request.imageIds(),
+                        request.thumbnailImageId()
+                );
+
+        String thumbnailUrl =
+                imageThumbnail != null
+                        ? imageThumbnail
+                        : review.getBook()
+                        .getThumbnailUrl();
+
+        review.changePublishedThumbnail(
+                thumbnailUrl
         );
 
         effectsService.apply(
