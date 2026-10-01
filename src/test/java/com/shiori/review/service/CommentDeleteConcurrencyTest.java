@@ -18,12 +18,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -161,6 +163,165 @@ class CommentDeleteConcurrencyTest {
             );
 
             deleteUser(owner.getId());
+        }
+    }
+
+    @Test
+    void createsReplyWhileDeleting() throws Exception {
+        User owner = createUser("owner");
+        User replier = createUser("replier");
+        Book book = createBook();
+
+        Review review = reviewRepository.saveAndFlush(
+                Review.draft(owner)
+        );
+
+        publishReview(review, book);
+
+        CommentCreateResponse parent =
+                commentCreateService.create(
+                        owner.getId(),
+                        review.getId(),
+                        new CommentCreateRequest(
+                                "삭제할 부모 댓글",
+                                null
+                        )
+                );
+
+        ExecutorService executor =
+                Executors.newFixedThreadPool(2);
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+
+        try {
+            Future<Boolean> replyResult = executor.submit(
+                    () -> createReply(
+                            replier.getId(),
+                            review.getId(),
+                            parent.id(),
+                            ready,
+                            start
+                    )
+            );
+
+            Future<Boolean> deleteResult = executor.submit(
+                    () -> delete(
+                            owner.getId(),
+                            parent.id(),
+                            ready,
+                            start
+                    )
+            );
+
+            assertTrue(
+                    ready.await(5, TimeUnit.SECONDS)
+            );
+
+            start.countDown();
+
+            boolean replySucceeded =
+                    replyResult.get(5, TimeUnit.SECONDS);
+
+            boolean deleteSucceeded =
+                    deleteResult.get(5, TimeUnit.SECONDS);
+
+            Integer replyCount = jdbcTemplate.queryForObject(
+                    """
+                    SELECT COUNT(*)
+                    FROM comments
+                    WHERE parent_id = ?
+                    """,
+                    Integer.class,
+                    parent.id()
+            );
+
+            Integer deletedCount = jdbcTemplate.queryForObject(
+                    """
+                    SELECT COUNT(*)
+                    FROM comments
+                    WHERE id = ?
+                      AND deleted_at IS NOT NULL
+                    """,
+                    Integer.class,
+                    parent.id()
+            );
+
+            Integer commentCount = jdbcTemplate.queryForObject(
+                    """
+                    SELECT comment_count
+                    FROM reviews
+                    WHERE id = ?
+                    """,
+                    Integer.class,
+                    review.getId()
+            );
+
+            assertTrue(deleteSucceeded);
+            assertEquals(
+                    replySucceeded ? 1 : 0,
+                    replyCount
+            );
+            assertEquals(1, deletedCount);
+            assertEquals(replyCount, commentCount);
+        } finally {
+            executor.shutdownNow();
+
+            jdbcTemplate.update(
+                    """
+                    DELETE FROM comments
+                    WHERE review_id = ?
+                    """,
+                    review.getId()
+            );
+
+            jdbcTemplate.update(
+                    """
+                    DELETE FROM reviews
+                    WHERE id = ?
+                    """,
+                    review.getId()
+            );
+
+            jdbcTemplate.update(
+                    """
+                    DELETE FROM books
+                    WHERE id = ?
+                    """,
+                    book.getId()
+            );
+
+            deleteUser(replier.getId());
+            deleteUser(owner.getId());
+        }
+    }
+
+    private boolean createReply(
+            Long userId,
+            Long reviewId,
+            Long parentId,
+            CountDownLatch ready,
+            CountDownLatch start
+    ) {
+        try {
+            ready.countDown();
+            start.await();
+
+            commentCreateService.create(
+                    userId,
+                    reviewId,
+                    new CommentCreateRequest(
+                            "동시에 작성한 답글",
+                            parentId
+                    )
+            );
+
+            return true;
+        } catch (BusinessException exception) {
+            return false;
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(exception);
         }
     }
 
