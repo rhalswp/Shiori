@@ -1,0 +1,30 @@
+package com.shiori.sentence.repository;
+
+import com.shiori.sentence.entity.Sentence;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface SentenceRepository extends JpaRepository<Sentence, Long> {
+
+    Optional<Sentence> findByIdAndDeletedAtIsNull(Long id);
+
+    @Query(value = """
+        SELECT s.id AS "id",
+               s.content AS "content",
+               u.id AS "authorId",
+               u.nickname AS "authorNickname",
+               b.id AS "bookId",
+               b.title AS "bookTitle"
+        FROM sentences s
+        JOIN users u ON u.id = s.user_id
+        JOIN books b ON b.id = s.book_id
+        WHERE s.deleted_at IS NULL
+          AND u.deleted_at IS NULL
+        ORDER BY random()
+        LIMIT 5
+        """, nativeQuery = true)
+    List<SentenceSummary> findRandomSentences();
+}

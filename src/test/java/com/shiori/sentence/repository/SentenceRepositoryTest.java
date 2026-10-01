@@ -1,6 +1,5 @@
-package com.shiori.quote.repository;
+package com.shiori.sentence.repository;
 
-import com.shiori.quote.entity.Quote;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,16 +15,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-class QuoteRepositoryTest {
+class SentenceRepositoryTest {
 
     @Autowired
-    private QuoteRepository repository;
+    private SentenceRepository repository;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
-    void hideExistingQuotesWithinTestTransaction() {
+    void hideExistingSentencesWithinTestTransaction() {
         jdbcTemplate.update("""
                 UPDATE sentences
                 SET deleted_at = now()
@@ -34,35 +33,35 @@ class QuoteRepositoryTest {
     }
 
     @Test
-    void returnsFiveDistinctQuotes() {
+    void returnsFiveDistinctSentences() {
         Long userId = insertUser();
         Long bookId = insertBook();
         List<Long> candidateIds = new ArrayList<>();
 
         for (int i = 0; i < 7; i++) {
             candidateIds.add(
-                    insertQuote(userId, bookId, "테스트 문장 " + i)
+                    insertSentence(userId, bookId, "테스트 문장 " + i)
             );
         }
 
-        List<Quote> result = repository.findRandomQuotes();
+        List<SentenceSummary> result = repository.findRandomSentences();
 
         assertThat(result).hasSize(5);
         assertThat(result)
-                .extracting(Quote::getId)
+                .extracting(SentenceSummary::getId)
                 .doesNotHaveDuplicates()
                 .allMatch(candidateIds::contains);
     }
 
     @Test
-    void excludesDeletedQuotesAndWithdrawnUsers() {
+    void excludesDeletedSentencesAndWithdrawnUsers() {
         Long userId = insertUser();
         Long withdrawnUserId = insertUser();
         Long bookId = insertBook();
 
-        Long availableId = insertQuote(userId, bookId, "노출할 문장");
-        Long deletedId = insertQuote(userId, bookId, "삭제된 문장");
-        insertQuote(withdrawnUserId, bookId, "탈퇴한 사용자의 문장");
+        Long availableId = insertSentence(userId, bookId, "노출할 문장");
+        Long deletedId = insertSentence(userId, bookId, "삭제된 문장");
+        insertSentence(withdrawnUserId, bookId, "탈퇴한 사용자의 문장");
 
         jdbcTemplate.update(
                 "UPDATE sentences SET deleted_at = now() WHERE id = ?",
@@ -74,22 +73,37 @@ class QuoteRepositoryTest {
                 withdrawnUserId
         );
 
-        List<Quote> result = repository.findRandomQuotes();
+        List<SentenceSummary> result = repository.findRandomSentences();
 
         assertThat(result)
-                .extracting(Quote::getId)
+                .extracting(SentenceSummary::getId)
                 .containsExactly(availableId);
 
         assertThat(result.getFirst().getContent())
                 .isEqualTo("노출할 문장");
 
-        assertThat(result.getFirst().getBook().getId())
+        assertThat(result.getFirst().getBookId())
                 .isEqualTo(bookId);
+
+        assertThat(result.getFirst().getAuthorId())
+                .isEqualTo(userId);
+
+        String expectedNickname = jdbcTemplate.queryForObject(
+                "SELECT nickname FROM users WHERE id = ?",
+                String.class,
+                userId
+        );
+
+        assertThat(result.getFirst().getAuthorNickname())
+                .isEqualTo(expectedNickname);
+
+        assertThat(result.getFirst().getBookTitle())
+                .isEqualTo("문장 테스트 도서");
     }
 
     @Test
-    void returnsEmptyListWhenNoQuotesAreAvailable() {
-        assertThat(repository.findRandomQuotes()).isEmpty();
+    void returnsEmptyListWhenNoSentencesAreAvailable() {
+        assertThat(repository.findRandomSentences()).isEmpty();
     }
 
     private Long insertUser() {
@@ -106,8 +120,8 @@ class QuoteRepositoryTest {
                 RETURNING id
                 """,
                 Long.class,
-                "quote-" + suffix + "@example.com",
-                "quote" + suffix
+                "sentence-" + suffix + "@example.com",
+                "sentence" + suffix
         );
     }
 
@@ -129,7 +143,7 @@ class QuoteRepositoryTest {
         );
     }
 
-    private Long insertQuote(Long userId, Long bookId, String content) {
+    private Long insertSentence(Long userId, Long bookId, String content) {
         return jdbcTemplate.queryForObject(
                 """
                 INSERT INTO sentences (user_id, book_id, content)
