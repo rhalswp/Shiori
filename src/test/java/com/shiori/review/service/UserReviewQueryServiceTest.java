@@ -10,6 +10,7 @@ import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.repository.ReviewBookmarkRepository;
 import com.shiori.review.repository.ReviewLikeRepository;
 import com.shiori.review.repository.ReviewRepository;
+import com.shiori.review.support.ReviewSummaryMapper;
 import com.shiori.user.entity.User;
 import com.shiori.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,14 +27,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class UserReviewQueryServiceTest {
@@ -62,7 +57,8 @@ class UserReviewQueryServiceTest {
                 userRepository,
                 reviewRepository,
                 likeRepository,
-                bookmarkRepository
+                bookmarkRepository,
+                new ReviewSummaryMapper()
         );
     }
 
