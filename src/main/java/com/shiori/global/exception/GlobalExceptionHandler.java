@@ -2,22 +2,23 @@ package com.shiori.global.exception;
 
 import com.shiori.global.response.ApiError;
 import com.shiori.global.response.ApiResponse;
+import com.shiori.user.entity.User;
+import jakarta.persistence.OptimisticLockException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
-import jakarta.persistence.OptimisticLockException;
+import org.apache.tomcat.util.http.InvalidParameterException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.apache.tomcat.util.http.InvalidParameterException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import org.springframework.orm.ObjectOptimisticLockingFailureException;
-import com.shiori.user.entity.User;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -152,6 +153,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({
             HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class,
+            MissingServletRequestParameterException.class,
             InvalidParameterException.class
     })
     public ResponseEntity<ApiResponse<Void>> handleInvalidRequest(
