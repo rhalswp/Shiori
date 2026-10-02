@@ -8,6 +8,7 @@ import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.service.DraftService;
 import com.shiori.review.service.ReviewDraftQueryService;
 import com.shiori.review.service.ReviewPublishService;
+import com.shiori.review.service.ReviewUpdateService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -29,6 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 @WebMvcTest(ReviewDraftController.class)
 class ReviewDraftControllerTest {
@@ -41,6 +43,9 @@ class ReviewDraftControllerTest {
 
     @MockitoBean
     private ReviewPublishService publishService;
+
+    @MockitoBean
+    private ReviewUpdateService updateService;
 
     @MockitoBean
     private ReviewDraftQueryService queryService;
@@ -131,6 +136,57 @@ class ReviewDraftControllerTest {
 
         verify(publishService).publish(
                 eq(42L),
+                any(ReviewWriteRequest.class)
+        );
+    }
+
+    @Test
+    void updatesReview() throws Exception {
+        when(updateService.update(
+                eq(42L),
+                eq(621L),
+                any(ReviewWriteRequest.class)
+        )).thenReturn(
+                new ReviewCreateResponse(
+                        621L,
+                        ReviewStatus.PUBLISHED
+                )
+        );
+
+        mockMvc.perform(
+                        put(
+                                "/api/v1/reviews/{reviewId}",
+                                621L
+                        )
+                                .with(jwt().jwt(token ->
+                                        token.subject("42")
+                                                .claim(
+                                                        "role",
+                                                        "USER"
+                                                )
+                                ))
+                                .contentType(
+                                        MediaType.APPLICATION_JSON
+                                )
+                                .content(publishRequest())
+                )
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.success")
+                                .value(true)
+                )
+                .andExpect(
+                        jsonPath("$.data.id")
+                                .value(621)
+                )
+                .andExpect(
+                        jsonPath("$.data.status")
+                                .value("PUBLISHED")
+                );
+
+        verify(updateService).update(
+                eq(42L),
+                eq(621L),
                 any(ReviewWriteRequest.class)
         );
     }
@@ -327,6 +383,23 @@ class ReviewDraftControllerTest {
                                 "$.error.fields.status"
                         ).exists()
                 );
+    }
+
+    @Test
+    void requiresLoginForUpdate()
+            throws Exception {
+        mockMvc.perform(
+                        put(
+                                "/api/v1/reviews/{reviewId}",
+                                621L
+                        )
+                                .with(csrf())
+                                .contentType(
+                                        MediaType.APPLICATION_JSON
+                                )
+                                .content(publishRequest())
+                )
+                .andExpect(status().isUnauthorized());
     }
 
     private String draftRequest() {

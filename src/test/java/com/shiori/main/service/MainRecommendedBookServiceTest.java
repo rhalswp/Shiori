@@ -145,6 +145,8 @@ class MainRecommendedBookServiceTest {
                         "https://example.com/10.jpg"
                 )
         ), response.books());
+
+        assertEquals(today, response.generatedDate());
     }
 
     @Test
@@ -154,7 +156,11 @@ class MainRecommendedBookServiceTest {
         when(dailyRepository.find(today))
                 .thenReturn(Optional.of(List.of()));
 
-        assertTrue(service.getTodayBooks().books().isEmpty());
+        RecommendedBooksResponse response = service.getTodayBooks();
+
+        assertEquals(today, response.generatedDate());
+        assertTrue(response.books().isEmpty());
+
         verifyNoInteractions(bookRepository, detailRepository);
     }
 }

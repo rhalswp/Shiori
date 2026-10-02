@@ -25,6 +25,21 @@ public interface BookStatsRepository
             @Param("rating") short rating
     );
 
+    /** 발행 리뷰의 별점 변경분을 합계에 원자적으로 반영한다. */
+    @Modifying(flushAutomatically = true)
+    @Transactional
+    @Query("""
+            update Book book
+            set book.ratingSum =
+                    book.ratingSum + :ratingDifference
+            where book.id = :bookId
+            """)
+    int updatePublishedReviewRating(
+            @Param("bookId") Long bookId,
+            @Param("ratingDifference")
+            int ratingDifference
+    );
+
     /** 발행 리뷰 통계를 음수가 되지 않도록 원자적으로 감소시킨다. */
     @Modifying(flushAutomatically = true)
     @Transactional

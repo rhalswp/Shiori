@@ -109,4 +109,15 @@ public interface FollowRepository
             @Param("followerId") Long followerId,
             @Param("followingIds") List<Long> followingIds
     );
+
+    /** 새 리뷰 알림을 받을 활성 팔로워 ID를 조회한다. */
+    @Query("""
+            select follow.follower.id
+            from Follow follow
+            where follow.following.id = :userId
+              and follow.follower.deletedAt is null
+            """)
+    List<Long> findActiveFollowerIds(
+            @Param("userId") Long userId
+    );
 }

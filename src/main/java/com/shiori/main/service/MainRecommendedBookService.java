@@ -28,17 +28,20 @@ public class MainRecommendedBookService {
     private final DailyRecommendedBookRepository dailyRepository;
 
     public List<Long> getTodayBookIds() {
-        LocalDate today = LocalDate.now(SEOUL_ZONE);
+        return getBookIds(LocalDate.now(SEOUL_ZONE));
+    }
 
-        return dailyRepository.find(today)
-                .orElseGet(() -> selectAndSave(today));
+    private List<Long> getBookIds(LocalDate day) {
+        return dailyRepository.find(day)
+                .orElseGet(() -> selectAndSave(day));
     }
 
     public RecommendedBooksResponse getTodayBooks() {
-        List<Long> selectedIds = getTodayBookIds();
+        LocalDate today = LocalDate.now(SEOUL_ZONE);
+        List<Long> selectedIds = getBookIds(today);
 
         if (selectedIds.isEmpty()) {
-            return new RecommendedBooksResponse(List.of());
+            return new RecommendedBooksResponse(today, List.of());
         }
 
         Map<Long, Book> booksById = detailRepository.findAllById(selectedIds)
@@ -59,7 +62,7 @@ public class MainRecommendedBookService {
                 ))
                 .toList();
 
-        return new RecommendedBooksResponse(books);
+        return new RecommendedBooksResponse(today, books);
     }
 
     private List<Long> selectAndSave(LocalDate today) {

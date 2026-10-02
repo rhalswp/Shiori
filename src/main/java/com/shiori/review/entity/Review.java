@@ -230,6 +230,63 @@ public class Review {
         this.publishedAt = publishedAt;
     }
 
+    /** 발행된 리뷰의 작성 내용을 변경한다. */
+    public void updatePublished(
+            String title,
+            String content,
+            Short rating,
+            Set<Emotion> emotions,
+            Set<Hashtag> hashtags
+    ) {
+        if (status != ReviewStatus.PUBLISHED) {
+            throw new IllegalStateException(
+                    "발행된 리뷰만 이 메서드로 수정할 수 있습니다."
+            );
+        }
+
+        if (title == null || title.isBlank()
+                || content == null || content.isBlank()
+                || rating == null
+                || rating < 1 || rating > 10
+                || emotions == null || emotions.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "발행 리뷰의 필수 항목이 누락되었습니다."
+            );
+        }
+
+        Set<Hashtag> newHashtags =
+                Objects.requireNonNull(hashtags);
+
+        if (newHashtags.size() > 10) {
+            throw new IllegalArgumentException(
+                    "해시태그는 최대 10개까지 등록할 수 있습니다."
+            );
+        }
+
+        this.title = title;
+        this.content = content;
+        this.rating = rating;
+
+        this.emotions.clear();
+        this.emotions.addAll(emotions);
+
+        this.hashtags.clear();
+        this.hashtags.addAll(newHashtags);
+    }
+
+    /** 발행된 리뷰의 대표 이미지를 변경한다. */
+    public void changePublishedThumbnail(
+            String thumbnailUrl
+    ) {
+        if (status != ReviewStatus.PUBLISHED) {
+            throw new IllegalStateException(
+                    "발행된 리뷰만 대표 이미지를 변경할 수 있습니다."
+            );
+        }
+
+        this.thumbnailUrl = thumbnailUrl;
+    }
+
     public Set<Emotion> getEmotions() {
         return Collections.unmodifiableSet(emotions);
     }
