@@ -6,6 +6,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import com.shiori.book.entity.ShelfStatus;
 
 import java.util.Optional;
@@ -47,5 +49,51 @@ public interface UserBookRepository
             @Param("status") ShelfStatus status,
             @Param("startAt") OffsetDateTime startAt,
             @Param("endAt") OffsetDateTime endAt
+    );
+
+    @Query(
+            value = """
+                    select userBook
+                    from UserBook userBook
+                    join fetch userBook.book
+                    where userBook.user.id = :userId
+                      and userBook.shelfStatus = :status
+                    order by userBook.createdAt desc,
+                             userBook.id desc
+                    """,
+            countQuery = """
+                    select count(userBook)
+                    from UserBook userBook
+                    where userBook.user.id = :userId
+                      and userBook.shelfStatus = :status
+                    """
+    )
+    Page<UserBook> findLibraryBooks(
+            @Param("userId") Long userId,
+            @Param("status") ShelfStatus status,
+            Pageable pageable
+    );
+
+    @Query(
+            value = """
+                    select userBook
+                    from UserBook userBook
+                    join fetch userBook.book
+                    where userBook.user.id = :userId
+                      and userBook.shelfStatus = :status
+                    order by userBook.readAt desc,
+                             userBook.id desc
+                    """,
+            countQuery = """
+                    select count(userBook)
+                    from UserBook userBook
+                    where userBook.user.id = :userId
+                      and userBook.shelfStatus = :status
+                    """
+    )
+    Page<UserBook> findReadLibraryBooks(
+            @Param("userId") Long userId,
+            @Param("status") ShelfStatus status,
+            Pageable pageable
     );
 }
