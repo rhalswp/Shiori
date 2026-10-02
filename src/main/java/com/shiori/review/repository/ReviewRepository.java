@@ -263,6 +263,24 @@ public interface ReviewRepository
             @Param("status") ReviewStatus status
     );
 
+    @Query("""
+        select distinct review
+        from Review review
+        join fetch review.book
+        join fetch review.user
+        left join fetch review.emotions
+        left join fetch review.hashtags
+        where review.id in :reviewIds
+          and review.status = :status
+          and review.deletedAt is null
+          and review.user.deletedAt is null
+          and review.publishedAt is not null
+        """)
+    List<Review> findVisibleWithDetailsByIdIn(
+            @Param("reviewIds") List<Long> reviewIds,
+            @Param("status") ReviewStatus status
+    );
+
     interface EmotionCount {
 
         Long getEmotionId();
