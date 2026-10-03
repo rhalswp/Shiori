@@ -25,6 +25,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.Sort;
+
 @ExtendWith(MockitoExtension.class)
 class BookSearchServiceTest {
 
@@ -52,8 +55,7 @@ class BookSearchServiceTest {
                         List.of("고전")
                 );
 
-        SearchHits<BookSearchDocument> hits =
-                searchHits(List.of(book));
+        SearchHits<BookSearchDocument> hits = searchHits(List.of(book));
 
         when(operations.search(
                 any(NativeQuery.class),
@@ -280,4 +282,67 @@ class BookSearchServiceTest {
         return hits;
     }
 
+    @Test
+    void sortsPopularByReviewCountThenIdDescending() {
+        assertSort(
+                "POPULAR",
+                Sort.by(
+                        Sort.Order.desc("reviewCount"),
+                        Sort.Order.desc("id")
+                )
+        );
+    }
+
+    @Test
+    void sortsViewByViewCountThenIdDescending() {
+        assertSort(
+                "VIEW",
+                Sort.by(
+                        Sort.Order.desc("viewCount"),
+                        Sort.Order.desc("id")
+                )
+        );
+    }
+
+    @Test
+    void defaultsToPopularWithIdTieBreakerWithoutKeyword() {
+        assertSort(
+                null,
+                Sort.by(
+                        Sort.Order.desc("reviewCount"),
+                        Sort.Order.desc("id")
+                )
+        );
+    }
+
+    private void assertSort(String rawSort, Sort expectedSort) {
+        SearchHits<BookSearchDocument> hits = searchHits(List.of());
+
+        when(operations.search(
+                any(NativeQuery.class),
+                eq(BookSearchDocument.class)
+        )).thenReturn(hits);
+
+        service.search(
+                null,
+                null,
+                null,
+                rawSort,
+                0,
+                12
+        );
+
+        ArgumentCaptor<NativeQuery> captor =
+                ArgumentCaptor.forClass(NativeQuery.class);
+
+        verify(operations).search(
+                captor.capture(),
+                eq(BookSearchDocument.class)
+        );
+
+        assertEquals(
+                expectedSort,
+                captor.getValue().getPageable().getSort()
+        );
+    }
 }
