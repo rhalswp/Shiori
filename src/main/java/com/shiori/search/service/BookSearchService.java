@@ -208,7 +208,8 @@ public class BookSearchService {
                     page,
                     size,
                     Sort.by(
-                            Sort.Order.desc("reviewCount")
+                            Sort.Order.desc("reviewCount"),
+                            Sort.Order.desc("id")
                     )
             );
         }
@@ -218,7 +219,8 @@ public class BookSearchService {
                     page,
                     size,
                     Sort.by(
-                            Sort.Order.desc("viewCount")
+                            Sort.Order.desc("viewCount"),
+                            Sort.Order.desc("id")
                     )
             );
         }
