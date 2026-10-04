@@ -106,6 +106,21 @@ class ImageContentValidatorTest {
         assertFalse(validator.isValid(file));
     }
 
+    @Test
+    void acceptsLargeProfileImageContent()
+            throws IOException {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "profile.png",
+                "image/png",
+                createPng(1921, 1080)
+        );
+
+        assertTrue(
+                validator.isValidImageContent(file)
+        );
+    }
+
     private byte[] createPng() throws IOException {
         return createPng(2, 2);
     }

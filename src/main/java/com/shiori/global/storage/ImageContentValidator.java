@@ -28,6 +28,19 @@ public class ImageContentValidator {
             );
 
     public boolean isValid(MultipartFile file) {
+        return validate(file, true);
+    }
+
+    public boolean isValidImageContent(
+            MultipartFile file
+    ) {
+        return validate(file, false);
+    }
+
+    private boolean validate(
+            MultipartFile file,
+            boolean validateDimensions
+    ) {
         String expectedFormat =
                 EXPECTED_FORMATS.get(file.getContentType());
 
@@ -36,9 +49,12 @@ public class ImageContentValidator {
         }
 
         try (
-                InputStream inputStream = file.getInputStream();
+                InputStream inputStream =
+                        file.getInputStream();
                 ImageInputStream imageInput =
-                        ImageIO.createImageInputStream(inputStream)
+                        ImageIO.createImageInputStream(
+                                inputStream
+                        )
         ) {
             if (imageInput == null) {
                 return false;
@@ -65,7 +81,15 @@ public class ImageContentValidator {
                 int width = reader.getWidth(0);
                 int height = reader.getHeight(0);
 
-                if (!hasAllowedDimensions(width, height)) {
+                if (width <= 0 || height <= 0) {
+                    return false;
+                }
+
+                if (validateDimensions
+                        && !hasAllowedDimensions(
+                        width,
+                        height
+                )) {
                     return false;
                 }
 
@@ -84,10 +108,6 @@ public class ImageContentValidator {
             int width,
             int height
     ) {
-        if (width <= 0 || height <= 0) {
-            return false;
-        }
-
         int longSide = Math.max(width, height);
         int shortSide = Math.min(width, height);
         long pixelCount = (long) width * height;
