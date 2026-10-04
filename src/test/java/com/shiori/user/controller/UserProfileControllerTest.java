@@ -8,6 +8,8 @@ import com.shiori.user.dto.response.PreferenceResponse;
 import com.shiori.user.entity.AuthProvider;
 import com.shiori.user.entity.Gender;
 import com.shiori.user.service.UserProfileService;
+import com.shiori.user.dto.response.ProfileImageResponse;
+import com.shiori.user.service.ProfileImageService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.mock.web.MockMultipartFile;
 
 import java.util.List;
 
@@ -36,6 +39,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 
 @WebMvcTest(UserProfileController.class)
 @AutoConfigureMockMvc(addFilters = false)
@@ -49,6 +53,9 @@ class UserProfileControllerTest {
 
     @MockitoBean
     private UserProfileService userProfileService;
+
+    @MockitoBean
+    private ProfileImageService profileImageService;
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
@@ -152,6 +159,53 @@ class UserProfileControllerTest {
                         eq(USER_ID),
                         any(UpdateMyProfileRequest.class)
                 );
+    }
+
+    @Test
+    void updatesProfileImage() throws Exception {
+        MockMultipartFile file =
+                new MockMultipartFile(
+                        "file",
+                        "profile.png",
+                        "image/png",
+                        "image-content".getBytes()
+                );
+
+        String imageUrl =
+                "https://shiori-test"
+                        + ".s3.ap-northeast-2.amazonaws.com/"
+                        + "profiles/profile.png";
+
+        when(profileImageService.update(
+                USER_ID,
+                file
+        )).thenReturn(
+                new ProfileImageResponse(imageUrl)
+        );
+
+        mockMvc.perform(
+                        multipart(
+                                "/api/v1/users/me/profile-image"
+                        ).file(file)
+                )
+                .andExpect(status().isOk())
+                .andExpect(
+                        jsonPath("$.success")
+                                .value(true)
+                )
+                .andExpect(
+                        jsonPath("$.data.profileImageUrl")
+                                .value(imageUrl)
+                )
+                .andExpect(
+                        jsonPath("$.error")
+                                .value(nullValue())
+                );
+
+        verify(profileImageService).update(
+                USER_ID,
+                file
+        );
     }
 
     @Test
