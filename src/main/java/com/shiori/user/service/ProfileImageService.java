@@ -142,7 +142,9 @@ public class ProfileImageService {
             );
         }
 
-        if (!imageContentValidator.isValid(file)) {
+        if (!imageContentValidator.isValidImageContent(
+                file
+        )) {
             throw invalidFile(
                     "손상되었거나 올바르지 않은 이미지 파일입니다."
             );

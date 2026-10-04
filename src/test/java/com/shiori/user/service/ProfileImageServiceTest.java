@@ -93,8 +93,9 @@ class ProfileImageServiceTest {
     void updatesProfileImage() {
         MockMultipartFile file = imageFile();
 
-        when(imageContentValidator.isValid(file))
-                .thenReturn(true);
+        when(imageContentValidator.isValidImageContent(
+                file
+        )).thenReturn(true);
 
         when(userRepository.findByIdForUpdate(USER_ID))
                 .thenReturn(Optional.of(user));
@@ -201,9 +202,9 @@ class ProfileImageServiceTest {
     void keepsOldImageWhenUploadFails() {
         MockMultipartFile file = imageFile();
 
-        when(imageContentValidator.isValid(file))
-                .thenReturn(true);
-
+        when(imageContentValidator.isValidImageContent(
+                file
+        )).thenReturn(true);
         when(userRepository.findByIdForUpdate(USER_ID))
                 .thenReturn(Optional.of(user));
 
@@ -237,8 +238,9 @@ class ProfileImageServiceTest {
     void deletesNewImageWhenDatabaseFails() {
         MockMultipartFile file = imageFile();
 
-        when(imageContentValidator.isValid(file))
-                .thenReturn(true);
+        when(imageContentValidator.isValidImageContent(
+                file
+        )).thenReturn(true);
 
         when(userRepository.findByIdForUpdate(USER_ID))
                 .thenReturn(Optional.of(user));
