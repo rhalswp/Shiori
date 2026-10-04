@@ -188,6 +188,13 @@ public class User {
         }
     }
 
+    public void updateProfileImage(
+            String profileImageUrl
+    ) {
+        this.profileImageUrl =
+                Objects.requireNonNull(profileImageUrl);
+    }
+
     public void updatePassword(String encodedPassword) {
         this.password = Objects.requireNonNull(encodedPassword);
     }
