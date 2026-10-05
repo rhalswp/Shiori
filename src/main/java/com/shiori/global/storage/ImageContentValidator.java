@@ -19,6 +19,8 @@ public class ImageContentValidator {
     private static final int MAX_SHORT_SIDE = 1080;
     private static final long MAX_PIXEL_COUNT =
             1920L * 1080L;
+    private static final long MAX_PROFILE_PIXEL_COUNT =
+            4096L * 4096L;
 
     private static final Map<String, String> EXPECTED_FORMATS =
             Map.of(
@@ -82,6 +84,14 @@ public class ImageContentValidator {
                 int height = reader.getHeight(0);
 
                 if (width <= 0 || height <= 0) {
+                    return false;
+                }
+
+                long pixelCount = (long) width * height;
+
+                if (!validateDimensions
+                        && pixelCount
+                        > MAX_PROFILE_PIXEL_COUNT) {
                     return false;
                 }
 
