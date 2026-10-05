@@ -17,6 +17,9 @@ shiori:
     region: ${AWS_REGION:ap-northeast-2}
     bucket: ${AWS_S3_BUCKET:}
 
+  library-naru:
+    api-key: ${LIBRARY_NARU_API_KEY:}
+
 search:
   reindex-on-startup: ${SEARCH_REINDEX_ON_STARTUP:false}
 

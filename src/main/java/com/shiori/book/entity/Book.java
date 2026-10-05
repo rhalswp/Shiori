@@ -110,6 +110,33 @@ public class Book {
         return book;
     }
 
+    public static Book create(
+            String isbn,
+            String title,
+            String author,
+            String publisher,
+            String thumbnailUrl,
+            String contents,
+            LocalDate publishedAt,
+            Genre genre,
+            String toc
+    ) {
+        Book book = create(
+                isbn,
+                title,
+                author,
+                publisher,
+                thumbnailUrl,
+                contents,
+                publishedAt,
+                genre
+        );
+
+        book.toc = toc;
+
+        return book;
+    }
+
     @PrePersist
     private void prePersist() {
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
