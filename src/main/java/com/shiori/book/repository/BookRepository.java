@@ -9,8 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 
-public interface BookRepository
-        extends JpaRepository<Book, Long> {
+public interface BookRepository extends JpaRepository<Book, Long> {
 
     @Query("""
             select book
@@ -32,4 +31,6 @@ public interface BookRepository
     Optional<Book> findForUpdate(
             @Param("bookId") Long bookId
     );
+
+    Optional<Book> findByIsbn(String isbn);
 }
