@@ -106,6 +106,36 @@ class ImageContentValidatorTest {
         assertFalse(validator.isValid(file));
     }
 
+    @Test
+    void acceptsLargeProfileImageContent()
+            throws IOException {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "profile.png",
+                "image/png",
+                createPng(1921, 1080)
+        );
+
+        assertTrue(
+                validator.isValidImageContent(file)
+        );
+    }
+
+    @Test
+    void rejectsProfileImageOverPixelLimit()
+            throws IOException {
+        MockMultipartFile file = new MockMultipartFile(
+                "file",
+                "large-profile.png",
+                "image/png",
+                createCompactPng(4097, 4097)
+        );
+
+        assertFalse(
+                validator.isValidImageContent(file)
+        );
+    }
+
     private byte[] createPng() throws IOException {
         return createPng(2, 2);
     }
@@ -118,6 +148,24 @@ class ImageContentValidatorTest {
                 width,
                 height,
                 BufferedImage.TYPE_INT_RGB
+        );
+
+        ByteArrayOutputStream output =
+                new ByteArrayOutputStream();
+
+        ImageIO.write(image, "png", output);
+
+        return output.toByteArray();
+    }
+
+    private byte[] createCompactPng(
+            int width,
+            int height
+    ) throws IOException {
+        BufferedImage image = new BufferedImage(
+                width,
+                height,
+                BufferedImage.TYPE_BYTE_BINARY
         );
 
         ByteArrayOutputStream output =

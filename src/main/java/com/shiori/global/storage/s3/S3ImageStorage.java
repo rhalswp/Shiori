@@ -1,6 +1,7 @@
 package com.shiori.global.storage.s3;
 
 import com.shiori.global.storage.ImageStorage;
+import com.shiori.global.storage.ImageDirectory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.core.sync.RequestBody;
@@ -15,8 +16,6 @@ import java.net.URI;
 @Component
 public class S3ImageStorage implements ImageStorage {
 
-    private static final String DIRECTORY = "reviews";
-
     private final S3Client s3Client;
     private final S3Properties properties;
 
@@ -29,7 +28,10 @@ public class S3ImageStorage implements ImageStorage {
     }
 
     @Override
-    public String upload(MultipartFile file) {
+    public String upload(
+            MultipartFile file,
+            ImageDirectory directory
+    ) {
         if (properties.bucket() == null
                 || properties.bucket().isBlank()) {
             throw new IllegalStateException(
@@ -37,20 +39,23 @@ public class S3ImageStorage implements ImageStorage {
             );
         }
 
-        String extension = findExtension(file.getContentType());
-        String key = DIRECTORY
+        String extension =
+                findExtension(file.getContentType());
+
+        String key = directory.getPath()
                 + "/"
                 + UUID.randomUUID()
                 + "."
                 + extension;
 
         try {
-            PutObjectRequest request = PutObjectRequest.builder()
-                    .bucket(properties.bucket())
-                    .key(key)
-                    .contentType(file.getContentType())
-                    .contentLength(file.getSize())
-                    .build();
+            PutObjectRequest request =
+                    PutObjectRequest.builder()
+                            .bucket(properties.bucket())
+                            .key(key)
+                            .contentType(file.getContentType())
+                            .contentLength(file.getSize())
+                            .build();
 
             s3Client.putObject(
                     request,
@@ -73,47 +78,14 @@ public class S3ImageStorage implements ImageStorage {
 
     @Override
     public void delete(String imageUrl) {
-        if (imageUrl == null || imageUrl.isBlank()) {
-            throw new IllegalArgumentException(
-                    "S3 이미지 주소가 필요합니다."
-            );
-        }
-
-        String expectedHost = properties.bucket()
-                + ".s3."
-                + properties.region()
-                + ".amazonaws.com";
-
-        URI uri;
-
-        try {
-            uri = URI.create(imageUrl);
-        } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException(
-                    "S3 이미지 주소가 올바르지 않습니다.",
-                    exception
-            );
-        }
-
-        if (!expectedHost.equalsIgnoreCase(uri.getHost())) {
+        if (!isManaged(imageUrl)) {
             throw new IllegalArgumentException(
                     "S3 이미지 주소가 올바르지 않습니다."
             );
         }
 
-        String path = uri.getPath();
-
-        if (path == null
-                || path.length() <= 1
-                || !path.substring(1).startsWith(
-                DIRECTORY + "/"
-        )) {
-            throw new IllegalArgumentException(
-                    "S3 이미지 주소가 올바르지 않습니다."
-            );
-        }
-
-        String key = path.substring(1);
+        URI uri = URI.create(imageUrl);
+        String key = uri.getPath().substring(1);
 
         DeleteObjectRequest request =
                 DeleteObjectRequest.builder()
@@ -122,6 +94,49 @@ public class S3ImageStorage implements ImageStorage {
                         .build();
 
         s3Client.deleteObject(request);
+    }
+
+    @Override
+    public boolean isManaged(String imageUrl) {
+        if (imageUrl == null || imageUrl.isBlank()) {
+            return false;
+        }
+
+        URI uri;
+
+        try {
+            uri = URI.create(imageUrl);
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+
+        String expectedHost = properties.bucket()
+                + ".s3."
+                + properties.region()
+                + ".amazonaws.com";
+
+        if (!expectedHost.equalsIgnoreCase(uri.getHost())) {
+            return false;
+        }
+
+        String path = uri.getPath();
+
+        if (path == null || path.length() <= 1) {
+            return false;
+        }
+
+        String key = path.substring(1);
+
+        for (ImageDirectory directory
+                : ImageDirectory.values()) {
+            if (key.startsWith(
+                    directory.getPath() + "/"
+            )) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private String findExtension(String contentType) {
