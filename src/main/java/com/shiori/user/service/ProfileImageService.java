@@ -134,8 +134,11 @@ public class ProfileImageService {
             );
         }
 
-        if (!ALLOWED_CONTENT_TYPES.contains(
-                file.getContentType()
+        String contentType = file.getContentType();
+
+        if (contentType == null
+                || !ALLOWED_CONTENT_TYPES.contains(
+                contentType
         )) {
             throw invalidFile(
                     "jpg, jpeg, png, webp 이미지만 업로드할 수 있습니다."

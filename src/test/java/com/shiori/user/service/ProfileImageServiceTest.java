@@ -168,6 +168,42 @@ class ProfileImageServiceTest {
     }
 
     @Test
+    void rejectsMissingContentType() {
+        MockMultipartFile file =
+                new MockMultipartFile(
+                        "file",
+                        "profile",
+                        null,
+                        "image-content".getBytes()
+                );
+
+        BusinessException exception =
+                assertThrows(
+                        BusinessException.class,
+                        () -> profileImageService.update(
+                                USER_ID,
+                                file
+                        )
+                );
+
+        assertEquals(
+                ErrorCode.INVALID_INPUT,
+                exception.getErrorCode()
+        );
+
+        verify(userRepository, never())
+                .findByIdForUpdate(USER_ID);
+
+        verify(imageContentValidator, never())
+                .isValidImageContent(file);
+
+        verify(imageStorage, never()).upload(
+                any(),
+                any()
+        );
+    }
+
+    @Test
     void rejectsOversizedImage() {
         byte[] content =
                 new byte[5 * 1024 * 1024 + 1];
