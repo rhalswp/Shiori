@@ -3,16 +3,18 @@ package com.shiori.book.service;
 import com.shiori.book.client.LibraryNaruClient;
 import com.shiori.book.dto.BookImportData;
 import com.shiori.book.dto.BookImportResult;
-import com.shiori.book.dto.LibraryNaruBook;
+import com.shiori.book.dto.response.LibraryNaruBookResponse;
 import com.shiori.book.support.IsbnNormalizer;
 import com.shiori.book.support.LibraryNaruBookMapper;
 import org.hibernate.exception.ConstraintViolationException;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class BookImportService {
 
     private final LibraryNaruClient client;
@@ -21,26 +23,16 @@ public class BookImportService {
 
     private final BookImportPersistenceService persistenceService;
 
-    public BookImportService(
-            LibraryNaruClient client,
-            LibraryNaruBookMapper mapper,
-            BookImportPersistenceService persistenceService
-    ) {
-        this.client = client;
-        this.mapper = mapper;
-        this.persistenceService = persistenceService;
-    }
-
     @Transactional(propagation = Propagation.NEVER)
     public BookImportResult importBook(String value) {
         String isbn = IsbnNormalizer.normalize(value);
 
-        BookImportResult existing = persistenceService.findExisting(isbn).orElse(null);
+        BookImportResult existing = persistenceService.findExistingAndRequestIndex(isbn).orElse(null);
         if (existing != null) {
             return existing;
         }
 
-        LibraryNaruBook source = client.findByIsbn(isbn)
+        LibraryNaruBookResponse source = client.findByIsbn(isbn)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "해당 ISBN의 도서를 찾을 수 없습니다."
                 ));

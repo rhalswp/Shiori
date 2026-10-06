@@ -1,6 +1,7 @@
 package com.shiori.book.config;
 
 import com.shiori.book.service.BookImportBatchService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -15,19 +16,12 @@ import java.util.List;
         name = "enabled",
         havingValue = "true"
 )
+@RequiredArgsConstructor
 public class BookImportRunner implements ApplicationRunner {
 
     private final BookImportBatchService batchService;
 
     private final LibraryNaruProperties properties;
-
-    public BookImportRunner(
-            BookImportBatchService batchService,
-            LibraryNaruProperties properties
-    ) {
-        this.batchService = batchService;
-        this.properties = properties;
-    }
 
     @Override
     public void run(ApplicationArguments args) {

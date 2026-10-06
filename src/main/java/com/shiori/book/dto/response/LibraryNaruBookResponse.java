@@ -1,10 +1,10 @@
-package com.shiori.book.dto;
+package com.shiori.book.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record LibraryNaruBook(
+public record LibraryNaruBookResponse(
         @JsonProperty("isbn13")
         String isbn,
 

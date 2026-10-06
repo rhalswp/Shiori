@@ -1,4 +1,4 @@
-package com.shiori.book.dto;
+package com.shiori.book.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
@@ -19,7 +19,7 @@ public record LibraryNaruResponse(
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Detail(
-            LibraryNaruBook book
+            LibraryNaruBookResponse book
     ) {
     }
 }

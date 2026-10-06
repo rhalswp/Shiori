@@ -9,6 +9,7 @@ import com.shiori.genre.entity.Genre;
 import com.shiori.search.entity.SearchDocumentType;
 import com.shiori.search.event.SearchIndexTaskRequestedEvent;
 import com.shiori.search.service.SearchIndexTaskEnqueueService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Optional;
 
 @Service
+@RequiredArgsConstructor
 public class BookImportPersistenceService {
 
     private final BookRepository bookRepository;
@@ -23,20 +25,8 @@ public class BookImportPersistenceService {
     private final SearchIndexTaskEnqueueService indexTaskService;
     private final ApplicationEventPublisher eventPublisher;
 
-    public BookImportPersistenceService(
-            BookRepository bookRepository,
-            BookImportGenreResolver genreResolver,
-            SearchIndexTaskEnqueueService indexTaskService,
-            ApplicationEventPublisher eventPublisher
-    ) {
-        this.bookRepository = bookRepository;
-        this.genreResolver = genreResolver;
-        this.indexTaskService = indexTaskService;
-        this.eventPublisher = eventPublisher;
-    }
-
     @Transactional
-    public Optional<BookImportResult> findExisting(String isbn) {
+    public Optional<BookImportResult> findExistingAndRequestIndex(String isbn) {
         return bookRepository.findByIsbn(isbn).map(existing -> {
             requestIndex(existing.getId());
             return new BookImportResult(existing.getId(), false);

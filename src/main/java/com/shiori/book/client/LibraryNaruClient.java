@@ -1,8 +1,8 @@
 package com.shiori.book.client;
 
 import com.shiori.book.config.LibraryNaruProperties;
-import com.shiori.book.dto.LibraryNaruBook;
-import com.shiori.book.dto.LibraryNaruResponse;
+import com.shiori.book.dto.response.LibraryNaruBookResponse;
+import com.shiori.book.dto.response.LibraryNaruResponse;
 import com.shiori.book.support.IsbnNormalizer;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
@@ -26,7 +26,7 @@ public class LibraryNaruClient {
         this.properties = properties;
     }
 
-    public Optional<LibraryNaruBook> findByIsbn(String isbn) {
+    public Optional<LibraryNaruBookResponse> findByIsbn(String isbn) {
         String normalizedIsbn = IsbnNormalizer.normalize(isbn);
         String apiKey = properties.apiKey();
 

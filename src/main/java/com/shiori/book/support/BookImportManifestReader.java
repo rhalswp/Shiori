@@ -3,6 +3,7 @@ package com.shiori.book.support;
 import com.shiori.book.dto.BookImportManifest;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
@@ -15,18 +16,11 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 @Component
+@RequiredArgsConstructor
 public class BookImportManifestReader {
 
     private final ObjectMapper objectMapper;
     private final Validator validator;
-
-    public BookImportManifestReader(
-            ObjectMapper objectMapper,
-            Validator validator
-    ) {
-        this.objectMapper = objectMapper;
-        this.validator = validator;
-    }
 
     public BookImportManifest read(Path path) {
         if (path == null || !Files.isRegularFile(path)) {

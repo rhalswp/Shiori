@@ -1,7 +1,7 @@
 package com.shiori.book.client;
 
 import com.shiori.book.config.LibraryNaruProperties;
-import com.shiori.book.dto.LibraryNaruBook;
+import com.shiori.book.dto.response.LibraryNaruBookResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -60,7 +60,7 @@ class LibraryNaruClientTest {
                         }
                         """, MediaType.APPLICATION_JSON));
 
-        LibraryNaruBook book =
+        LibraryNaruBookResponse book =
                 client.findByIsbn("978-89-374-6044-9").orElseThrow();
 
         assertAll(

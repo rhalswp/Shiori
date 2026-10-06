@@ -109,7 +109,7 @@ class BookImportPersistenceServiceTest {
         when(bookRepository.findByIsbn("9788937460449")).thenReturn(Optional.of(existing));
 
         assertEquals(Optional.of(new BookImportResult(200L, false)),
-                service.findExisting("9788937460449"));
+                service.findExistingAndRequestIndex("9788937460449"));
 
         verify(bookRepository).findByIsbn("9788937460449");
         verifyNoMoreInteractions(bookRepository);
@@ -122,7 +122,7 @@ class BookImportPersistenceServiceTest {
     void doesNotRequestIndexForMissingBook() {
         when(bookRepository.findByIsbn("9788937460449")).thenReturn(Optional.empty());
 
-        assertTrue(service.findExisting("9788937460449").isEmpty());
+        assertTrue(service.findExistingAndRequestIndex("9788937460449").isEmpty());
         verifyNoInteractions(indexTaskService, eventPublisher, genreResolver);
     }
 

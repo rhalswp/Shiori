@@ -2,20 +2,16 @@ package com.shiori.book.support;
 
 import com.shiori.genre.entity.Genre;
 import com.shiori.genre.repository.GenreRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 @Component
+@RequiredArgsConstructor
 public class BookImportGenreResolver {
 
     private static final short FALLBACK_CODE = -1;
 
     private final GenreRepository genreRepository;
-
-    public BookImportGenreResolver(
-            GenreRepository genreRepository
-    ) {
-        this.genreRepository = genreRepository;
-    }
 
     public Genre resolve(String subject) {
         Short code = parseCode(subject);

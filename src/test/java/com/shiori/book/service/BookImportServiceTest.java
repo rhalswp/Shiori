@@ -3,7 +3,7 @@ package com.shiori.book.service;
 import com.shiori.book.client.LibraryNaruClient;
 import com.shiori.book.dto.BookImportData;
 import com.shiori.book.dto.BookImportResult;
-import com.shiori.book.dto.LibraryNaruBook;
+import com.shiori.book.dto.response.LibraryNaruBookResponse;
 import com.shiori.book.support.LibraryNaruBookMapper;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,7 +43,7 @@ class BookImportServiceTest {
 
     @Test
     void importsMatchingBook() {
-        LibraryNaruBook source = source(ISBN);
+        LibraryNaruBookResponse source = source(ISBN);
         BookImportData data = importData();
         BookImportResult expected = new BookImportResult(100L, true);
 
@@ -65,11 +65,11 @@ class BookImportServiceTest {
     @Test
     void returnsExistingBookWithoutCallingExternalApi() {
         BookImportResult existing = new BookImportResult(200L, false);
-        when(persistenceService.findExisting(ISBN)).thenReturn(Optional.of(existing));
+        when(persistenceService.findExistingAndRequestIndex(ISBN)).thenReturn(Optional.of(existing));
 
         assertSame(existing, service.importBook("978-89-374-6044-9"));
 
-        verify(persistenceService).findExisting(ISBN);
+        verify(persistenceService).findExistingAndRequestIndex(ISBN);
         verifyNoMoreInteractions(persistenceService);
         verifyNoInteractions(client, mapper);
     }
@@ -84,13 +84,13 @@ class BookImportServiceTest {
         );
 
         verifyNoInteractions(mapper);
-        verify(persistenceService).findExisting(ISBN);
+        verify(persistenceService).findExistingAndRequestIndex(ISBN);
         verifyNoMoreInteractions(persistenceService);
     }
 
     @Test
     void retriesOnceForIsbnUniqueConflict() {
-        LibraryNaruBook source = source(ISBN);
+        LibraryNaruBookResponse source = source(ISBN);
         BookImportData data = importData();
 
         DataIntegrityViolationException conflict =
@@ -111,7 +111,7 @@ class BookImportServiceTest {
 
     @Test
     void doesNotRetryOtherConstraints() {
-        LibraryNaruBook source = source(ISBN);
+        LibraryNaruBookResponse source = source(ISBN);
         BookImportData data = importData();
 
         DataIntegrityViolationException failure =
@@ -135,7 +135,7 @@ class BookImportServiceTest {
 
     @Test
     void stopsAfterSecondSaveFails() {
-        LibraryNaruBook source = source(ISBN);
+        LibraryNaruBookResponse source = source(ISBN);
         BookImportData data = importData();
 
         DataIntegrityViolationException conflict =
@@ -184,8 +184,8 @@ class BookImportServiceTest {
         );
     }
 
-    private LibraryNaruBook source(String isbn) {
-        return new LibraryNaruBook(
+    private LibraryNaruBookResponse source(String isbn) {
+        return new LibraryNaruBookResponse(
                 isbn,
                 "테스트 도서",
                 "테스트 저자",
