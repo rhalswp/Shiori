@@ -1,7 +1,7 @@
 package com.shiori.book.support;
 
 import com.shiori.book.dto.BookImportData;
-import com.shiori.book.dto.LibraryNaruBook;
+import com.shiori.book.dto.response.LibraryNaruBookResponse;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -90,7 +90,7 @@ class LibraryNaruBookMapperTest {
 
     @Test
     void convertsBlankOptionalFieldsToNull() {
-        LibraryNaruBook source = new LibraryNaruBook(
+        LibraryNaruBookResponse source = new LibraryNaruBookResponse(
                 ISBN,
                 "데미안",
                 " ",
@@ -242,17 +242,17 @@ class LibraryNaruBookMapperTest {
     }
 
     private BookImportData metadata(String author, String contents) {
-        return mapper.map(ISBN, new LibraryNaruBook(
+        return mapper.map(ISBN, new LibraryNaruBookResponse(
                 ISBN, "데미안", author, "민음사", "2000", "853",
                 contents, "https://example.com/cover.jpg"
         ));
     }
 
-    private LibraryNaruBook book(
+    private LibraryNaruBookResponse book(
             String publishedDate,
             String classification
     ) {
-        return new LibraryNaruBook(
+        return new LibraryNaruBookResponse(
                 ISBN,
                 " 데미안 ",
                 " 지은이: 헤르만 헤세 ;옮긴이: 전영애 ",
@@ -264,11 +264,11 @@ class LibraryNaruBookMapperTest {
         );
     }
 
-    private LibraryNaruBook withTitleAndCover(
+    private LibraryNaruBookResponse withTitleAndCover(
             String title,
             String thumbnailUrl
     ) {
-        return new LibraryNaruBook(
+        return new LibraryNaruBookResponse(
                 ISBN,
                 title,
                 "헤르만 헤세",

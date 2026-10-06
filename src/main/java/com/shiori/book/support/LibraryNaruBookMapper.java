@@ -1,7 +1,7 @@
 package com.shiori.book.support;
 
 import com.shiori.book.dto.BookImportData;
-import com.shiori.book.dto.LibraryNaruBook;
+import com.shiori.book.dto.response.LibraryNaruBookResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.HtmlUtils;
 
@@ -22,7 +22,7 @@ public class LibraryNaruBookMapper {
 
     public BookImportData map(
             String requestedIsbn,
-            LibraryNaruBook source
+            LibraryNaruBookResponse source
     ) {
         if (source == null) {
             throw new IllegalArgumentException("도서 응답이 없습니다.");

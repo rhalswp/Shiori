@@ -2,6 +2,7 @@ package com.shiori.review.repository;
 
 import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
+import com.shiori.user.entity.UserRole;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -118,6 +119,40 @@ public interface ReviewRepository
     List<EmotionCount> countEmotions(
             @Param("bookId") Long bookId,
             @Param("status") ReviewStatus status
+    );
+
+    /** AI 작성자를 제외한 공개 리뷰 수를 조회한다. */
+    @Query("""
+        select count(review)
+        from Review review
+        where review.book.id = :bookId
+          and review.status = :status
+          and review.deletedAt is null
+          and review.user.role <> :excludedRole
+        """)
+    long countNonAiReviews(
+            @Param("bookId") Long bookId,
+            @Param("status") ReviewStatus status,
+            @Param("excludedRole") UserRole excludedRole
+    );
+
+    /** AI 작성자를 제외한 공개 리뷰의 감정 선택 횟수를 조회한다. */
+    @Query("""
+        select
+            emotion.id as emotionId,
+            count(review.id) as pickedCount
+        from Review review
+        join review.emotions emotion
+        where review.book.id = :bookId
+          and review.status = :status
+          and review.deletedAt is null
+          and review.user.role <> :excludedRole
+        group by emotion.id
+        """)
+    List<EmotionCount> countNonAiEmotions(
+            @Param("bookId") Long bookId,
+            @Param("status") ReviewStatus status,
+            @Param("excludedRole") UserRole excludedRole
     );
 
     Page<Review> findByUser_IdAndStatusAndDeletedAtIsNull(

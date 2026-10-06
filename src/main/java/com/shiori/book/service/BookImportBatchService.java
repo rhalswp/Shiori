@@ -11,6 +11,7 @@ import com.shiori.book.support.BookImportManifestReader;
 import com.shiori.book.support.IsbnNormalizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.dao.DataAccessException;
 
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Set;
 
 @Service
+@RequiredArgsConstructor
 public class BookImportBatchService {
 
     private static final Logger log =
@@ -29,14 +31,6 @@ public class BookImportBatchService {
     private final BookImportManifestReader manifestReader;
 
     private final BookImportService importService;
-
-    public BookImportBatchService(
-            BookImportManifestReader manifestReader,
-            BookImportService importService
-    ) {
-        this.manifestReader = manifestReader;
-        this.importService = importService;
-    }
 
     public BookImportBatchResult importFile(Path path) {
         BookImportManifest manifest = manifestReader.read(path);

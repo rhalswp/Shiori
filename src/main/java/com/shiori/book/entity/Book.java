@@ -148,4 +148,68 @@ public class Book {
     private void preUpdate() {
         this.updatedAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
+
+    public void startAiAnalysis() {
+        if (aiAnalysisStatus != BookAnalysisStatus.PENDING
+                && aiAnalysisStatus != BookAnalysisStatus.FAILED) {
+            throw new IllegalStateException(
+                    "대기 또는 실패 상태의 도서만 AI 처리를 시작할 수 있습니다."
+            );
+        }
+
+        aiAnalysisStatus = BookAnalysisStatus.PROCESSING;
+        aiFailReason = null;
+    }
+
+    public void recordAiRetry() {
+        requireAiProcessing();
+
+        if (aiRetryCount == Short.MAX_VALUE) {
+            throw new IllegalStateException(
+                    "AI 재시도 횟수의 저장 한도를 초과했습니다."
+            );
+        }
+
+        aiRetryCount++;
+    }
+
+    public void completeAiAnalysis() {
+        requireAiProcessing();
+
+        aiAnalysisStatus = BookAnalysisStatus.COMPLETED;
+        aiFailReason = null;
+    }
+
+    public void failAiAnalysis(String reason) {
+        requireAiProcessing();
+
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException(
+                    "AI 처리 실패 사유가 필요합니다."
+            );
+        }
+
+        String normalized = reason.strip();
+        int count = normalized.codePointCount(
+                0,
+                normalized.length()
+        );
+
+        aiFailReason = count > 200
+                ? normalized.substring(
+                0,
+                normalized.offsetByCodePoints(0, 200)
+        )
+                : normalized;
+
+        aiAnalysisStatus = BookAnalysisStatus.FAILED;
+    }
+
+    private void requireAiProcessing() {
+        if (aiAnalysisStatus != BookAnalysisStatus.PROCESSING) {
+            throw new IllegalStateException(
+                    "AI 처리 중인 도서만 결과를 반영할 수 있습니다."
+            );
+        }
+    }
 }

@@ -163,4 +163,35 @@ class TokenReissueServiceTest {
                 jwtTokenProvider
         );
     }
+
+    @Test
+    void rejectsAiAccountAndDeletesStoredRefreshToken() {
+        when(refreshTokenDecoder.decode("refresh-token"))
+                .thenReturn(jwt);
+        when(jwt.getSubject()).thenReturn("12");
+
+        when(refreshTokenRepository.findByUserId(12L))
+                .thenReturn(Optional.of("refresh-token"));
+
+        when(userRepository
+                .findByIdAndDeletedAtIsNull(12L))
+                .thenReturn(Optional.of(user));
+
+        when(user.getRole()).thenReturn(UserRole.AI);
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> tokenReissueService.reissue(
+                        "refresh-token"
+                )
+        );
+
+        assertThat(exception.getErrorCode())
+                .isEqualTo(ErrorCode.UNAUTHORIZED);
+
+        verify(refreshTokenRepository)
+                .deleteByUserId(12L);
+
+        verifyNoInteractions(jwtTokenProvider);
+    }
 }

@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 class LoginServiceTest {
@@ -179,5 +180,35 @@ class LoginServiceTest {
 
         assertThat(exception.getErrorCode())
                 .isEqualTo(ErrorCode.LOGIN_FAILED);
+    }
+
+    @Test
+    void rejectsAiAccountBeforeCheckingPassword() {
+        LoginRequest request = new LoginRequest(
+                "ai@example.com",
+                "Password1!"
+        );
+
+        when(userRepository
+                .findByEmailAndDeletedAtIsNull(
+                        "ai@example.com"
+                ))
+                .thenReturn(Optional.of(user));
+
+        when(user.getRole()).thenReturn(UserRole.AI);
+
+        BusinessException exception = assertThrows(
+                BusinessException.class,
+                () -> loginService.login(request)
+        );
+
+        assertThat(exception.getErrorCode())
+                .isEqualTo(ErrorCode.LOGIN_FAILED);
+
+        verifyNoInteractions(
+                passwordEncoder,
+                jwtTokenProvider,
+                refreshTokenRepository
+        );
     }
 }
