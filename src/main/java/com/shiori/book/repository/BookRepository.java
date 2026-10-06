@@ -8,6 +8,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
+import com.shiori.book.entity.BookAnalysisStatus;
+import org.springframework.data.domain.Pageable;
+
+import java.util.Collection;
+import java.util.List;
 
 public interface BookRepository extends JpaRepository<Book, Long> {
 
@@ -33,4 +38,16 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     );
 
     Optional<Book> findByIsbn(String isbn);
+
+    @Query("""
+        select book.id
+        from Book book
+        where book.aiAnalysisStatus in :statuses
+        order by book.id
+        """)
+    List<Long> findAiReviewCandidateIds(
+            @Param("statuses")
+            Collection<BookAnalysisStatus> statuses,
+            Pageable pageable
+    );
 }

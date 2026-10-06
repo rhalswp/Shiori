@@ -9,6 +9,7 @@ import com.shiori.global.security.jwt.JwtProperties;
 import com.shiori.global.security.jwt.JwtTokenProvider;
 import com.shiori.user.entity.AuthProvider;
 import com.shiori.user.entity.User;
+import com.shiori.user.entity.UserRole;
 import com.shiori.user.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -53,6 +54,12 @@ public class LoginService {
                                 ErrorCode.LOGIN_FAILED
                         )
                 );
+
+        if (user.getRole() == UserRole.AI) {
+            throw new BusinessException(
+                    ErrorCode.LOGIN_FAILED
+            );
+        }
 
         if (user.getProvider() != AuthProvider.LOCAL) {
             throw new BusinessException(

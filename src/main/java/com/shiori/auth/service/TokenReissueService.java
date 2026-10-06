@@ -6,6 +6,7 @@ import com.shiori.global.exception.BusinessException;
 import com.shiori.global.exception.ErrorCode;
 import com.shiori.global.security.jwt.JwtTokenProvider;
 import com.shiori.user.entity.User;
+import com.shiori.user.entity.UserRole;
 import com.shiori.user.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -72,6 +73,14 @@ public class TokenReissueService {
                             ErrorCode.UNAUTHORIZED
                     );
                 });
+
+        if (user.getRole() == UserRole.AI) {
+            refreshTokenRepository.deleteByUserId(userId);
+
+            throw new BusinessException(
+                    ErrorCode.UNAUTHORIZED
+            );
+        }
 
         String accessToken =
                 jwtTokenProvider.createAccessToken(
