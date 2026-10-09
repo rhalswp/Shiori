@@ -45,6 +45,9 @@ public class UserRecommendation {
     @Column(name = "expires_at", nullable = false)
     private OffsetDateTime expiresAt;
 
+    public static final String DEFAULT_REASON =
+            "회원님 취향에 맞는 도서예요.";
+
     public static UserRecommendation create(
             User user,
             Book book,
@@ -59,6 +62,23 @@ public class UserRecommendation {
         recommendation.strategy = Objects.requireNonNull(strategy);
         recommendation.generatedAt = Objects.requireNonNull(generatedAt);
         recommendation.expiresAt = generatedAt.plusDays(7);
+        recommendation.reason = DEFAULT_REASON;
         return recommendation;
+    }
+
+    public void updateReason(String reason) {
+        if (reason == null || reason.isBlank()) {
+            this.reason = DEFAULT_REASON;
+            return;
+        }
+
+        String normalized = reason.strip();
+        if (normalized.codePointCount(0, normalized.length()) > 200) {
+            throw new IllegalArgumentException(
+                    "추천 이유는 200자 이하여야 합니다."
+            );
+        }
+
+        this.reason = normalized;
     }
 }

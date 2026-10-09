@@ -2,6 +2,8 @@ package com.shiori.user.service;
 
 import com.shiori.auth.dto.response.NicknameCheckResponse;
 import com.shiori.auth.service.LogoutService;
+import com.shiori.emotion.entity.Emotion;
+import com.shiori.genre.entity.Genre;
 import com.shiori.emotion.repository.EmotionRepository;
 import com.shiori.genre.repository.GenreRepository;
 import com.shiori.global.exception.BusinessException;
@@ -10,6 +12,7 @@ import com.shiori.user.dto.request.UpdateMyProfileRequest;
 import com.shiori.user.dto.request.UpdatePasswordRequest;
 import com.shiori.user.entity.Gender;
 import com.shiori.user.entity.User;
+import com.shiori.user.event.UserPreferencesChangedEvent;
 import com.shiori.user.repository.PasswordChangeAttemptRepository;
 import com.shiori.user.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +25,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.Optional;
+import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -31,6 +36,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.any;
 
 @ExtendWith(MockitoExtension.class)
 class UserProfileServiceTest {
@@ -162,6 +170,61 @@ class UserProfileServiceTest {
         assertEquals("newReader", user.getNickname());
         assertEquals("책을 좋아하는 사람", user.getBio());
         assertEquals(20, user.getMonthlyGoal());
+    }
+
+    @Test
+    void doesNotRequestRecommendationRefreshForProfileOnlyChange() {
+        userProfileService.updateMyProfile(USER_ID,
+                new UpdateMyProfileRequest(null, "소개 변경", null, null, null));
+
+        verify(eventPublisher, never())
+                .publishEvent(any(UserPreferencesChangedEvent.class));
+    }
+
+    @Test
+    void requestsRecommendationRefreshWhenGenresChange() {
+        Genre genre = mock(Genre.class);
+        when(genre.getId()).thenReturn(2L);
+        when(genreRepository.findAllById(Set.of(2L)))
+                .thenReturn(List.of(genre));
+
+        userProfileService.updateMyProfile(USER_ID,
+                new UpdateMyProfileRequest(null, null, null, Set.of(2L), null));
+
+        verify(eventPublisher).publishEvent(new UserPreferencesChangedEvent(USER_ID));
+    }
+
+    @Test
+    void requestsRecommendationRefreshWhenEmotionsChange() {
+        Emotion emotion = mock(Emotion.class);
+        when(emotion.getId()).thenReturn(3L);
+        when(emotionRepository.findAllById(Set.of(3L)))
+                .thenReturn(List.of(emotion));
+
+        userProfileService.updateMyProfile(USER_ID,
+                new UpdateMyProfileRequest(null, null, null, null, Set.of(3L)));
+
+        verify(eventPublisher).publishEvent(new UserPreferencesChangedEvent(USER_ID));
+    }
+
+    @Test
+    void doesNotRequestRecommendationRefreshForUnchangedPreferences() {
+        Genre genre = mock(Genre.class);
+        Emotion emotion = mock(Emotion.class);
+        when(genre.getId()).thenReturn(2L);
+        when(emotion.getId()).thenReturn(3L);
+        user.selectGenres(Set.of(genre));
+        user.selectEmotions(Set.of(emotion));
+        when(genreRepository.findAllById(Set.of(2L)))
+                .thenReturn(List.of(genre));
+        when(emotionRepository.findAllById(Set.of(3L)))
+                .thenReturn(List.of(emotion));
+
+        userProfileService.updateMyProfile(USER_ID,
+                new UpdateMyProfileRequest(null, null, null, Set.of(2L), Set.of(3L)));
+
+        verify(eventPublisher, never())
+                .publishEvent(any(UserPreferencesChangedEvent.class));
     }
 
     @Test

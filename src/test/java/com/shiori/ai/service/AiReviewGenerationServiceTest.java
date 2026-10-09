@@ -4,7 +4,7 @@ import com.shiori.ai.client.GeminiClient;
 import com.shiori.ai.dto.response.AiReviewGenerationResponse;
 import com.shiori.ai.dto.response.GeminiResponse;
 import com.shiori.ai.support.AiReviewResponseParser;
-import com.shiori.ai.support.PromptBuilder;
+import com.shiori.ai.support.AiReviewPromptBuilder;
 import com.shiori.ai.support.AiReviewResultValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,7 +26,7 @@ class AiReviewGenerationServiceTest {
             Map.of(1L, "위로");
 
     @Mock
-    private PromptBuilder promptBuilder;
+    private AiReviewPromptBuilder aiReviewPromptBuilder;
 
     @Mock
     private GeminiClient geminiClient;
@@ -42,7 +42,7 @@ class AiReviewGenerationServiceTest {
     @BeforeEach
     void setUp() {
         service = new AiReviewGenerationService(
-                promptBuilder,
+                aiReviewPromptBuilder,
                 geminiClient,
                 responseParser,
                 resultValidator
@@ -65,13 +65,13 @@ class AiReviewGenerationServiceTest {
         assertThat(generate()).isSameAs(result);
 
         var order = inOrder(
-                promptBuilder,
+                aiReviewPromptBuilder,
                 geminiClient,
                 responseParser,
                 resultValidator
         );
 
-        order.verify(promptBuilder).build(
+        order.verify(aiReviewPromptBuilder).build(
                 "도서 제목",
                 "저자",
                 "9788937460449",
@@ -149,7 +149,7 @@ class AiReviewGenerationServiceTest {
     }
 
     private void stubPrompt() {
-        when(promptBuilder.build(
+        when(aiReviewPromptBuilder.build(
                 "도서 제목",
                 "저자",
                 "9788937460449",

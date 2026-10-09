@@ -5,13 +5,23 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
+import java.time.Clock;
 
 import java.net.http.HttpClient;
 import java.time.Duration;
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(AiReviewProperties.class)
-public class AiReviewConfig {
+@EnableConfigurationProperties({
+        AiReviewProperties.class,
+        GeminiProperties.class,
+        GeminiQuotaProperties.class
+})
+public class AiConfig {
+
+    @Bean
+    public Clock geminiQuotaClock() {
+        return Clock.systemUTC();
+    }
 
     @Bean
     public RestClient geminiRestClient() {

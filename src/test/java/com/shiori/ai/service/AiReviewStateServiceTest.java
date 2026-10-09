@@ -176,4 +176,68 @@ class AiReviewStateServiceTest {
 
         verifyNoInteractions(bookRepository);
     }
+
+    @Test
+    void capturesPreviousFailureBeforeStartingProcessing() {
+        stubBook(BookAnalysisStatus.FAILED);
+        stubMetadata();
+        when(book.getAiFailReason()).thenReturn("이전 생성 실패");
+
+        var target = service.claim(12L, true).orElseThrow();
+
+        assertThat(target.previousStatus())
+                .isEqualTo(BookAnalysisStatus.FAILED);
+        assertThat(target.previousFailReason())
+                .isEqualTo("이전 생성 실패");
+
+        var order = inOrder(book);
+        order.verify(book).getAiFailReason();
+        order.verify(book).startAiAnalysis();
+        order.verify(book).recordAiRetry();
+    }
+
+    @Test
+    void delegatesDeferredStateRestoration() {
+        stubBook(BookAnalysisStatus.PROCESSING);
+
+        var target = new AiReviewGenerationTarget(
+                12L,
+                "데미안",
+                "헤르만 헤세",
+                "9788937460449",
+                "테스트 책소개",
+                BookAnalysisStatus.FAILED,
+                "이전 생성 실패"
+        );
+
+        service.defer(target);
+
+        verify(book).deferAiAnalysis(
+                BookAnalysisStatus.FAILED,
+                "이전 생성 실패"
+        );
+        verify(book, never()).failAiAnalysis(anyString());
+    }
+
+    @Test
+    void rejectsDeferringCompletedBook() {
+        stubBook(BookAnalysisStatus.COMPLETED);
+
+        var target = new AiReviewGenerationTarget(
+                12L,
+                "데미안",
+                "헤르만 헤세",
+                "9788937460449",
+                "테스트 책소개",
+                BookAnalysisStatus.PENDING,
+                null
+        );
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> service.defer(target)
+        );
+
+        verify(book, never()).deferAiAnalysis(any(), any());
+    }
 }

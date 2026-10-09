@@ -117,4 +117,81 @@ class BookAnalysisStatusTest {
                 mock(Genre.class)
         );
     }
+
+    @Test
+    void restoresPendingStatusWhenProcessingIsDeferred() {
+        Book book = createBook();
+        book.startAiAnalysis();
+
+        book.deferAiAnalysis(BookAnalysisStatus.PENDING, null);
+
+        assertThat(book.getAiAnalysisStatus())
+                .isEqualTo(BookAnalysisStatus.PENDING);
+        assertThat(book.getAiFailReason()).isNull();
+
+        book.startAiAnalysis();
+
+        assertThat(book.getAiAnalysisStatus())
+                .isEqualTo(BookAnalysisStatus.PROCESSING);
+    }
+
+    @Test
+    void restoresPreviousFailureWithoutRemovingRetryHistory() {
+        Book book = createBook();
+        book.startAiAnalysis();
+        book.failAiAnalysis("이전 생성 실패");
+
+        String previousReason = book.getAiFailReason();
+
+        book.startAiAnalysis();
+        book.recordAiRetry();
+
+        book.deferAiAnalysis(
+                BookAnalysisStatus.FAILED,
+                previousReason
+        );
+
+        assertThat(book.getAiAnalysisStatus())
+                .isEqualTo(BookAnalysisStatus.FAILED);
+        assertThat(book.getAiFailReason())
+                .isEqualTo("이전 생성 실패");
+        assertThat(book.getAiRetryCount())
+                .isEqualTo((short) 1);
+    }
+
+    @Test
+    void rejectsDeferringBeforeProcessingStarts() {
+        Book book = createBook();
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> book.deferAiAnalysis(
+                        BookAnalysisStatus.PENDING,
+                        null
+                )
+        );
+
+        assertThat(book.getAiAnalysisStatus())
+                .isEqualTo(BookAnalysisStatus.PENDING);
+    }
+
+    @Test
+    void rejectsInvalidRestoreStatusWithoutChangingBook() {
+        Book book = createBook();
+        book.startAiAnalysis();
+
+        for (BookAnalysisStatus status : new BookAnalysisStatus[]{
+                null,
+                BookAnalysisStatus.PROCESSING,
+                BookAnalysisStatus.COMPLETED
+        }) {
+            assertThrows(
+                    IllegalArgumentException.class,
+                    () -> book.deferAiAnalysis(status, null)
+            );
+        }
+
+        assertThat(book.getAiAnalysisStatus())
+                .isEqualTo(BookAnalysisStatus.PROCESSING);
+    }
 }

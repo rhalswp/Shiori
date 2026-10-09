@@ -1,6 +1,7 @@
 package com.shiori.ai.service;
 
 import com.shiori.ai.config.AiReviewProperties;
+import com.shiori.ai.config.GeminiProperties;
 import com.shiori.book.entity.BookAnalysisStatus;
 import com.shiori.book.repository.BookRepository;
 import com.shiori.emotion.entity.Emotion;
@@ -33,6 +34,9 @@ class AiReviewBatchServiceTest {
     private AiReviewProperties properties;
 
     @Mock
+    private GeminiProperties geminiProperties;
+
+    @Mock
     private UserRepository userRepository;
 
     @Mock
@@ -56,6 +60,7 @@ class AiReviewBatchServiceTest {
     void setUp() {
         service = new AiReviewBatchService(
                 properties,
+                geminiProperties,
                 userRepository,
                 bookRepository,
                 emotionRepository,
@@ -224,8 +229,11 @@ class AiReviewBatchServiceTest {
 
     private void stubSettings() {
         when(properties.enabled()).thenReturn(true);
-        when(properties.apiKey()).thenReturn("test-key");
-        when(properties.model()).thenReturn("test-model");
+
+        when(geminiProperties.enabled()).thenReturn(true);
+        when(geminiProperties.apiKey()).thenReturn("test-key");
+        when(geminiProperties.model()).thenReturn("test-model");
+
         when(properties.requestsPerMinute()).thenReturn(1);
         when(properties.maxBooks()).thenReturn(3);
         when(properties.maxRetries()).thenReturn(1);
@@ -263,5 +271,26 @@ class AiReviewBatchServiceTest {
                 .thenReturn(List.of(emotion));
         when(emotion.getId()).thenReturn(1L);
         when(emotion.getName()).thenReturn("위로");
+    }
+
+    @Test
+    void stopsBatchAndCountsDeferredBookAsUnprocessed() {
+        stubReadyBatch(false, List.of(10L, 11L, 12L));
+
+        when(executionService.execute(10L, false, EMOTIONS))
+                .thenReturn(AiReviewExecutionService.Result.SUCCESS);
+        when(executionService.execute(11L, false, EMOTIONS))
+                .thenReturn(AiReviewExecutionService.Result.DEFERRED);
+
+        assertThat(service.execute(false)).isEqualTo(
+                new AiReviewBatchService.BatchResult(
+                        3, 1, 0, 0, 2, true
+                )
+        );
+
+        var order = inOrder(executionService);
+        order.verify(executionService).execute(10L, false, EMOTIONS);
+        order.verify(executionService).execute(11L, false, EMOTIONS);
+        verifyNoMoreInteractions(executionService);
     }
 }

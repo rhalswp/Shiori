@@ -1,9 +1,8 @@
 package com.shiori.main.event;
 
-import com.shiori.main.repository.RecommendationEmptyCacheRepository;
+import com.shiori.book.event.BookReadCompletedEvent;
 import com.shiori.main.service.RecommendationInvalidationService;
-import com.shiori.search.event.ReviewSearchIndexChangedEvent;
-import com.shiori.search.event.UserSearchIndexChangedEvent;
+import com.shiori.user.event.UserPreferencesChangedEvent;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,26 +19,36 @@ public class RecommendationCacheInvalidationListener {
     );
 
     private final RecommendationInvalidationService invalidationService;
-    private final RecommendationEmptyCacheRepository emptyCacheRepository;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void onReviewChanged(ReviewSearchIndexChangedEvent event) {
-        invalidate(event.authorUserId());
+    public void onPreferencesChanged(UserPreferencesChangedEvent event) {
+        markRefreshNeeded(event.userId());
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void onUserChanged(UserSearchIndexChangedEvent event) {
-        invalidate(event.userId());
-    }
-
-    private void invalidate(Long userId) {
+    private void markRefreshNeeded(Long userId) {
         try {
-            invalidationService.deleteCachedRecommendations(userId);
-            emptyCacheRepository.clear(userId);
+            invalidationService.markRefreshNeeded(userId);
         } catch (RuntimeException exception) {
             log.warn(
-                    "개인 추천 캐시를 무효화하지 못했습니다: userId={}",
+                    "개인 추천 갱신 필요 상태를 기록하지 못했습니다: userId={}",
                     userId,
+                    exception
+            );
+        }
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onBookReadCompleted(BookReadCompletedEvent event) {
+        try {
+            invalidationService.markRefreshNeededIfCurrentBook(
+                    event.userId(),
+                    event.bookId()
+            );
+        } catch (RuntimeException exception) {
+            log.warn(
+                    "읽음 완료 후 추천 갱신 상태를 기록하지 못했습니다: userId={}, bookId={}",
+                    event.userId(),
+                    event.bookId(),
                     exception
             );
         }

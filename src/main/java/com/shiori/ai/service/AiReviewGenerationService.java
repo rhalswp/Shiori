@@ -5,7 +5,7 @@ import com.shiori.ai.dto.response.AiReviewGenerationResponse;
 import com.shiori.ai.dto.response.GeminiResponse;
 import com.shiori.ai.support.AiReviewResponseParser;
 import com.shiori.ai.support.AiReviewResultValidator;
-import com.shiori.ai.support.PromptBuilder;
+import com.shiori.ai.support.AiReviewPromptBuilder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -15,7 +15,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AiReviewGenerationService {
 
-    private final PromptBuilder promptBuilder;
+    private final AiReviewPromptBuilder aiReviewPromptBuilder;
     private final GeminiClient geminiClient;
     private final AiReviewResponseParser responseParser;
     private final AiReviewResultValidator resultValidator;
@@ -27,7 +27,7 @@ public class AiReviewGenerationService {
             String contents,
             Map<Long, String> emotions
     ) {
-        String prompt = promptBuilder.build(
+        String prompt = aiReviewPromptBuilder.build(
                 title,
                 author,
                 isbn,

@@ -6,8 +6,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record AiReviewProperties(
         boolean enabled,
         Long accountId,
-        String apiKey,
-        String model,
         int requestsPerMinute,
         int maxBooks,
         int maxRetries

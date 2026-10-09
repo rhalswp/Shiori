@@ -1,14 +1,16 @@
 package com.shiori.ai.service;
 
+import com.shiori.ai.config.AiReviewProperties;
 import com.shiori.ai.dto.response.AiReviewGenerationResponse;
 import com.shiori.ai.exception.AiReviewException;
+import com.shiori.ai.exception.GeminiQuotaExceededException;
 import com.shiori.ai.support.AiReviewRateLimiter;
+import com.shiori.book.entity.BookAnalysisStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import com.shiori.ai.config.AiReviewProperties;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
@@ -32,7 +34,9 @@ class AiReviewExecutionServiceTest {
                     "데미안",
                     "헤르만 헤세",
                     "9788937460449",
-                    "테스트 책소개"
+                    "테스트 책소개",
+                    BookAnalysisStatus.PENDING,
+                    null
             );
 
     @Mock
@@ -324,6 +328,36 @@ class AiReviewExecutionServiceTest {
         }
 
         verify(stateService, never()).recordRetry(anyLong());
+        verifyNoInteractions(persistenceService);
+    }
+
+    @Test
+    void defersBookWithoutRecordingFailureWhenQuotaIsExceeded() {
+        stubClaim();
+
+        when(generationService.generate(
+                TARGET.title(),
+                TARGET.author(),
+                TARGET.isbn(),
+                TARGET.contents(),
+                EMOTIONS
+        )).thenThrow(new GeminiQuotaExceededException());
+
+        assertThat(service.execute(12L, false, EMOTIONS))
+                .isEqualTo(AiReviewExecutionService.Result.DEFERRED);
+
+        verify(stateService).defer(TARGET);
+        verify(stateService, never()).fail(anyLong(), anyString());
+        verify(stateService, never()).recordRetry(anyLong());
+
+        verify(generationService, times(1)).generate(
+                TARGET.title(),
+                TARGET.author(),
+                TARGET.isbn(),
+                TARGET.contents(),
+                EMOTIONS
+        );
+        verifyNoMoreInteractions(generationService);
         verifyNoInteractions(persistenceService);
     }
 }

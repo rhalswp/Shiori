@@ -3,9 +3,11 @@ package com.shiori.book.service;
 import com.shiori.book.entity.Book;
 import com.shiori.book.entity.ShelfStatus;
 import com.shiori.book.entity.UserBook;
+import com.shiori.book.event.BookReadCompletedEvent;
 import com.shiori.book.repository.BookStatsRepository;
 import com.shiori.book.repository.UserBookRepository;
 import com.shiori.user.entity.User;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,13 +19,16 @@ public class BookReadService {
 
     private final UserBookRepository userBookRepository;
     private final BookStatsRepository bookStatsRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public BookReadService(
             UserBookRepository userBookRepository,
-            BookStatsRepository bookStatsRepository
+            BookStatsRepository bookStatsRepository,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.userBookRepository = userBookRepository;
         this.bookStatsRepository = bookStatsRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     /** 리뷰 발행 시 도서를 읽음 상태로 한 번만 반영한다. */
@@ -54,6 +59,10 @@ public class BookReadService {
             bookStatsRepository.incrementReadCount(
                     book.getId()
             );
+
+            eventPublisher.publishEvent(
+                    new BookReadCompletedEvent(user.getId(), book.getId())
+            );
             return;
         }
 
@@ -74,5 +83,9 @@ public class BookReadService {
                             book.getId()
                     );
         }
+
+        eventPublisher.publishEvent(
+                new BookReadCompletedEvent(user.getId(), book.getId())
+        );
     }
 }

@@ -20,11 +20,17 @@ shiori:
   library-naru:
     api-key: ${LIBRARY_NARU_API_KEY:}
 
+  gemini:
+    enabled: ${GEMINI_ENABLED:true}
+    api-key: ${GEMINI_API_KEY:}
+    model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+    quota:
+      requests-per-minute: 10
+      requests-per-day: 400
+
   ai-review:
     enabled: false
     account-id: ${AI_REVIEW_ACCOUNT_ID:}
-    api-key: ${GEMINI_API_KEY:}
-    model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
     requests-per-minute: 1
     max-books: 3
     max-retries: 1
