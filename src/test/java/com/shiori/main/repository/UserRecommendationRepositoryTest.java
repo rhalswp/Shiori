@@ -88,6 +88,63 @@ class UserRecommendationRepositoryTest {
                 userId, now.plusDays(8), PageRequest.of(0, 1)
         ).isEmpty());
 
+        jdbcTemplate.update(
+                "UPDATE user_recommendations SET expires_at = ? WHERE user_id = ?",
+                now.minusDays(1), userId
+        );
+        entityManager.clear();
+
+        List<UserRecommendation> stored = repository.findStoredEligibleByUserId(
+                userId, PageRequest.of(0, 1)
+        );
+        assertEquals(1, stored.size());
+        assertEquals(bookId, stored.getFirst().getBook().getId());
+        assertTrue(stored.getFirst().getExpiresAt().isBefore(now));
+
+        jdbcTemplate.update("""
+                INSERT INTO user_books (user_id, book_id, shelf_status, read_at)
+                VALUES (?, ?, 'READ', ?)
+                """, userId, bookId, now);
+        entityManager.clear();
+
+        assertTrue(repository.findStoredEligibleByUserId(
+                userId, PageRequest.of(0, 1)
+        ).isEmpty());
+
+        List<UserRecommendation> beforeRead =
+                repository.findEligibleBeforeRead(
+                        userId, bookId, PageRequest.of(0, 1)
+                );
+
+        assertEquals(1, beforeRead.size());
+        assertEquals(bookId, beforeRead.getFirst().getBook().getId());
+
+        // 읽음 이벤트의 책이 아니라면 이미 읽은 추천은 그대로 제외
+        assertTrue(repository.findEligibleBeforeRead(
+                userId, 0L, PageRequest.of(0, 1)
+        ).isEmpty());
+
+        jdbcTemplate.update("""
+        INSERT INTO reviews (
+            user_id, book_id, title, content, rating, status, published_at
+        )
+        VALUES (?, ?, '추천 도서 리뷰', '테스트 리뷰 본문', 8, 'PUBLISHED', ?)
+        """, userId, bookId, now);
+        entityManager.clear();
+
+        // 리뷰 발행과 읽음 처리가 함께 일어나도 해당 책을 확인 가능
+        List<UserRecommendation> afterPublishing =
+                repository.findEligibleBeforeRead(
+                        userId, bookId, PageRequest.of(0, 1)
+                );
+
+        assertEquals(1, afterPublishing.size());
+        assertEquals(bookId, afterPublishing.getFirst().getBook().getId());
+
+        assertTrue(repository.findStoredEligibleByUserId(
+                userId, PageRequest.of(0, 1)
+        ).isEmpty());
+
         assertEquals(1, repository.deleteByUserId(userId));
         entityManager.flush();
         entityManager.clear();

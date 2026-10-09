@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientResponseException;
+import com.shiori.ai.exception.GeminiQuotaExceededException;
 
 import java.util.Map;
 
@@ -76,6 +77,18 @@ public class AiReviewExecutionService {
             );
 
             return Result.SUCCESS;
+
+        } catch (GeminiQuotaExceededException exception) {
+            stateService.defer(target);
+
+            log.info(
+                    "AI 리뷰 생성 보류: bookId={}, title={}, 사유=공통 호출 한도 초과",
+                    target.bookId(),
+                    target.title()
+            );
+
+            return Result.DEFERRED;
+
         } catch (RuntimeException exception) {
             // API 응답 본문·연결정보를 그대로 실패 사유에 저장하지 않는다.
             String reason = exception instanceof RestClientResponseException http
@@ -175,6 +188,7 @@ public class AiReviewExecutionService {
         SUCCESS,
         FAILED,
         SKIPPED,
-        STOPPED
+        STOPPED,
+        DEFERRED
     }
 }

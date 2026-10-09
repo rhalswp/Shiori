@@ -212,4 +212,23 @@ public class Book {
             );
         }
     }
+
+    public void deferAiAnalysis(
+            BookAnalysisStatus previousStatus,
+            String previousFailReason
+    ) {
+        requireAiProcessing();
+
+        if (previousStatus != BookAnalysisStatus.PENDING
+                && previousStatus != BookAnalysisStatus.FAILED) {
+            throw new IllegalArgumentException(
+                    "AI 처리 보류 시 대기 또는 실패 상태로만 복구할 수 있습니다."
+            );
+        }
+
+        aiAnalysisStatus = previousStatus;
+        aiFailReason = previousStatus == BookAnalysisStatus.FAILED
+                ? previousFailReason
+                : null;
+    }
 }

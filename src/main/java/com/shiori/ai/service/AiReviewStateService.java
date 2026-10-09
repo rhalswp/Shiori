@@ -41,19 +41,24 @@ public class AiReviewStateService {
             return Optional.empty();
         }
 
+        // 처리 시작 시 지워지는 이전 실패 사유까지 보관
+        AiReviewGenerationTarget target = new AiReviewGenerationTarget(
+                book.getId(),
+                book.getTitle(),
+                book.getAuthor(),
+                book.getIsbn(),
+                book.getContents(),
+                status,
+                book.getAiFailReason()
+        );
+
         book.startAiAnalysis();
 
         if (failed) {
             book.recordAiRetry();
         }
 
-        return Optional.of(new AiReviewGenerationTarget(
-                book.getId(),
-                book.getTitle(),
-                book.getAuthor(),
-                book.getIsbn(),
-                book.getContents()
-        ));
+        return Optional.of(target);
     }
 
     /** 실패 상태 기록은 리뷰 저장 트랜잭션과 분리한다. */
@@ -90,5 +95,15 @@ public class AiReviewStateService {
         }
 
         return book;
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void defer(AiReviewGenerationTarget target) {
+        Book book = findProcessingBook(target.bookId());
+
+        book.deferAiAnalysis(
+                target.previousStatus(),
+                target.previousFailReason()
+        );
     }
 }

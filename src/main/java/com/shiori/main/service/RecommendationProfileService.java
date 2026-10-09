@@ -52,7 +52,10 @@ public class RecommendationProfileService {
             }
         }
 
-        if (strategyService.resolve(userId) == RecommendationStrategy.PERSONAL) {
+        if (strategyService.resolve(userId)
+                .filter(strategy -> strategy == RecommendationStrategy.PERSONAL)
+                .isPresent()) {
+
             genreIds.addAll(historyRepository.findReadGenreIds(userId));
 
             for (RecommendationHistoryRepository.ReadEmotionScore readEmotion

@@ -15,6 +15,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.OffsetDateTime;
 import java.util.Optional;
 
+import com.shiori.book.event.BookReadCompletedEvent;
+import org.springframework.context.ApplicationEventPublisher;
+
+import static org.mockito.Mockito.verifyNoInteractions;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -27,6 +32,7 @@ class BookReadServiceTest {
     private UserBookRepository userBookRepository;
     private BookStatsRepository bookStatsRepository;
     private BookReadService bookReadService;
+    private ApplicationEventPublisher eventPublisher;
 
     private User user;
     private Book book;
@@ -39,9 +45,12 @@ class BookReadServiceTest {
         bookStatsRepository =
                 mock(BookStatsRepository.class);
 
+        eventPublisher = mock(ApplicationEventPublisher.class);
+
         bookReadService = new BookReadService(
                 userBookRepository,
-                bookStatsRepository
+                bookStatsRepository,
+                eventPublisher
         );
 
         user = mock(User.class);
@@ -82,6 +91,10 @@ class BookReadServiceTest {
 
         verify(bookStatsRepository)
                 .incrementReadCount(2L);
+
+        verify(eventPublisher).publishEvent(
+                new BookReadCompletedEvent(1L, 2L)
+        );
     }
 
     @Test
@@ -105,6 +118,10 @@ class BookReadServiceTest {
                 .incrementReadCount(2L);
         verify(bookStatsRepository)
                 .decrementWishCountIfPositive(2L);
+
+        verify(eventPublisher).publishEvent(
+                new BookReadCompletedEvent(1L, 2L)
+        );
     }
 
     @Test
@@ -128,5 +145,7 @@ class BookReadServiceTest {
                 .incrementReadCount(2L);
         verify(bookStatsRepository, never())
                 .decrementWishCountIfPositive(2L);
+
+        verifyNoInteractions(eventPublisher);
     }
 }

@@ -13,6 +13,7 @@ import com.shiori.user.dto.request.UpdatePasswordRequest;
 import com.shiori.user.dto.response.MyProfileResponse;
 import com.shiori.user.entity.AuthProvider;
 import com.shiori.user.entity.User;
+import com.shiori.user.event.UserPreferencesChangedEvent;
 import com.shiori.user.repository.PasswordChangeAttemptRepository;
 import com.shiori.user.repository.UserRepository;
 import com.shiori.search.event.UserSearchIndexChangedEvent;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
@@ -87,6 +89,13 @@ public class UserProfileService {
 
         validateNickname(userId, user, request.nickname());
 
+        Set<Long> previousGenreIds = user.getGenres().stream()
+                .map(Genre::getId)
+                .collect(Collectors.toSet());
+        Set<Long> previousEmotionIds = user.getEmotions().stream()
+                .map(Emotion::getId)
+                .collect(Collectors.toSet());
+
         if (request.genreIds() != null) {
             user.selectGenres(findGenres(request.genreIds()));
         }
@@ -103,6 +112,16 @@ public class UserProfileService {
         eventPublisher.publishEvent(
                 new UserSearchIndexChangedEvent(userId)
         );
+
+        boolean preferencesChanged =
+                (request.genreIds() != null
+                        && !previousGenreIds.equals(request.genreIds()))
+                        || (request.emotionIds() != null
+                        && !previousEmotionIds.equals(request.emotionIds()));
+
+        if (preferencesChanged) {
+            eventPublisher.publishEvent(new UserPreferencesChangedEvent(userId));
+        }
 
         return MyProfileResponse.from(user);
     }

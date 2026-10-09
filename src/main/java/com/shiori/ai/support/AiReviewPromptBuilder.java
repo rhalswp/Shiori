@@ -7,7 +7,7 @@ import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 @Component
-public class PromptBuilder {
+public class AiReviewPromptBuilder {
 
     public String build(
             String title,

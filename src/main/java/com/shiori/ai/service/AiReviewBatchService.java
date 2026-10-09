@@ -1,6 +1,7 @@
 package com.shiori.ai.service;
 
 import com.shiori.ai.config.AiReviewProperties;
+import com.shiori.ai.config.GeminiProperties;
 import com.shiori.book.entity.BookAnalysisStatus;
 import com.shiori.book.repository.BookRepository;
 import com.shiori.emotion.entity.Emotion;
@@ -24,6 +25,7 @@ import java.util.stream.Collectors;
 public class AiReviewBatchService {
 
     private final AiReviewProperties properties;
+    private final GeminiProperties geminiProperties;
     private final UserRepository userRepository;
     private final BookRepository bookRepository;
     private final EmotionRepository emotionRepository;
@@ -79,6 +81,7 @@ public class AiReviewBatchService {
                     failed++;
                     stopped = true;
                 }
+                case DEFERRED -> stopped = true;
             }
 
             if (stopped) {
@@ -141,15 +144,16 @@ public class AiReviewBatchService {
             );
         }
 
-        if (properties.apiKey() == null
-                || properties.apiKey().isBlank()
-                || properties.model() == null
-                || properties.model().isBlank()
+        if (!geminiProperties.enabled()
+                || geminiProperties.apiKey() == null
+                || geminiProperties.apiKey().isBlank()
+                || geminiProperties.model() == null
+                || geminiProperties.model().isBlank()
                 || properties.requestsPerMinute() <= 0
                 || properties.maxBooks() <= 0
                 || properties.maxRetries() < 0) {
             throw new IllegalStateException(
-                    "AI 모델, API 키, 호출 제한과 처리 개수 설정을 확인해 주세요."
+                    "Gemini 활성화 여부, 모델, API 키, 호출 제한과 처리 개수 설정을 확인해 주세요."
             );
         }
 

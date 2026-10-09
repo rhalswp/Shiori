@@ -1,6 +1,6 @@
 package com.shiori.ai.client;
 
-import com.shiori.ai.config.AiReviewProperties;
+import com.shiori.ai.config.GeminiProperties;
 import com.shiori.ai.dto.response.GeminiResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -10,6 +10,10 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
+import com.shiori.ai.service.GeminiQuotaService;
+import com.shiori.ai.exception.GeminiQuotaExceededException;
+
+import static org.mockito.Mockito.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -25,6 +29,7 @@ class GeminiClientTest {
     private MockRestServiceServer server;
     private RestClient restClient;
     private GeminiClient client;
+    private GeminiQuotaService quotaService;
 
     @BeforeEach
     void setUp() {
@@ -33,14 +38,19 @@ class GeminiClientTest {
 
         server = MockRestServiceServer.bindTo(builder).build();
         restClient = builder.build();
+        quotaService = mock(GeminiQuotaService.class);
         client = new GeminiClient(
                 restClient,
-                properties(true, "test-key")
+                properties(true, "test-key"),
+                quotaService
         );
     }
 
     @Test
     void sendsPromptAndApiKeyAndReturnsResponse() {
+        when(quotaService.tryAcquire("test-model"))
+                .thenReturn(true);
+
         server.expect(requestTo(URL))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(header("x-goog-api-key", "test-key"))
@@ -85,7 +95,8 @@ class GeminiClientTest {
     void rejectsDisabledFeatureWithoutRequest() {
         client = new GeminiClient(
                 restClient,
-                properties(false, "test-key")
+                properties(false, "test-key"),
+                quotaService
         );
 
         assertThrows(IllegalStateException.class,
@@ -98,7 +109,8 @@ class GeminiClientTest {
     void rejectsMissingApiKeyWithoutRequest() {
         client = new GeminiClient(
                 restClient,
-                properties(true, "")
+                properties(true, ""),
+                quotaService
         );
 
         assertThrows(IllegalStateException.class,
@@ -117,6 +129,9 @@ class GeminiClientTest {
 
     @Test
     void propagatesRateLimitErrorToCaller() {
+        when(quotaService.tryAcquire("test-model"))
+                .thenReturn(true);
+
         server.expect(requestTo(URL))
                 .andRespond(withStatus(
                         HttpStatus.TOO_MANY_REQUESTS
@@ -133,18 +148,49 @@ class GeminiClientTest {
         server.verify();
     }
 
-    private AiReviewProperties properties(
+    private GeminiProperties properties(
             boolean enabled,
             String apiKey
     ) {
-        return new AiReviewProperties(
+        return new GeminiProperties(
                 enabled,
-                1L,
                 apiKey,
-                "test-model",
-                1,
-                3,
-                1
+                "test-model"
         );
+    }
+
+    @Test
+    void rejectsExceededQuotaWithoutRequest() {
+        when(quotaService.tryAcquire("test-model"))
+                .thenReturn(false);
+
+        GeminiQuotaExceededException exception = assertThrows(
+                GeminiQuotaExceededException.class,
+                () -> client.generate("테스트 프롬프트")
+        );
+
+        assertThat(exception.getMessage())
+                .isEqualTo("Gemini 공통 호출 한도에 도달했습니다.");
+
+        verify(quotaService).tryAcquire("test-model");
+        verifyNoMoreInteractions(quotaService);
+        server.verify();
+    }
+
+    @Test
+    void preventsRequestWhenQuotaCheckFails() {
+        when(quotaService.tryAcquire("test-model"))
+                .thenThrow(new IllegalStateException(
+                        "Redis 연결에 실패했습니다."
+                ));
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> client.generate("테스트 프롬프트")
+        );
+
+        verify(quotaService).tryAcquire("test-model");
+        verifyNoMoreInteractions(quotaService);
+        server.verify();
     }
 }
