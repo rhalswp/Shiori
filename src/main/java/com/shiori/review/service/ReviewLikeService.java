@@ -5,6 +5,7 @@ import com.shiori.global.exception.ErrorCode;
 import com.shiori.notification.service.NotificationEventService;
 import com.shiori.review.dto.response.ReviewLikeResponse;
 import com.shiori.review.entity.Review;
+import com.shiori.book.event.BookReportChangedEvent;
 import com.shiori.review.entity.ReviewStatus;
 import com.shiori.review.repository.ReviewLikeRepository;
 import com.shiori.review.repository.ReviewRepository;
@@ -46,6 +47,7 @@ public class ReviewLikeService {
             reviewRepository.incrementLikeCount(reviewId);
             notifyReviewOwner(userId, review);
             requestReviewIndex(reviewId);
+            invalidateBookReport(review);
         }
 
         return response(reviewId, true);
@@ -58,7 +60,7 @@ public class ReviewLikeService {
     ) {
         validateUser(userId);
 
-        findReview(reviewId);
+        Review review = findReview(reviewId);
 
         int deleted = likeRepository.deleteByUserIdAndReviewId(
                 userId,
@@ -68,9 +70,16 @@ public class ReviewLikeService {
         if (deleted == 1) {
             reviewRepository.decrementLikeCount(reviewId);
             requestReviewIndex(reviewId);
+            invalidateBookReport(review);
         }
 
         return response(reviewId, false);
+    }
+
+    private void invalidateBookReport(Review review) {
+        if (review.getBook() != null) {
+            eventPublisher.publishEvent(new BookReportChangedEvent(review.getBook().getId()));
+        }
     }
 
     private void validateUser(Long userId) {

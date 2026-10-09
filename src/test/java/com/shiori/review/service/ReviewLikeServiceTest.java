@@ -1,6 +1,8 @@
 package com.shiori.review.service;
 
 import com.shiori.notification.service.NotificationEventService;
+import com.shiori.book.entity.Book;
+import com.shiori.book.event.BookReportChangedEvent;
 import com.shiori.review.dto.response.ReviewLikeResponse;
 import com.shiori.review.entity.Review;
 import com.shiori.review.entity.ReviewStatus;
@@ -62,6 +64,9 @@ class ReviewLikeServiceTest {
         User user = mock(User.class);
         User owner = mock(User.class);
         Review review = publishedReview();
+        Book book = mock(Book.class);
+        when(book.getId()).thenReturn(99L);
+        when(review.getBook()).thenReturn(book);
 
         when(owner.getId()).thenReturn(OWNER_ID);
         when(review.getUser()).thenReturn(owner);
@@ -92,6 +97,7 @@ class ReviewLikeServiceTest {
                 );
 
         verifyReviewIndexRequested();
+        verify(eventPublisher).publishEvent(new BookReportChangedEvent(99L));
     }
 
     @Test
@@ -157,6 +163,9 @@ class ReviewLikeServiceTest {
     void removesLike() {
         User user = mock(User.class);
         Review review = publishedReview();
+        Book book = mock(Book.class);
+        when(book.getId()).thenReturn(99L);
+        when(review.getBook()).thenReturn(book);
 
         when(userRepository.findByIdAndDeletedAtIsNull(USER_ID))
                 .thenReturn(Optional.of(user));
@@ -180,6 +189,7 @@ class ReviewLikeServiceTest {
         verifyNoInteractions(notificationEventService);
 
         verifyReviewIndexRequested();
+        verify(eventPublisher).publishEvent(new BookReportChangedEvent(99L));
     }
 
     @Test
