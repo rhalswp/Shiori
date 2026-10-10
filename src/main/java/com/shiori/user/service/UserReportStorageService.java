@@ -13,6 +13,7 @@ import com.shiori.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Clock;
@@ -32,7 +33,8 @@ public class UserReportStorageService {
     private final ObjectMapper objectMapper;
     private final Clock clock;
 
-    @Transactional
+    // 잠금 대기 중 생긴 리포트를 이전 스냅샷으로 중복 생성하면 충돌로 감지
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public Optional<StoredReport> findOrRefresh(Long userId) {
         if (userId == null || userId <= 0) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);

@@ -8,7 +8,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 
 import java.math.BigDecimal;
@@ -27,8 +26,8 @@ public class UserReportStatsService {
 
     private final UserReportStatsRepository repository;
 
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ,
-            propagation = Propagation.REQUIRES_NEW)
+    // 잠금·집계·저장이 같은 연결과 스냅샷을 사용하도록 바깥 트랜잭션에 참여
+    @Transactional(propagation = Propagation.MANDATORY)
     public Optional<UserReportSnapshot> createSnapshot(Long userId, OffsetDateTime now) {
         List<Long> reviewIds = repository.findPublishedReviewIds(userId, ReviewStatus.PUBLISHED);
         if (reviewIds.size() < 5) {
