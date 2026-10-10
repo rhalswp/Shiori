@@ -3,6 +3,7 @@ package com.shiori.ai.service;
 import com.shiori.ai.client.GeminiClient;
 import com.shiori.ai.dto.response.GeminiResponse;
 import com.shiori.ai.support.AiBookReportPromptBuilder;
+import com.shiori.ai.support.AiReportSummaryParser;
 import com.shiori.book.dto.response.BookReportResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,8 @@ class AiBookReportSummaryServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new AiBookReportSummaryService(client, builder, JsonMapper.builder().build());
+        service = new AiBookReportSummaryService(client, builder,
+                new AiReportSummaryParser(JsonMapper.builder().build()));
         when(builder.build(report)).thenReturn("prompt");
     }
 
