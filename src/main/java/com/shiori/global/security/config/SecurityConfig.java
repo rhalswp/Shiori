@@ -71,6 +71,10 @@ public class SecurityConfig {
                                         "GET"
                                 ),
                                 new RegexRequestMatcher(
+                                        "^/api/v1/users/[0-9]+/sentences$",
+                                        "GET"
+                                ),
+                                new RegexRequestMatcher(
                                         "^/api/v1/users/[0-9]+/followers$",
                                         "GET"
                                 ),
