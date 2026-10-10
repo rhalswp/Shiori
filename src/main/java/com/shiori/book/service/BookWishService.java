@@ -72,6 +72,43 @@ public class BookWishService {
         );
     }
 
+    @Transactional
+    public void remove(
+            Long userId,
+            Long bookId
+    ) {
+        findUser(userId);
+        findBook(bookId);
+
+        UserBook userBook =
+                userBookRepository.findForUpdate(
+                        userId,
+                        bookId
+                ).orElse(null);
+
+        if (userBook == null
+                || userBook.getShelfStatus()
+                != ShelfStatus.WISH) {
+            return;
+        }
+
+        userBookRepository.delete(userBook);
+
+        bookStatsRepository
+                .decrementWishCountIfPositive(
+                        bookId
+                );
+
+        indexTaskService.enqueue(
+                SearchDocumentType.BOOK,
+                bookId
+        );
+
+        eventPublisher.publishEvent(
+                new BookReportChangedEvent(bookId)
+        );
+    }
+
     private User findUser(Long userId) {
         User user = userRepository
                 .findByIdForUpdate(userId)

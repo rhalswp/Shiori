@@ -158,4 +158,69 @@ class BookWishServiceTest {
                 eventPublisher
         );
     }
+
+    @Test
+    void removesWish() {
+        UserBook userBook = mock(UserBook.class);
+
+        when(userBookRepository.findForUpdate(1L, 2L))
+                .thenReturn(Optional.of(userBook));
+        when(userBook.getShelfStatus())
+                .thenReturn(ShelfStatus.WISH);
+
+        service.remove(1L, 2L);
+
+        verify(userBookRepository).delete(userBook);
+        verify(bookStatsRepository)
+                .decrementWishCountIfPositive(2L);
+        verify(indexTaskService).enqueue(
+                SearchDocumentType.BOOK,
+                2L
+        );
+        verify(eventPublisher).publishEvent(
+                new BookReportChangedEvent(2L)
+        );
+    }
+
+    @Test
+    void ignoresMissingWish() {
+        when(userBookRepository.findForUpdate(1L, 2L))
+                .thenReturn(Optional.empty());
+
+        service.remove(1L, 2L);
+
+        verify(userBookRepository, never())
+                .delete(
+                        org.mockito.ArgumentMatchers.any()
+                );
+
+        verifyNoInteractions(
+                bookStatsRepository,
+                indexTaskService,
+                eventPublisher
+        );
+    }
+
+    @Test
+    void keepsReadBookOnRemove() {
+        UserBook userBook = mock(UserBook.class);
+
+        when(userBookRepository.findForUpdate(1L, 2L))
+                .thenReturn(Optional.of(userBook));
+        when(userBook.getShelfStatus())
+                .thenReturn(ShelfStatus.READ);
+
+        service.remove(1L, 2L);
+
+        verify(userBookRepository, never())
+                .delete(
+                        org.mockito.ArgumentMatchers.any()
+                );
+
+        verifyNoInteractions(
+                bookStatsRepository,
+                indexTaskService,
+                eventPublisher
+        );
+    }
 }
