@@ -38,6 +38,19 @@ public class UserBook {
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
+    /** 읽고 싶은 책을 서재에 처음 기록한다. */
+    public static UserBook wish(
+            User user,
+            Book book
+    ) {
+        UserBook entry = new UserBook();
+        entry.user = Objects.requireNonNull(user);
+        entry.book = Objects.requireNonNull(book);
+        entry.shelfStatus = ShelfStatus.WISH;
+        entry.readAt = null;
+        return entry;
+    }
+
     /** 리뷰 발행 시 서재에 없는 책을 읽음 상태로 처음 기록한다. */
     public static UserBook read(User user, Book book, OffsetDateTime readAt) {
         UserBook entry = new UserBook();

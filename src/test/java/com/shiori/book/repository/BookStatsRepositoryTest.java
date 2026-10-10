@@ -185,6 +185,41 @@ class BookStatsRepositoryTest {
     }
 
     @Test
+    void incrementsWishCount()
+            throws Exception {
+        List<Integer> results = runConcurrently(
+                REQUESTS,
+                () -> repository.incrementWishCount(
+                        bookId
+                )
+        );
+
+        Integer wishCount =
+                jdbcTemplate.queryForObject(
+                        """
+                        SELECT wish_count
+                        FROM books
+                        WHERE id = ?
+                        """,
+                        Integer.class,
+                        bookId
+                );
+
+        assertAll(
+                () -> assertTrue(
+                        results.stream()
+                                .allMatch(result ->
+                                        result == 1
+                                )
+                ),
+                () -> assertEquals(
+                        REQUESTS,
+                        wishCount
+                )
+        );
+    }
+
+    @Test
     void decrementsWishCountOnce()
             throws Exception {
         jdbcTemplate.update(
