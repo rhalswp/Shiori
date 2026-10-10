@@ -1,5 +1,7 @@
 package com.shiori.sentence.repository;
 
+import com.shiori.sentence.entity.Sentence;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +32,38 @@ class SentenceRepositoryTest {
                 SET deleted_at = now()
                 WHERE deleted_at IS NULL
                 """);
+    }
+
+    @Test
+    void findsDeletedSentenceForUpdate() {
+        Long userId = insertUser();
+        Long bookId = insertBook();
+
+        Long sentenceId = insertSentence(
+                userId,
+                bookId,
+                "삭제된 문장"
+        );
+
+        jdbcTemplate.update(
+                """
+                UPDATE sentences
+                SET deleted_at = now()
+                WHERE id = ?
+                """,
+                sentenceId
+        );
+
+        Sentence sentence = repository
+                .findForUpdate(sentenceId)
+                .orElseThrow();
+
+        assertThat(sentence.getId())
+                .isEqualTo(sentenceId);
+        assertThat(sentence.getUser().getId())
+                .isEqualTo(userId);
+        assertThat(sentence.getDeletedAt())
+                .isNotNull();
     }
 
     @Test
