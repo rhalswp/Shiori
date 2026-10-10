@@ -70,6 +70,18 @@ public interface BookStatsRepository
             @Param("bookId") Long bookId
     );
 
+    /** 찜 수를 DB에서 원자적으로 증가시킨다. */
+    @Modifying(flushAutomatically = true)
+    @Transactional
+    @Query("""
+        update Book book
+        set book.wishCount = book.wishCount + 1
+        where book.id = :bookId
+        """)
+    int incrementWishCount(
+            @Param("bookId") Long bookId
+    );
+
     /** 찜 수가 1 이상일 때만 원자적으로 감소시킨다. */
     @Modifying(flushAutomatically = true)
     @Transactional
