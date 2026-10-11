@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.data.elasticsearch.annotations.Query;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.ArrayList;
@@ -30,6 +31,75 @@ class SentenceRepositoryTest {
                 SET deleted_at = now()
                 WHERE deleted_at IS NULL
                 """);
+    }
+
+    @Test
+    void findsBookSentences() {
+        Long userId = insertUser();
+        Long withdrawnUserId = insertUser();
+        Long bookId = insertBook();
+        Long otherBookId = insertBook();
+        List<Long> candidateIds = new ArrayList<>();
+
+        for (int i = 0; i < 7; i++) {
+            candidateIds.add(
+                    insertSentence(
+                            userId,
+                            bookId,
+                            "추천 문장 " + i
+                    )
+            );
+        }
+
+        Long deletedId = insertSentence(
+                userId,
+                bookId,
+                "삭제된 문장"
+        );
+
+        insertSentence(
+                userId,
+                otherBookId,
+                "다른 도서 문장"
+        );
+
+        insertSentence(
+                withdrawnUserId,
+                bookId,
+                "탈퇴한 사용자 문장"
+        );
+
+        jdbcTemplate.update(
+                """
+                UPDATE sentences
+                SET deleted_at = now()
+                WHERE id = ?
+                """,
+                deletedId
+        );
+
+        jdbcTemplate.update(
+                """
+                UPDATE users
+                SET deleted_at = now()
+                WHERE id = ?
+                """,
+                withdrawnUserId
+        );
+
+        List<SentenceSummary> result =
+                repository.findRandomByBookId(bookId);
+
+        assertThat(result).hasSize(5);
+
+        assertThat(result)
+                .extracting(SentenceSummary::getId)
+                .doesNotHaveDuplicates()
+                .allMatch(candidateIds::contains);
+
+        assertThat(result)
+                .extracting(SentenceSummary::getBookId)
+                .containsOnly(bookId);
     }
 
     @Test
@@ -97,7 +167,6 @@ class SentenceRepositoryTest {
                         "이전 문장"
                 );
     }
-
     @Test
     void returnsFiveDistinctSentences() {
         Long userId = insertUser();
