@@ -6,6 +6,8 @@ import com.shiori.book.entity.UserBook;
 import com.shiori.book.event.BookReadCompletedEvent;
 import com.shiori.book.repository.BookStatsRepository;
 import com.shiori.book.repository.UserBookRepository;
+import com.shiori.search.entity.SearchDocumentType;
+import com.shiori.search.service.SearchIndexTaskEnqueueService;
 import com.shiori.user.entity.User;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -19,15 +21,18 @@ public class BookReadService {
 
     private final UserBookRepository userBookRepository;
     private final BookStatsRepository bookStatsRepository;
+    private final SearchIndexTaskEnqueueService indexTaskService;
     private final ApplicationEventPublisher eventPublisher;
 
     public BookReadService(
             UserBookRepository userBookRepository,
             BookStatsRepository bookStatsRepository,
+            SearchIndexTaskEnqueueService indexTaskService,
             ApplicationEventPublisher eventPublisher
     ) {
         this.userBookRepository = userBookRepository;
         this.bookStatsRepository = bookStatsRepository;
+        this.indexTaskService = indexTaskService;
         this.eventPublisher = eventPublisher;
     }
 
@@ -62,12 +67,8 @@ public class BookReadService {
                     book.getId()
             );
 
-            eventPublisher.publishEvent(
-                    new BookReadCompletedEvent(
-                            user.getId(),
-                            book.getId()
-                    )
-            );
+            enqueueBookIndex(book.getId());
+            publishReadEvent(user, book);
 
             return created;
         }
@@ -90,13 +91,28 @@ public class BookReadService {
                     );
         }
 
+        enqueueBookIndex(book.getId());
+        publishReadEvent(user, book);
+
+        return userBook;
+    }
+
+    private void enqueueBookIndex(Long bookId) {
+        indexTaskService.enqueue(
+                SearchDocumentType.BOOK,
+                bookId
+        );
+    }
+
+    private void publishReadEvent(
+            User user,
+            Book book
+    ) {
         eventPublisher.publishEvent(
                 new BookReadCompletedEvent(
                         user.getId(),
                         book.getId()
                 )
         );
-
-        return userBook;
     }
 }

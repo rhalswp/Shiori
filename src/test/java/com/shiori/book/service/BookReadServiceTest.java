@@ -3,28 +3,28 @@ package com.shiori.book.service;
 import com.shiori.book.entity.Book;
 import com.shiori.book.entity.ShelfStatus;
 import com.shiori.book.entity.UserBook;
+import com.shiori.book.event.BookReadCompletedEvent;
 import com.shiori.book.repository.BookStatsRepository;
 import com.shiori.book.repository.UserBookRepository;
+import com.shiori.search.entity.SearchDocumentType;
+import com.shiori.search.service.SearchIndexTaskEnqueueService;
 import com.shiori.user.entity.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.OffsetDateTime;
 import java.util.Optional;
 
-import com.shiori.book.event.BookReadCompletedEvent;
-import org.springframework.context.ApplicationEventPublisher;
-
-import static org.mockito.Mockito.verifyNoInteractions;
-
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -32,8 +32,9 @@ class BookReadServiceTest {
 
     private UserBookRepository userBookRepository;
     private BookStatsRepository bookStatsRepository;
-    private BookReadService bookReadService;
+    private SearchIndexTaskEnqueueService indexTaskService;
     private ApplicationEventPublisher eventPublisher;
+    private BookReadService bookReadService;
 
     private User user;
     private Book book;
@@ -45,12 +46,15 @@ class BookReadServiceTest {
                 mock(UserBookRepository.class);
         bookStatsRepository =
                 mock(BookStatsRepository.class);
-
-        eventPublisher = mock(ApplicationEventPublisher.class);
+        indexTaskService =
+                mock(SearchIndexTaskEnqueueService.class);
+        eventPublisher =
+                mock(ApplicationEventPublisher.class);
 
         bookReadService = new BookReadService(
                 userBookRepository,
                 bookStatsRepository,
+                indexTaskService,
                 eventPublisher
         );
 
@@ -83,7 +87,6 @@ class BookReadServiceTest {
         UserBook saved = captor.getValue();
 
         assertSame(saved, result);
-
         assertEquals(user, saved.getUser());
         assertEquals(book, saved.getBook());
         assertEquals(
@@ -94,6 +97,11 @@ class BookReadServiceTest {
 
         verify(bookStatsRepository)
                 .incrementReadCount(2L);
+
+        verify(indexTaskService).enqueue(
+                SearchDocumentType.BOOK,
+                2L
+        );
 
         verify(eventPublisher).publishEvent(
                 new BookReadCompletedEvent(1L, 2L)
@@ -116,12 +124,18 @@ class BookReadServiceTest {
                 book,
                 readAt
         );
+
         assertSame(userBook, result);
 
         verify(bookStatsRepository)
                 .incrementReadCount(2L);
         verify(bookStatsRepository)
                 .decrementWishCountIfPositive(2L);
+
+        verify(indexTaskService).enqueue(
+                SearchDocumentType.BOOK,
+                2L
+        );
 
         verify(eventPublisher).publishEvent(
                 new BookReadCompletedEvent(1L, 2L)
@@ -144,6 +158,7 @@ class BookReadServiceTest {
                 book,
                 readAt
         );
+
         assertSame(userBook, result);
 
         verify(bookStatsRepository, never())
@@ -151,6 +166,7 @@ class BookReadServiceTest {
         verify(bookStatsRepository, never())
                 .decrementWishCountIfPositive(2L);
 
+        verifyNoInteractions(indexTaskService);
         verifyNoInteractions(eventPublisher);
     }
 }
