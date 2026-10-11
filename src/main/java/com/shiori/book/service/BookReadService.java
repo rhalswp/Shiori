@@ -31,9 +31,9 @@ public class BookReadService {
         this.eventPublisher = eventPublisher;
     }
 
-    /** 리뷰 발행 시 도서를 읽음 상태로 한 번만 반영한다. */
+    /** 도서를 읽음 상태로 한 번만 반영한다. */
     @Transactional
-    public void markRead(
+    public UserBook markRead(
             User user,
             Book book,
             OffsetDateTime readAt
@@ -42,35 +42,41 @@ public class BookReadService {
         Objects.requireNonNull(book);
         Objects.requireNonNull(readAt);
 
-        UserBook userBook = userBookRepository.findForUpdate(
-                user.getId(),
-                book.getId()
-        ).orElse(null);
+        UserBook userBook = userBookRepository
+                .findForUpdate(
+                        user.getId(),
+                        book.getId()
+                )
+                .orElse(null);
 
         if (userBook == null) {
-            userBookRepository.save(
-                    UserBook.read(
-                            user,
-                            book,
-                            readAt
-                    )
+            UserBook created = UserBook.read(
+                    user,
+                    book,
+                    readAt
             );
+
+            userBookRepository.save(created);
 
             bookStatsRepository.incrementReadCount(
                     book.getId()
             );
 
             eventPublisher.publishEvent(
-                    new BookReadCompletedEvent(user.getId(), book.getId())
+                    new BookReadCompletedEvent(
+                            user.getId(),
+                            book.getId()
+                    )
             );
-            return;
+
+            return created;
         }
 
         ShelfStatus previousStatus =
                 userBook.getShelfStatus();
 
         if (!userBook.markRead(readAt)) {
-            return;
+            return userBook;
         }
 
         bookStatsRepository.incrementReadCount(
@@ -85,7 +91,12 @@ public class BookReadService {
         }
 
         eventPublisher.publishEvent(
-                new BookReadCompletedEvent(user.getId(), book.getId())
+                new BookReadCompletedEvent(
+                        user.getId(),
+                        book.getId()
+                )
         );
+
+        return userBook;
     }
 }

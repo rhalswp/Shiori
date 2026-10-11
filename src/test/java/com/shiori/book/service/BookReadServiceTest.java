@@ -20,6 +20,7 @@ import org.springframework.context.ApplicationEventPublisher;
 
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -66,7 +67,7 @@ class BookReadServiceTest {
         when(userBookRepository.findForUpdate(1L, 2L))
                 .thenReturn(Optional.empty());
 
-        bookReadService.markRead(
+        UserBook result = bookReadService.markRead(
                 user,
                 book,
                 readAt
@@ -80,6 +81,8 @@ class BookReadServiceTest {
         );
 
         UserBook saved = captor.getValue();
+
+        assertSame(saved, result);
 
         assertEquals(user, saved.getUser());
         assertEquals(book, saved.getBook());
@@ -108,11 +111,12 @@ class BookReadServiceTest {
         when(userBook.markRead(readAt))
                 .thenReturn(true);
 
-        bookReadService.markRead(
+        UserBook result = bookReadService.markRead(
                 user,
                 book,
                 readAt
         );
+        assertSame(userBook, result);
 
         verify(bookStatsRepository)
                 .incrementReadCount(2L);
@@ -135,11 +139,12 @@ class BookReadServiceTest {
         when(userBook.markRead(readAt))
                 .thenReturn(false);
 
-        bookReadService.markRead(
+        UserBook result = bookReadService.markRead(
                 user,
                 book,
                 readAt
         );
+        assertSame(userBook, result);
 
         verify(bookStatsRepository, never())
                 .incrementReadCount(2L);
