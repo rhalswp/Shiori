@@ -15,8 +15,10 @@
 | 메인 | 도서 큐레이션, 인기 리뷰, 추천 도서, 오늘의 문장 |
 | 알림 | 알림 목록·미읽음 개수 조회, 일괄 읽음 처리, 수신 설정 |
 | 데이터·AI | 도서관 정보나루 API 기반 도서 적재, Gemini 기반 AI 리뷰 생성 배치 |
+| 분석 리포트 | 도서별 독자·감정·반응 분석, 사용자 독서 패턴·감정·선호 장르·최근 키워드 분석, AI 해석 |
 
-도서 적재와 AI 리뷰 생성은 별도 실행 옵션으로 활성화합니다. AI 리뷰 생성은 기본 설정에서 비활성화되어 있습니다.
+도서 적재와 AI 리뷰 생성 배치는 별도 실행 옵션으로 활성화합니다. AI 리뷰 생성 배치는 기본 설정에서 비활성화되어 있습니다.
+리포트의 AI 해석은 조회 후 비동기로 생성되며, 모든 Gemini API 호출은 GEMINI_ENABLED로 제어합니다.
 세부 요청·응답과 정책은 아래 프로젝트 문서를 참고하세요.
 
 ## 기술 구성
@@ -28,7 +30,7 @@
 | API·인증 | Spring MVC, Spring Security, JWT |
 | 데이터베이스 | PostgreSQL, Spring Data JPA |
 | 스키마 관리 | Flyway migration, Hibernate `ddl-auto: validate` |
-| 인증 상태 저장 | Redis |
+| 인증 상태·캐시·호출 제어 | Redis: 인증 상태, 도서 리포트 캐시, 생성 잠금, Gemini 호출량 관리 |
 | 검색 | Elasticsearch 9.4.5, Nori 한국어 분석 플러그인 |
 | 이미지 저장 | AWS S3 |
 | 이메일 | Spring Mail, SMTP |
@@ -73,6 +75,8 @@ Copy-Item .env.example .env
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | 환경변수 방식으로 AWS 인증 시 사용. 기본 자격증명 공급자도 지원 |
 | `LIBRARY_NARU_API_KEY` | 도서 적재 시 필요한 도서관 정보나루 API 키 |
 | `GEMINI_API_KEY`, `AI_REVIEW_ACCOUNT_ID` | AI 리뷰 생성 시 필요한 API 키·DB에 준비한 AI 계정 ID |
+| `GEMINI_ENABLED` | 모든 Gemini 호출 활성화 여부. 기본 true; AI 없이 개발·테스트하려면 false |
+| `GEMINI_MODEL` | 리뷰 배치와 리포트 해석이 공유하는 Gemini 모델 ID |
 | `TEST_DB_PASSWORD` | Compose 테스트 DB 비밀번호 |
 
 **현재 `.env.example`에는 `DB_URL`이 없으므로 직접 추가해야 합니다.**
@@ -107,6 +111,9 @@ $jwtKeyGenerator.Dispose()
 ```
 
 `.env`와 실제 비밀번호·API 키는 Git에 커밋하지 않습니다.
+리포트 AI 해석에도 `GEMINI_API_KEY`가 필요합니다. `AI_REVIEW_ACCOUNT_ID`는 리뷰 생성 배치에만 필요합니다.
+공통 Gemini 호출 제한은 현재 분당 10회·일일 400회입니다. 프로젝트 내부 제한이며 제공자의 실제 할당량과는 별개입니다.
+`shiori.ai-review.enabled=false`는 리뷰 생성 배치만 끕니다. 리포트 조회 중에도 외부 AI 호출을 막으려면 `GEMINI_ENABLED=false`로 설정하세요.
 현재 S3 설정은 버킷 값이 비어 있으면 설정 검증에 실패하므로, 앱 실행 시에도 `AWS_S3_BUCKET`을 입력해야 합니다.
 
 ### 3. Redis와 Elasticsearch 실행
@@ -118,6 +125,9 @@ docker compose ps
 
 Elasticsearch 이미지는 Nori 플러그인을 포함하도록 빌드됩니다.
 현재 Compose 설정은 로컬 개발용이며 Elasticsearch 인증이 비활성화되어 있습니다.
+현재 `9200:9200` 포트 매핑은 로컬 접속으로 제한되어 있지 않습니다.
+개인 PC에서 개발할 때는 Compose의 Elasticsearch 포트 매핑을 `127.0.0.1:9200:9200`으로 제한하는 것을 권장합니다.
+서버 배포 시에는 인증·권한·TLS와 네트워크 접근 제한을 별도로 구성하세요.
 
 ### 4. 애플리케이션 실행
 
@@ -142,6 +152,22 @@ Invoke-RestMethod http://localhost:8080/api/v1/meta/emotions
 
 로그인이 필요한 API에는 `Authorization: Bearer <accessToken>` 헤더를 사용합니다.
 
+## 분석 리포트
+
+| API | 내용 |
+| --- | --- |
+| `GET /api/v1/books/{bookId}/report` | 도서별 독자 분석·감정 분포·독자 반응과 AI 요약 |
+| `GET /api/v1/users/{userId}/report` | 사용자 독서 패턴·감정별 기록량·선호 장르·최근 키워드와 AI 코멘트 |
+
+통계는 DB 데이터로 계산하고 AI는 집계 결과의 해석을 생성합니다.
+첫 응답에서는 `aiSummary` 또는 `aiComment`가 `null`일 수 있습니다. 생성 완료 후 다시 조회하면 AI 해석이 포함됩니다.
+AI 비활성화·호출 실패·호출량 제한 시에는 AI 필드가 항상 채워지는 것으로 가정하지 않습니다.
+
+- 도서 리포트는 Redis에 24시간 유효한 결과를 캐시합니다. 분석 데이터가 없으면 `pages`에 `DATA_COLLECTING`을 반환합니다.
+- 사용자 리포트는 PostgreSQL에 저장하며 발행 리뷰가 5개 미만이면 `204 No Content`를 반환합니다.
+- 사용자 리포트는 저장 결과가 만료되거나 마지막 집계 이후 신규 발행 리뷰가 3개 이상이면 갱신합니다.
+- AI 해석 생성에는 중복 실행 방지와 실패 후 재시도 제어가 적용됩니다.
+
 ## 테스트·빌드
 
 전체 테스트에는 실제 DB를 사용하는 통합·동시성 테스트가 포함됩니다.
@@ -152,6 +178,9 @@ Invoke-RestMethod http://localhost:8080/api/v1/meta/emotions
 # TEST_DB_PASSWORD를 설정한 후 실행
 docker compose --env-file .env --profile test-db up -d postgres redis elasticsearch
 
+# 테스트 중 외부 AI 호출 비활성화
+$env:GEMINI_ENABLED = 'false'
+
 # 현재 세션의 접속 대상을 테스트 DB로 변경
 $env:DB_URL = 'jdbc:postgresql://localhost:5433/shiori_test'
 $env:DB_USERNAME = 'shiori_test'
@@ -161,6 +190,7 @@ $env:DB_PASSWORD = $env:TEST_DB_PASSWORD
 ```
 
 테스트 이후 앱을 다시 실행할 때는 개발용 DB 환경변수를 다시 적용하세요.
+AI 해석을 사용하는 개발 환경으로 돌아갈 때는 GEMINI_ENABLED도 다시 설정하세요.
 테스트 결과 보고서는 `build/reports/tests/test/index.html`에서 확인할 수 있습니다.
 
 ```powershell
@@ -177,12 +207,12 @@ $env:DB_PASSWORD = $env:TEST_DB_PASSWORD
 src/main/java/com/shiori/
 ├── auth/           # 회원가입·로그인·이메일 인증
 ├── user/           # 프로필·팔로우·내 서재·독서 목표
-├── book/           # 도서·감정 집계·외부 도서 적재
+├── book/           # 도서·감정 집계·분석 리포트·외부 도서 적재
 ├── review/         # 리뷰·이미지·댓글·좋아요·북마크
 ├── search/         # 검색 문서·조회·색인·재시도
 ├── main/           # 메인 화면 데이터 조회
 ├── notification/   # 알림·수신 설정
-├── ai/             # AI 리뷰 생성·검증·저장
+├── ai/             # AI 리뷰·리포트 해석·공통 Gemini 클라이언트·호출량 제어
 ├── sentence/       # 문장 데이터
 ├── genre/          # 장르 데이터
 ├── emotion/        # 감정 데이터
@@ -234,5 +264,7 @@ API·DB 변경 시 해당 명세를 함께 검토하고, 코드와 문서에 차
 | 기존 데이터가 검색되지 않음 | 필요 시 `SEARCH_REINDEX_ON_STARTUP=true`로 재시작해 전체 색인 후 값을 다시 해제 |
 | 이메일 발송 실패 | SMTP 설정·앱 비밀번호·발신 주소 확인 |
 | 이미지 업로드 실패 | S3 버킷·리전·AWS 자격증명·버킷 접근 권한 확인 |
+| 리포트 AI 해석이 없음 | 비동기 생성 여부·GEMINI_ENABLED·API 키·모델·호출량 제한·로그 확인 후 재조회 |
+| 사용자 리포트가 204 반환 | 해당 사용자의 발행 리뷰가 5개 이상인지 확인 |
 
 전체 재색인은 데이터량에 따라 시간이 걸릴 수 있습니다. 요청 실패 원인은 애플리케이션 로그에서도 확인하세요.

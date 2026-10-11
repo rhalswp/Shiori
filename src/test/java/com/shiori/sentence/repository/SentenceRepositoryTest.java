@@ -58,14 +58,139 @@ class SentenceRepositoryTest {
                 .findForUpdate(sentenceId)
                 .orElseThrow();
 
-        assertThat(sentence.getId())
-                .isEqualTo(sentenceId);
-        assertThat(sentence.getUser().getId())
-                .isEqualTo(userId);
-        assertThat(sentence.getDeletedAt())
-                .isNotNull();
+        assertThat(sentence.getId()).isEqualTo(sentenceId);
+        assertThat(sentence.getUser().getId()).isEqualTo(userId);
+        assertThat(sentence.getDeletedAt()).isNotNull();
     }
 
+    @Test
+    void findsBookSentences() {
+        Long userId = insertUser();
+        Long withdrawnUserId = insertUser();
+        Long bookId = insertBook();
+        Long otherBookId = insertBook();
+        List<Long> candidateIds = new ArrayList<>();
+
+        for (int i = 0; i < 7; i++) {
+            candidateIds.add(
+                    insertSentence(
+                            userId,
+                            bookId,
+                            "추천 문장 " + i
+                    )
+            );
+        }
+
+        Long deletedId = insertSentence(
+                userId,
+                bookId,
+                "삭제된 문장"
+        );
+
+        insertSentence(
+                userId,
+                otherBookId,
+                "다른 도서 문장"
+        );
+
+        insertSentence(
+                withdrawnUserId,
+                bookId,
+                "탈퇴한 사용자 문장"
+        );
+
+        jdbcTemplate.update(
+                """
+                UPDATE sentences
+                SET deleted_at = now()
+                WHERE id = ?
+                """,
+                deletedId
+        );
+
+        jdbcTemplate.update(
+                """
+                UPDATE users
+                SET deleted_at = now()
+                WHERE id = ?
+                """,
+                withdrawnUserId
+        );
+
+        List<SentenceSummary> result =
+                repository.findRandomByBookId(bookId);
+
+        assertThat(result).hasSize(5);
+
+        assertThat(result)
+                .extracting(SentenceSummary::getId)
+                .doesNotHaveDuplicates()
+                .allMatch(candidateIds::contains);
+
+        assertThat(result)
+                .extracting(SentenceSummary::getBookId)
+                .containsOnly(bookId);
+    }
+
+    @Test
+    void findsUserSentences() {
+        Long userId = insertUser();
+        Long otherUserId = insertUser();
+        Long bookId = insertBook();
+
+        Long oldId = insertSentence(
+                userId,
+                bookId,
+                "이전 문장"
+        );
+
+        Long newId = insertSentence(
+                userId,
+                bookId,
+                "최근 문장"
+        );
+
+        Long deletedId = insertSentence(
+                userId,
+                bookId,
+                "삭제된 문장"
+        );
+
+        insertSentence(
+                otherUserId,
+                bookId,
+                "다른 사용자 문장"
+        );
+
+        jdbcTemplate.update(
+                """
+                UPDATE sentences
+                SET created_at = now() - interval '1 day'
+                WHERE id = ?
+                """,
+                oldId
+        );
+
+        jdbcTemplate.update(
+                """
+                UPDATE sentences
+                SET deleted_at = now()
+                WHERE id = ?
+                """,
+                deletedId
+        );
+
+        List<SentenceSummary> result =
+                repository.findByUserId(userId);
+
+        assertThat(result)
+                .extracting(SentenceSummary::getId)
+                .containsExactly(newId, oldId);
+
+        assertThat(result)
+                .extracting(SentenceSummary::getContent)
+                .containsExactly("최근 문장", "이전 문장");
+    }
     @Test
     void returnsFiveDistinctSentences() {
         Long userId = insertUser();
