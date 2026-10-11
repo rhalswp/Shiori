@@ -1,11 +1,12 @@
 package com.shiori.sentence.repository;
 
+import com.shiori.sentence.entity.Sentence;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.data.elasticsearch.annotations.Query;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.ArrayList;
@@ -31,6 +32,35 @@ class SentenceRepositoryTest {
                 SET deleted_at = now()
                 WHERE deleted_at IS NULL
                 """);
+    }
+
+    @Test
+    void findsDeletedSentenceForUpdate() {
+        Long userId = insertUser();
+        Long bookId = insertBook();
+
+        Long sentenceId = insertSentence(
+                userId,
+                bookId,
+                "삭제된 문장"
+        );
+
+        jdbcTemplate.update(
+                """
+                UPDATE sentences
+                SET deleted_at = now()
+                WHERE id = ?
+                """,
+                sentenceId
+        );
+
+        Sentence sentence = repository
+                .findForUpdate(sentenceId)
+                .orElseThrow();
+
+        assertThat(sentence.getId()).isEqualTo(sentenceId);
+        assertThat(sentence.getUser().getId()).isEqualTo(userId);
+        assertThat(sentence.getDeletedAt()).isNotNull();
     }
 
     @Test
@@ -155,17 +185,11 @@ class SentenceRepositoryTest {
 
         assertThat(result)
                 .extracting(SentenceSummary::getId)
-                .containsExactly(
-                        newId,
-                        oldId
-                );
+                .containsExactly(newId, oldId);
 
         assertThat(result)
                 .extracting(SentenceSummary::getContent)
-                .containsExactly(
-                        "최근 문장",
-                        "이전 문장"
-                );
+                .containsExactly("최근 문장", "이전 문장");
     }
     @Test
     void returnsFiveDistinctSentences() {
