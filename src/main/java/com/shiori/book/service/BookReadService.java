@@ -6,6 +6,8 @@ import com.shiori.book.entity.UserBook;
 import com.shiori.book.event.BookReadCompletedEvent;
 import com.shiori.book.repository.BookStatsRepository;
 import com.shiori.book.repository.UserBookRepository;
+import com.shiori.search.entity.SearchDocumentType;
+import com.shiori.search.service.SearchIndexTaskEnqueueService;
 import com.shiori.user.entity.User;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -19,21 +21,24 @@ public class BookReadService {
 
     private final UserBookRepository userBookRepository;
     private final BookStatsRepository bookStatsRepository;
+    private final SearchIndexTaskEnqueueService indexTaskService;
     private final ApplicationEventPublisher eventPublisher;
 
     public BookReadService(
             UserBookRepository userBookRepository,
             BookStatsRepository bookStatsRepository,
+            SearchIndexTaskEnqueueService indexTaskService,
             ApplicationEventPublisher eventPublisher
     ) {
         this.userBookRepository = userBookRepository;
         this.bookStatsRepository = bookStatsRepository;
+        this.indexTaskService = indexTaskService;
         this.eventPublisher = eventPublisher;
     }
 
-    /** 리뷰 발행 시 도서를 읽음 상태로 한 번만 반영한다. */
+    /** 도서를 읽음 상태로 한 번만 반영한다. */
     @Transactional
-    public void markRead(
+    public UserBook markRead(
             User user,
             Book book,
             OffsetDateTime readAt
@@ -42,35 +47,37 @@ public class BookReadService {
         Objects.requireNonNull(book);
         Objects.requireNonNull(readAt);
 
-        UserBook userBook = userBookRepository.findForUpdate(
-                user.getId(),
-                book.getId()
-        ).orElse(null);
+        UserBook userBook = userBookRepository
+                .findForUpdate(
+                        user.getId(),
+                        book.getId()
+                )
+                .orElse(null);
 
         if (userBook == null) {
-            userBookRepository.save(
-                    UserBook.read(
-                            user,
-                            book,
-                            readAt
-                    )
+            UserBook created = UserBook.read(
+                    user,
+                    book,
+                    readAt
             );
+
+            userBookRepository.save(created);
 
             bookStatsRepository.incrementReadCount(
                     book.getId()
             );
 
-            eventPublisher.publishEvent(
-                    new BookReadCompletedEvent(user.getId(), book.getId())
-            );
-            return;
+            enqueueBookIndex(book.getId());
+            publishReadEvent(user, book);
+
+            return created;
         }
 
         ShelfStatus previousStatus =
                 userBook.getShelfStatus();
 
         if (!userBook.markRead(readAt)) {
-            return;
+            return userBook;
         }
 
         bookStatsRepository.incrementReadCount(
@@ -84,8 +91,28 @@ public class BookReadService {
                     );
         }
 
+        enqueueBookIndex(book.getId());
+        publishReadEvent(user, book);
+
+        return userBook;
+    }
+
+    private void enqueueBookIndex(Long bookId) {
+        indexTaskService.enqueue(
+                SearchDocumentType.BOOK,
+                bookId
+        );
+    }
+
+    private void publishReadEvent(
+            User user,
+            Book book
+    ) {
         eventPublisher.publishEvent(
-                new BookReadCompletedEvent(user.getId(), book.getId())
+                new BookReadCompletedEvent(
+                        user.getId(),
+                        book.getId()
+                )
         );
     }
 }
