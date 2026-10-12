@@ -1,0 +1,15 @@
+import { defineConfig } from 'vitest/config';
+import react from '@vitejs/plugin-react';
+import { fileURLToPath, URL } from 'node:url';
+
+export default defineConfig({
+  plugins: [react()],
+  resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
+  test: {
+    environment: 'jsdom',
+    testTimeout: 15000,
+    env: { VITE_DATA_MODE: 'demo' },
+    include: ['tests/**/*.test.tsx'],
+    setupFiles: ['tests/setup.ts'],
+  },
+});

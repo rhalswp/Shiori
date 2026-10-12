@@ -1,0 +1,183 @@
+import type { Book,Comment,Review } from '@/types/domain';
+export const GENRES = ['소설', '에세이', '인문', '판타지', '과학', '로맨스', '자기계발', '역사'];
+export const MOODS = ['행복함', '슬픔', '감동적임', '흥미진진', '유익함', '신선함'];
+export const MOOD_LABELS = [
+  '잔잔함',
+  '설렘',
+  '신비로움',
+  '사색',
+  '경이로움',
+  '따뜻함',
+  '그리움',
+  '용기',
+];
+const titles = [
+  '고요한 밤의 지도',
+  '여름의 문장들',
+  '달의 정원사',
+  '생각의 온도',
+  '우리의 작은 행성',
+  '보통의 식탁',
+  '비가 오면 만나요',
+  '단단한 하루',
+  '너의 숲에 도착하면',
+  '오래된 서랍',
+  '푸른 시간의 산책',
+  '빛을 모으는 사람',
+  '작은 우주의 발견',
+  '기억의 도서관',
+  '내일의 편지',
+  '계절의 문턱',
+  '마음의 방향',
+  '별이 머무는 자리',
+];
+const authors = ['서하린', '윤새봄', '한도윤', '민지후', '정이안', '남소희', '김다온', '이로운'];
+const genres = ['소설', '에세이', '판타지', '인문', '과학', '에세이', '로맨스', '자기계발'];
+const summaries = [
+  '서두르지 않고도 멀리 갈 수 있다는 걸 알려준 책. 마지막 장을 덮고 한참 창밖을 보게 됐다.',
+  '여름이라는 계절을 이렇게 가볍고 선명하게 붙잡을 수 있다니. 짧게 읽고 오래 남는다.',
+  '설정은 몽환적이고 인물은 다정하다. 세계관이 장면마다 조금씩 열리는 방식이 좋았다.',
+  '정답보다 좋은 질문을 남긴다. 밑줄 친 문장을 다시 읽으며 내 기준을 돌아봤다.',
+  '어려운 과학을 생활의 언어로 풀어낸다. 밤하늘을 보는 눈이 조금 달라졌다.',
+  '평범한 한 끼가 한 사람의 역사가 되는 순간들. 가족에게 안부를 묻고 싶어졌다.',
+  '비 오는 날마다 떠오르는 사람과 아직 다 전하지 못한 이야기. 그리움이 다정하게 남았다.',
+  '오늘을 바꾸는 건 거대한 결심보다 다시 시작하기 쉬운 작은 약속이다.',
+];
+export const BOOKS: Book[] = titles.map((title, i) => ({
+  id: i + 1,
+  title,
+  author: authors[i % 8],
+  genre: genres[i % 8],
+  mood: MOOD_LABELS[i % 8],
+  emotion: MOODS[i % 6],
+  rating: [9.2, 8.8, 9, 8.6, 8.9, 9.1, 8.7, 8.4][i % 8],
+  reviews: [284, 173, 231, 142, 198, 205, 316, 126][i % 8] - Math.floor(i / 8) * 35,
+  views: 3400 - i * 113,
+  hue: [0, 155, 35, 190, 285, 150, 330, 210][i % 8],
+  description: summaries[i % 8],
+  publisher: '시온북스',
+}));
+const reviewers = ['책갈피수집가', '오후네시', '밤의문장', '한줄의힘', '별을읽다', '느린독자'];
+const reviewTitles = [
+  '서두르지 않아도 괜찮다는 말',
+  '여름을 닮은 문장들',
+  '밤마다 펼쳐지는 작은 정원',
+  '좋은 질문이 남기는 온도',
+  '우리가 별을 바라보는 이유',
+  '평범한 식탁 위의 다정함',
+  '그리움에도 계절이 있다',
+  '다시 시작하기 좋은 하루',
+  '책 끝에 남겨둔 마음',
+  '한 장씩, 나의 속도로',
+  '이 문장에 잠시 머물렀다',
+  '오래 곁에 두고 싶은 이야기',
+  '책이 건넨 작은 위로',
+  '마지막 장을 덮고 나서',
+  '다른 삶을 선택할 수 있다면',
+  '문장 사이로 흐르는 빛',
+];
+export const REVIEWS: Review[] = reviewTitles.map((title, i) => ({
+  id: i + 1,
+  title,
+  bookId: (i % 8) + 1,
+  author: i < 6 ? 'Shiori_001' : reviewers[i % 6],
+  userId: i < 6 ? 1 : (i % 6) + 2,
+  summary: summaries[i % 8],
+  content:
+    summaries[i % 8] +
+    '\n\n이 책을 읽으며 지나온 시간을 천천히 돌아봤다. 특별한 사건보다 일상 속 작은 장면들이 오래 기억에 남는다. 어느 페이지에서는 나를 발견했고, 또 다른 페이지에서는 내가 미처 알지 못했던 마음을 만났다.\n\n좋은 책은 정답을 건네기보다 새로운 질문을 남긴다. 덮어둔 책을 다시 펼치게 만드는 문장, 누군가에게 조심스럽게 추천하고 싶은 이야기를 여기 남긴다.',
+  rating: [9, 8, 9, 7, 9, 10][i % 6],
+  emotions: [MOODS[i % 6]],
+  tags: [
+    '책리뷰',
+    i % 3 === 0 ? '인생책' : i % 3 === 1 ? '문장수집' : '주말독서',
+    i % 2 === 0 ? '성장소설' : '책추천',
+  ],
+  image: i % 2 === 0 ? '/assets/reading-coffee.png' : '/assets/reading-stack.png',
+  likes: 128 - i * 5,
+  views: 2800 - i * 110,
+  date: `2026.10.${String(7 - Math.floor(i / 3)).padStart(2, '0')}`,
+  mine: i < 6,
+}));
+export const COMMENTS: Comment[] = [
+  {
+    id: 1,
+    reviewId: 1,
+    author: '느린독자',
+    mine: false,
+    content: '저도 마지막 문장에서 한참 머물렀어요. 좋은 리뷰 감사합니다.',
+    parent: null,
+    time: '5분 전',
+  },
+  {
+    id: 2,
+    reviewId: 1,
+    author: 'Shiori_001',
+    mine: true,
+    content: '같은 문장에서 만난 것 같아 반가워요 :)',
+    parent: 1,
+    replyTo: '느린독자',
+    time: '방금 전',
+  },
+  {
+    id: 3,
+    reviewId: 1,
+    author: '밤의문장',
+    mine: false,
+    content: '다음에 읽을 책으로 저장했어요.',
+    parent: null,
+    time: '1시간 전',
+  },
+];
+export const SENTENCES = [
+  { id: 1, content: '서두르지 않고도, 우리는 충분히 멀리 갈 수 있다.', bookId: 1 },
+  { id: 2, content: '오늘을 바꾸는 건 다시 시작하기 쉬운 작은 약속이다.', bookId: 8 },
+  { id: 3, content: '마음에도 계절이 있다면, 지금은 봄으로 가는 길.', bookId: 2 },
+];
+export const NOTIFICATIONS = [
+  {
+    id: 1,
+    type: 'LIKE',
+    name: '느린독자',
+    message: '회원님의 리뷰를 좋아합니다.',
+    target: 1,
+    read: false,
+    time: '5분 전',
+  },
+  {
+    id: 2,
+    type: 'COMMENT',
+    name: '밤의문장',
+    message: '회원님의 리뷰에 댓글을 남겼습니다.',
+    target: 1,
+    read: false,
+    time: '20분 전',
+  },
+  {
+    id: 3,
+    type: 'REPLY',
+    name: '한줄의힘',
+    message: '회원님의 댓글에 답글을 남겼습니다.',
+    target: 1,
+    read: false,
+    time: '1시간 전',
+  },
+  {
+    id: 4,
+    type: 'FOLLOW',
+    name: '별을읽다',
+    message: '회원님을 팔로우하기 시작했습니다.',
+    target: 3,
+    read: true,
+    time: '어제',
+  },
+  {
+    id: 5,
+    type: 'NEW_REVIEW',
+    name: '오후네시',
+    message: '새 리뷰를 작성했습니다.',
+    target: 7,
+    read: true,
+    time: '어제',
+  },
+];
