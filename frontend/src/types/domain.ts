@@ -1,0 +1,48 @@
+export type Book = {
+  id: number;
+  title: string;
+  author: string;
+  genre: string;
+  mood: string;
+  emotion: string;
+  rating: number | null;
+  reviews: number;
+  views: number;
+  hue: number;
+  description: string;
+  publisher: string;
+  thumbnailUrl?: string | null;
+  metricsKnown?: boolean;
+  isRead?: boolean;
+  isWished?: boolean;
+};
+export type Review = {
+  id: number;
+  title: string;
+  bookId: number;
+  author: string;
+  userId: number;
+  summary: string;
+  content: string;
+  rating: number | null;
+  emotions: string[];
+  tags: string[];
+  image: string;
+  images?: string[];
+  likes: number;
+  views: number;
+  date: string;
+  mine: boolean;
+  book?: Book;
+};
+export type Comment = {
+  id: number;
+  reviewId: number;
+  author: string;
+  mine: boolean;
+  content: string;
+  parent: number | null;
+  replyTo?: string;
+  deleted?: boolean;
+  time: string;
+};
