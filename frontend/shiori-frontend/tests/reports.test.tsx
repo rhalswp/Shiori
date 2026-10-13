@@ -83,7 +83,7 @@ it('uses separate age, gender and emotion data and respects enabled report pages
 it('uses the personal API counts rather than sample statistics and shows the empty-report state', () => {
   const report: UserReportResponse = {
     reviewSample: 7,
-    pages: ['READING_PATTERN', 'FAVORITE_GENRES'],
+    pages: ['AI_SUMMARY', 'READING_PATTERN', 'FAVORITE_GENRES'],
     readingPattern: { monthly: [{ month: '2026-10', count: 7 }] },
     emotionVolume: [],
     favoriteGenres: [{ id: 101, name: '문학', count: 6, ratio: 85.7 }],

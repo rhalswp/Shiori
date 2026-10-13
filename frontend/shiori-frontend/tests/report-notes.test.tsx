@@ -1,0 +1,117 @@
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, expect, it, vi } from 'vitest';
+import type { BookReportResponse, UserReportResponse } from '@/api/contracts';
+import { LanguageProvider, useLanguage } from '@/i18n/LanguageProvider';
+vi.mock('@/components/shiori/ReportChart', () => ({
+  ReportChart: ({ title }: { title: string }) => <div>{title}</div>,
+}));
+import { BookReportView, UserReportView } from '@/pages/api/ApiReports';
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
+
+const personal: UserReportResponse = {
+  reviewSample: 20,
+  pages: ['AI_SUMMARY', 'READING_PATTERN', 'EMOTION_VOLUME', 'FAVORITE_GENRES', 'RECENT_KEYWORDS'],
+  readingPattern: {
+    monthly: [
+      { month: '2026-09', count: 14 },
+      { month: '2026-10', count: 17 },
+    ],
+  },
+  emotionVolume: [{ id: 2, name: '공감', count: 9 }],
+  favoriteGenres: [{ id: 9, name: '문학', count: 12, ratio: 60 }],
+  recentKeywords: [{ id: 4, name: '성장', count: 3 }],
+  recentKeywordFrom: '2026-07-13',
+  aiComment: '사람의 마음을 따라가는 독서\n서버가 작성한 두 번째 문단',
+  generatedAt: '2026-10-13T01:00:00Z',
+  expiresAt: '2026-10-14T01:00:00Z',
+};
+function LocaleButton() {
+  const { setLanguage } = useLanguage();
+  return <button onClick={() => setLanguage('ja')}>JP</button>;
+}
+
+it('separates AI summary and statistical explanations, follows pages and keeps selection in Japanese', async () => {
+  const user = userEvent.setup();
+  render(
+    <LanguageProvider>
+      <LocaleButton />
+      <UserReportView report={personal} />
+    </LanguageProvider>,
+  );
+  expect(
+    within(screen.getByRole('region', { name: 'AI 요약' })).getByText(/사람의 마음/),
+  ).toBeTruthy();
+  expect(screen.getByRole('tabpanel').textContent).toContain('31권');
+  expect(screen.getByText(/공개 리뷰 20개/)).toBeTruthy();
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+    '독서 흐름',
+    '감정',
+    '장르',
+    '키워드',
+  ]);
+  await user.click(screen.getByRole('tab', { name: '키워드' }));
+  expect(screen.getByRole('tabpanel').textContent).toContain('#성장');
+  expect(screen.getByRole('tabpanel').textContent).toContain('2026-07-13');
+  await user.keyboard('{Home}');
+  expect(screen.getByRole('tab', { name: '독서 흐름' }).getAttribute('aria-selected')).toBe('true');
+  await user.click(screen.getByRole('button', { name: '다음 해설' }));
+  await user.click(screen.getByRole('button', { name: 'JP' }));
+  expect(screen.getByRole('tab', { name: '感情' }).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByRole('tabpanel').textContent).toContain('共感');
+  expect(screen.getByText(/서버가 작성한 두 번째 문단/)).toBeTruthy();
+});
+
+it('uses book API insights and metadata only for enabled pages and shows summary pending without fabricating text', async () => {
+  const user = userEvent.setup();
+  const report: BookReportResponse = {
+    bookId: 1,
+    bookTitle: '책',
+    bookAuthor: '작가',
+    pages: ['READER_REACTION', 'EMOTION_ANALYSIS'],
+    aiSummary: null,
+    readerAnalysis: null,
+    emotionAnalysis: {
+      reviewSample: 8,
+      includesAiScore: true,
+      emotions: [{ id: 3, name: '감동', score: 0.8 }],
+      topEmotions: [{ id: 3, name: '감동', score: 0.8 }],
+    },
+    readerReaction: {
+      averageRating: 8.25,
+      ratingCount: 4,
+      reviewCount: 8,
+      aiReviewCount: 1,
+      likeCount: 3,
+      wishCount: 6,
+      ratingDistribution: [{ score: 8, count: 4 }],
+      topHashtags: [{ id: 2, name: '관계', count: 2 }],
+    },
+    insights: {
+      READER_REACTION: '서버 반응 설명',
+      EMOTION_ANALYSIS: '서버 감정 설명',
+      READER_ANALYSIS: '비활성 독자 설명',
+    } as BookReportResponse['insights'],
+    generatedAt: personal.generatedAt,
+    expiresAt: personal.expiresAt,
+  };
+  const view = render(<BookReportView report={report} />);
+  expect(screen.getByText(/AI 요약이 준비되면/)).toBeTruthy();
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['반응', '감정']);
+  expect(screen.getByRole('tabpanel').textContent).toContain('8.25 / 10');
+  expect(screen.getByRole('tabpanel').textContent).toContain('#관계');
+  expect(screen.queryByText('비활성 독자 설명')).toBeNull();
+  await user.click(screen.getByRole('tab', { name: '감정' }));
+  expect(screen.getByText('서버 감정 설명')).toBeTruthy();
+  expect(screen.getByText(/생성/).querySelector('time')?.getAttribute('dateTime')).toBe(
+    personal.generatedAt,
+  );
+  view.rerender(
+    <BookReportView report={{ ...report, pages: ['DATA_COLLECTING'], aiSummary: '비활성 요약' }} />,
+  );
+  expect(screen.getByText('데이터 수집 중')).toBeTruthy();
+  expect(screen.queryByText('비활성 요약')).toBeNull();
+});
