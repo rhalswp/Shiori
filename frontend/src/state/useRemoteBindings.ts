@@ -286,12 +286,22 @@ export function useRemoteBindings(a: AppModel): AppModel {
     },
     saveSentence: async (content, bookId) => {
       await usersApi.addSentence({ content, bookId });
+
       if (a.profile.id) {
         const r = await usersApi.sentences(a.profile.id);
+
         a.setSentences(
-          r.sentences.map((s) => ({ id: s.id, content: s.content, bookId: s.book!.id })),
+            r.sentences.map((s) => ({
+              id: s.id,
+              content: s.content,
+              bookId: s.book!.id,
+            })),
         );
       }
+
+      window.dispatchEvent(
+          new Event('shiori:sentences-changed'),
+      );
     },
     updateProfile: async (profile) =>
       applyProfile(
