@@ -88,7 +88,7 @@ export default function App() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, [mobile]);
-  const path = route.split('?')[0],
+  const path = route.split(/[?#]/)[0],
     parts = path.split('/').filter(Boolean),
     id = Number(parts[1]);
   const search = () => {

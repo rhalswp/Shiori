@@ -673,6 +673,23 @@ export function ApiProfile({ userId }: { userId?: number }) {
     return { profile, reviews, sentences, goal };
   }, [id, page]);
   useEffect(() => {
+    const refreshSentences = () => {
+      void q.retry();
+    };
+
+    window.addEventListener(
+        'shiori:sentences-changed',
+        refreshSentences,
+    );
+
+    return () => {
+      window.removeEventListener(
+          'shiori:sentences-changed',
+          refreshSentences,
+      );
+    };
+  }, [q.retry]);
+  useEffect(() => {
     if (q.data) a.backend?.cacheReviews(q.data.reviews.content);
   }, [q.data]);
   if (!id && !a.auth) return <Auth mode="login" />;

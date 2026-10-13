@@ -7,7 +7,7 @@ import { ApiBookDetail,ApiHome,ApiLibrary,ApiProfile,ApiReviewDetail } from './A
 import { ApiStatus } from './ApiStatus';
 export default function ApiScreen() {
   const a = useApp(),
-    parts = a.route.split('?')[0].split('/').filter(Boolean),
+      parts = a.route.split(/[?#]/)[0].split('/').filter(Boolean),
     id = Number(parts[1]),
     term = decodeURIComponent(parts[1] ?? '');
   if (!a.backend!.ready)
