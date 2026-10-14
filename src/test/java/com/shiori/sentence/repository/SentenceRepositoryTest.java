@@ -1,6 +1,10 @@
 package com.shiori.sentence.repository;
 
 import com.shiori.sentence.entity.Sentence;
+import com.shiori.book.entity.Book;
+import com.shiori.user.entity.User;
+
+import jakarta.persistence.EntityManager;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +28,9 @@ class SentenceRepositoryTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private EntityManager entityManager;
 
     @BeforeEach
     void hideExistingSentencesWithinTestTransaction() {
@@ -282,6 +289,43 @@ class SentenceRepositoryTest {
                 "sentence-" + suffix + "@example.com",
                 "sentence" + suffix
         );
+    }
+
+    @Test
+    void savesSentence() {
+        Long userId = insertUser();
+        Long bookId = insertBook();
+
+        User user = entityManager.find(
+                User.class,
+                userId
+        );
+        Book book = entityManager.find(
+                Book.class,
+                bookId
+        );
+
+        Sentence sentence = Sentence.create(
+                user,
+                book,
+                "기억하고 싶은 문장"
+        );
+
+        Sentence saved =
+                repository.saveAndFlush(sentence);
+
+        entityManager.clear();
+
+        Sentence found = repository
+                .findById(saved.getId())
+                .orElseThrow();
+
+        assertThat(found.getContent())
+                .isEqualTo("기억하고 싶은 문장");
+        assertThat(found.getUser().getId())
+                .isEqualTo(userId);
+        assertThat(found.getBook().getId())
+                .isEqualTo(bookId);
     }
 
     private Long insertBook() {

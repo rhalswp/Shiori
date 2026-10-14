@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/api/http', async (importOriginal) => ({
@@ -130,6 +130,55 @@ const start = () =>
       <App />
     </LanguageProvider>,
   );
+it('keeps the develop goal-settings fix when the route contains a second hash', async () => {
+  authenticated = true;
+  window.history.replaceState(null, '', '/#/settings#goal');
+  const scroll = vi.fn();
+  Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+    configurable: true,
+    value: scroll,
+  });
+  start();
+  await screen.findByRole('heading', { name: '이번 달, 나의 작은 약속' });
+  expect(screen.queryByRole('heading', { name: '다시 만나 반가워요.' })).toBeNull();
+  expect(window.location.hash).toBe('#/settings#goal');
+  expect(scroll.mock.instances.some((element) => (element as HTMLElement).id === 'goal')).toBe(
+    true,
+  );
+});
+
+it('refreshes profile sentences after the develop sentence-change event', async () => {
+  window.history.replaceState(null, '', '/#/users/77');
+  const original = vi.mocked(fetch).getMockImplementation()!;
+  let content = '문장 변경 전';
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    const path = String(url).split('?')[0];
+    if (path.endsWith('/users/77'))
+      return envelope({
+        id: 77,
+        nickname: '서버독자',
+        bio: null,
+        profileImageUrl: null,
+        followerCount: 0,
+        followingCount: 0,
+        reviewCount: 0,
+        isMe: false,
+        isFollowing: false,
+      });
+    if (path.endsWith('/users/77/reviews'))
+      return envelope({ content: [], page: 0, size: 4, totalPages: 0, totalElements: 0 });
+    if (path.endsWith('/users/77/sentences'))
+      return envelope({ sentences: [{ id: 8, content, book: { id: 401, title: book.title } }] });
+    return original(url, init);
+  });
+  start();
+  await screen.findByText('문장 변경 전');
+  content = '문장 변경 후';
+  act(() => window.dispatchEvent(new Event('shiori:sentences-changed')));
+  await screen.findByText('문장 변경 후');
+  expect(screen.queryByText('문장 변경 전')).toBeNull();
+});
+
 describe('API-backed frontend', () => {
   it('renders curation book covers and carries each selected genre or emotion into review exploration', async () => {
     window.history.replaceState(null, '', '/#/');
