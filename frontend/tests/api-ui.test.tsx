@@ -436,7 +436,7 @@ describe('API-backed frontend', () => {
     await user.click(screen.getByRole('button', { name: '日本語' }));
     expect((body as HTMLTextAreaElement).value).toBe('서버 오류가 나도 작성한 글을 보존합니다.');
   });
-  it('preserves popular review order without number badges and keeps home section order', async () => {
+  it('shows four popular reviews in server order without number badges and keeps home section order', async () => {
     window.history.replaceState(null, '', '/#/');
     const original = vi.mocked(fetch).getMockImplementation()!;
     vi.mocked(fetch).mockImplementation(async (url, init) => {
@@ -445,24 +445,14 @@ describe('API-backed frontend', () => {
         return envelope({ recentlyRead: book, genre: null, emotion: null });
       if (path.endsWith('/main/popular-reviews'))
         return envelope({
-          reviews: [
-            {
-              id: 991,
-              title: '서버 1위',
-              rating: 8,
-              book,
-              author: { id: 7, nickname: '독자' },
-              likeCount: 0,
-            },
-            {
-              id: 992,
-              title: '서버 2위',
-              rating: 9,
-              book,
-              author: { id: 8, nickname: '독자' },
-              likeCount: 20,
-            },
-          ],
+          reviews: Array.from({ length: 5 }, (_, i) => ({
+            id: 991 + i,
+            title: `서버 ${i + 1}위`,
+            rating: 8,
+            book,
+            author: { id: 7 + i, nickname: '독자' },
+            likeCount: i * 20,
+          })),
         });
       if (path.endsWith('/main/best-books')) return envelope({ books: [] });
       if (path.endsWith('/main/recommended-books'))
@@ -477,7 +467,10 @@ describe('API-backed frontend', () => {
     expect(cards.map((card) => card.querySelector('h3')?.textContent)).toEqual([
       '서버 1위',
       '서버 2위',
+      '서버 3위',
+      '서버 4위',
     ]);
+    expect(screen.queryByRole('heading', { name: '서버 5위' })).toBeNull();
     expect(document.querySelectorAll('.home-review-row .review-rank')).toHaveLength(0);
     const headings = [...document.querySelectorAll('.home-section h2')].map(
       (node) => node.textContent,

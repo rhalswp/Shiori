@@ -1,7 +1,8 @@
 import { DemoBestBooks } from '@/components/shiori/DemoBestBooks';
 import { HomeHero } from '@/components/shiori/HomeHero';
 import { QuoteStrip } from '@/components/shiori/QuoteStrip';
-import { BookCard, ReviewCard, SectionHead } from '@/components/shiori';
+import { BookCard, SectionHead } from '@/components/shiori';
+import { ReviewPreviewCard } from '@/components/shiori/ReviewPreviewCard';
 import { CurationRow } from '@/components/shiori/CurationRow';
 import { translateContent, useLanguage } from '@/i18n/LanguageProvider';
 import { useApp, useCatalog } from '@/state/AppContext';
@@ -109,8 +110,13 @@ export function Home() {
           {translateContent(
             [...a.reviews]
               .sort((x, y) => y.likes - x.likes)
-              .slice(0, 3)
-              .map((r) => <ReviewCard compact review={r} key={r.id} />),
+              .slice(0, 4)
+              .map((r) => (
+                <ReviewPreviewCard
+                  key={r.id}
+                  review={{ ...r, book: BOOKS.find((b) => b.id === r.bookId) ?? null }}
+                />
+              )),
             t,
           )}
         </div>

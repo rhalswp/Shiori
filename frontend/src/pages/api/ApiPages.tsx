@@ -124,7 +124,7 @@ export function ApiHome() {
           onMore={() => a.nav('/reviews?sort=' + encodeURIComponent('인기순'))}
         />
         <div className="home-reviews home-review-row">
-          {d.popular.reviews.slice(0, 3).map((r) => (
+          {d.popular.reviews.slice(0, 4).map((r) => (
             <ReviewPreviewCard
               key={r.id}
               review={{
