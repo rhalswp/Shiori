@@ -131,3 +131,12 @@ Neon에 테스트 데이터를 등록·삭제하지 않았습니다.
 - Chromium1440px: body zoom0.9, 로그인1.05, 회원가입0.9. 로그인 문서 폭1440px로 가로 넘침 없음. 홈 추천/인기 리뷰255.83px, 장르/감정255.81px로 동일한 카드 폭(소수점 반올림 차이).
 - 사용자 리포트4개 Chart.js 카드의 top256.67px·height290.11px 동일, canvas4개 모두 렌더링. 별도 AI 요약/항목별 탭/도서 insights/상위 감정/키워드/메타 시각과 JP 선택 유지 확인.
 - 모바일390px: 일반/로그인/리포트 zoom1, 문서 폭390px,가로 넘침 없음. 브라우저 JS 오류0개. 브라우저 리포트는 직접 구성한 API DTO 대체 응답이며 실제 인증 사용자 요청·한국어 폰트 픽셀 일치는 확인 범위 밖.
+
+## 0.3.6 verification — 2026-10-15
+
+- 34 interaction tests pass, with TypeScript, production build and Oxlint checks.
+- Book-report tabs, previous/next, server page order, pending summary, duplicate/excluded pages and KR/JP selection pass.
+- Emotion/reaction chart cards occupy the report width (1107px at a 1440px viewport), with a 380px canvas before app zoom; mobile canvas height is 300px.
+- User summary and four compact charts remain intact. Manager goal-route and sentence-refresh fixes are preserved.
+- Browser API checks use contract-shaped test responses. No production account login or API writes are part of validation.
+- Existing bundle-size advisory remains; build succeeds. Frontend README and local dependencies/build output are excluded.

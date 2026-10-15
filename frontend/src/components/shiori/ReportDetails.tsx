@@ -2,9 +2,23 @@ import { useId, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLanguage } from '@/i18n/LanguageProvider';
 
-export type ReportExplanation = { key: string; label: string; title: string; content: ReactNode };
+export type ReportExplanation = {
+  key: string;
+  label: string;
+  title: string;
+  content: ReactNode;
+  hideTitle?: boolean;
+};
 
-export function ReportSummary({ text, sample = false }: { text: string | null; sample?: boolean }) {
+export function ReportSummary({
+  text,
+  sample = false,
+  pendingMessage,
+}: {
+  text: string | null;
+  sample?: boolean;
+  pendingMessage?: string;
+}) {
   const { t } = useLanguage();
   return (
     <section className="report-summary report-ai-summary" aria-label={t('AI 요약')}>
@@ -13,7 +27,12 @@ export function ReportSummary({ text, sample = false }: { text: string | null; s
       {text ? (
         <p className="report-summary-text">{text}</p>
       ) : (
-        <p>{t('AI 요약이 준비되면 이곳에 표시돼요. 통계는 아래에서 먼저 확인할 수 있어요.')}</p>
+        <p>
+          {t(
+            pendingMessage ??
+              'AI 요약이 준비되면 이곳에 표시돼요. 통계는 아래에서 먼저 확인할 수 있어요.',
+          )}
+        </p>
       )}
       <small>{t(sample ? '샘플 해석' : '통계 기반 AI 해석')}</small>
     </section>
@@ -26,12 +45,14 @@ export function ReportDetails({
   expiresAt,
   sampleCount,
   sample = false,
+  navigation = 'explanation',
 }: {
   pages: ReportExplanation[];
   generatedAt?: string;
   expiresAt?: string;
   sampleCount?: number;
   sample?: boolean;
+  navigation?: 'explanation' | 'report';
 }) {
   const { t, language } = useLanguage();
   const [selected, setSelected] = useState('');
@@ -55,10 +76,13 @@ export function ReportDetails({
         }).format(parsed);
   };
   return (
-    <section className="report-details" aria-label={t('리포트 해설')}>
+    <section
+      className="report-details"
+      aria-label={t(navigation === 'report' ? '도서 리포트' : '리포트 해설')}
+    >
       {active && (
         <>
-          <h3>{t('리포트 해설')}</h3>
+          <h3>{t(navigation === 'report' ? '도서 리포트' : '리포트 해설')}</h3>
           <div className="report-explanation-tabs" role="tablist" aria-label={t('리포트 항목')}>
             {pages.map((page, i) => (
               <button
@@ -97,7 +121,7 @@ export function ReportDetails({
             id={id + '-panel'}
             aria-labelledby={id + '-tab-' + index}
           >
-            <h4>{t(active.title)}</h4>
+            {!active.hideTitle && <h4>{t(active.title)}</h4>}
             {active.content}
           </div>
         </>
@@ -129,7 +153,7 @@ export function ReportDetails({
           <div className="report-explanation-controls">
             <button
               className="icon-button"
-              aria-label={t('이전 해설')}
+              aria-label={t(navigation === 'report' ? '이전 독서 리포트' : '이전 해설')}
               disabled={index === 0}
               onClick={() => setSelected(pages[index - 1].key)}
             >
@@ -140,7 +164,7 @@ export function ReportDetails({
             </span>
             <button
               className="icon-button"
-              aria-label={t('다음 해설')}
+              aria-label={t(navigation === 'report' ? '다음 독서 리포트' : '다음 해설')}
               disabled={index === pages.length - 1}
               onClick={() => setSelected(pages[index + 1].key)}
             >

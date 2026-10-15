@@ -1,5 +1,12 @@
 # 변경 내역
 
+## 0.3.6 — 2026-10-15
+
+- Paginate book-report summary, reader analysis, emotions and reactions in server page order.
+- Switch charts and explanations together through tabs, arrows and keyboard navigation.
+- Expand emotion/reaction charts to the report width; retain compact user-report charts.
+- Preserve AI summary, sample metadata, KR/JP selection, collecting and single-page states.
+
 ## 0.3.5 — 2026-10-14
 
 - 맨 아래 문장의 배치를0.3.3으로 복원하고 본문16px만 유지.0.3.4의 고정 세로줄·최소 높이 제거.

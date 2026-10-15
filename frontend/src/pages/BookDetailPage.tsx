@@ -1,5 +1,5 @@
 import { Cover, EmptyState, Pages, ReviewCard, SectionHead, TabBar } from '@/components/shiori';
-import { Report, DemoReportSummary, DemoReportDetails } from '@/components/shiori/ReadingReport';
+import { DemoBookReport } from '@/components/shiori/ReadingReport';
 import { translateContent, useLanguage } from '@/i18n/LanguageProvider';
 import { useApp, useCatalog } from '@/state/AppContext';
 import { ArrowLeft, Bookmark, BookOpen, Check, PenLine, Quote } from 'lucide-react';
@@ -97,17 +97,7 @@ export function BookDetail({ id }: { id: number }) {
             '\uC0D8\uD50C \uB3C5\uC790\uC758 \uB3C5\uC11C \uACBD\uD5A5\uC744 \uC0B4\uD3B4\uBCF4\uC138\uC694.',
           )}
         </p>
-        <DemoReportSummary />
-        <div
-          className="report-grid chartjs-report-grid report-row"
-          style={{ '--report-columns': 3 } as import('react').CSSProperties}
-        >
-          {translateContent(
-            [0, 1, 2].map((i) => <Report key={i} index={i} />),
-            t,
-          )}
-        </div>
-        <DemoReportDetails />
+        <DemoBookReport />
       </section>
       <div className="sticky-tabs">
         <TabBar

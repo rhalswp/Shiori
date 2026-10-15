@@ -6,7 +6,7 @@ import { ReportChart } from './ReportChart';
 export function Report({ index = 0, personal = false }: { index?: number; personal?: boolean }) {
   const titles = personal
     ? ['월별 독서 기록', '책에 남은 감정', '나의 장르 지도', '자주 남긴 해시태그']
-    : ['독자의 연령대', '독자의 성별', '책을 읽고 남은 감정'];
+    : ['독자의 연령대', '독자의 성별', '책을 읽고 남은 감정', '독자의 반응'];
   const labels = personal
     ? index === 0
       ? ['5월', '6월', '7월', '8월', '9월', '10월']
@@ -19,7 +19,9 @@ export function Report({ index = 0, personal = false }: { index?: number; person
       ? ['10대', '20대', '30대', '40대', '50대+']
       : index === 1
         ? ['여성', '남성', '미공개']
-        : MOODS;
+        : index === 2
+          ? MOODS
+          : Array.from({ length: 10 }, (_, i) => String(i + 1));
   const values =
     personal && index === 0
       ? [3, 5, 2, 6, 4, 6]
@@ -40,6 +42,7 @@ export function Report({ index = 0, personal = false }: { index?: number; person
             : 'bar'
       }
       sample
+      expanded={!personal && index >= 2}
       valueLabel={personal ? '읽은 책' : '독자 수'}
     />
   );
@@ -53,6 +56,70 @@ export function DemoReportSummary() {
       text={t(
         '샘플 기록을 통해 독서 흐름과 자주 만난 감정·장르를 살펴보세요. 실제 리포트에서는 서버가 생성한 AI 요약을 표시해요.',
       )}
+    />
+  );
+}
+export function DemoBookReport() {
+  const { t } = useLanguage();
+  const charts = (indexes: number[]) => (
+    <div
+      className={
+        'report-grid chartjs-report-grid report-row book-report-page-charts' +
+        (indexes.length === 1 ? ' book-report-wide-chart' : '')
+      }
+      style={{ '--report-columns': indexes.length === 1 ? 1 : 4 } as import('react').CSSProperties}
+    >
+      {indexes.map((index) => (
+        <Report key={index} index={index} />
+      ))}
+    </div>
+  );
+  return (
+    <ReportDetails
+      sample
+      navigation="report"
+      pages={[
+        {
+          key: 'AI_SUMMARY',
+          label: 'AI 요약',
+          title: 'AI 요약',
+          hideTitle: true,
+          content: <DemoReportSummary />,
+        },
+        {
+          key: 'READER_ANALYSIS',
+          label: '독자',
+          title: '누가 이 책을 읽었나요',
+          content: (
+            <>
+              {charts([0, 1])}
+              <p>{t('연령대와 성별은 공개된 독자 정보를 기준으로 해요.')}</p>
+            </>
+          ),
+        },
+        {
+          key: 'EMOTION_ANALYSIS',
+          label: '감정',
+          title: '책을 읽고 어떤 감정이 남았나요',
+          content: (
+            <>
+              {charts([2])}
+              <p>{t('독자가 공개 리뷰에 남긴 감정 선택을 반영해요.')}</p>
+            </>
+          ),
+        },
+        {
+          key: 'READER_REACTION',
+          label: '반응',
+          title: '독자들이 남긴 평가와 이야기',
+          content: (
+            <>
+              {charts([3])}
+              <p>{t('화면 구성을 확인하기 위한 샘플 리포트입니다.')}</p>
+            </>
+          ),
+        },
+      ]}
     />
   );
 }
