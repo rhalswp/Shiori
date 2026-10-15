@@ -21,6 +21,14 @@ The default development proxy uses the existing AWS API. Set `VITE_DATA_MODE=dem
 - Single-page reports disable navigation; collecting data and pending summaries retain their own states.
 - KR/JP switching preserves the selected report page.
 
+## Book-review checks
+
+- Display four cards per page on desktop using the same fixed-size component as home reviews.
+- Keep cover aspect ratios and equal card/cover frames; use two columns on smaller screens and one below 361px.
+- Replace cards when navigating; do not append reviews or use masonry.
+- Use server cursors with `size=4`, without inventing a total page count.
+- Verify previous, next, partial final pages, retry and KR/JP page selection.
+
 ## Integration
 
 PR #83 contains the existing frontend/report baseline and current develop fixes.

@@ -5395,13 +5395,63 @@ html[lang='ja'] .primary-nav button {
   font-size: 16px;
 }
 
-/* Book-report charts follow the selected report page. */
-.book-report-page-charts { margin: 0 0 24px; }
-.chartjs-report-grid.report-row.book-report-wide-chart { grid-template-columns: minmax(0, 1fr); }
+/* Book-detail reviews reuse the fixed-size home cards, four items per page. */
+.home-section.book-review-shelf {
+  margin-top: 0;
+}
+.home-section .home-review-row.book-review-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 31px;
+  align-items: stretch;
+  column-count: auto;
+}
+.book-review-shelf[aria-busy='true'] .book-review-grid {
+  min-height: var(--home-card-height);
+}
+.book-review-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 28px;
+  color: #788596;
+  font-size: 12px;
+}
+.book-review-pagination button {
+  border: 1px solid #e2dfd5;
+  border-radius: 50%;
+}
+.book-review-pagination button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.book-report-page-charts {
+  margin: 0 0 24px;
+}
+.chartjs-report-grid.report-row.book-report-wide-chart {
+  grid-template-columns: minmax(0, 1fr);
+}
 .report-chart-expanded .chartjs-canvas-wrap,
-.report-chart-expanded .report-no-data { height: 380px; }
-.report-chart-expanded .report-title h3 { font-size: 15px; }
+.report-chart-expanded .report-no-data {
+  height: 380px;
+}
+.report-chart-expanded .report-title h3 {
+  font-size: 15px;
+}
+@media (max-width: 800px) {
+  .home-section .home-review-row.book-review-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+}
 @media (max-width: 600px) {
   .report-chart-expanded .chartjs-canvas-wrap,
-  .report-chart-expanded .report-no-data { height: 300px; }
+  .report-chart-expanded .report-no-data {
+    height: 300px;
+  }
+}
+@media (max-width: 360px) {
+  .home-section .home-review-row.book-review-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
