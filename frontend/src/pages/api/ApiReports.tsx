@@ -2,6 +2,11 @@ import type { BookReportResponse, UserReportResponse } from '@/api/contracts';
 import { booksApi, usersApi } from '@/api/services';
 import { EmptyState } from '@/components/shiori';
 import type { CSSProperties, ReactNode } from 'react';
+import { ReportSummary } from '@/components/shiori/ReportDetails';
+import {
+  BookReportExplanations,
+  UserReportExplanations,
+} from '@/components/shiori/ReportExplanations';
 import { ReportChart } from '@/components/shiori/ReportChart';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { ApiStatus } from './ApiStatus';
@@ -12,7 +17,8 @@ export function BookReportView({ report }: { report: BookReportResponse }) {
   const readers = report.pages.includes('READER_ANALYSIS') ? report.readerAnalysis : null;
   const emotions = report.pages.includes('EMOTION_ANALYSIS') ? report.emotionAnalysis : null;
   const reaction = report.pages.includes('READER_REACTION') ? report.readerReaction : null;
-  if (!readers && !emotions && !reaction && !report.aiSummary)
+  const summary = report.pages.includes('AI_SUMMARY') ? report.aiSummary : null;
+  if (!readers && !emotions && !reaction && !summary)
     return (
       <EmptyState
         title={t('데이터 수집 중')}
@@ -57,18 +63,13 @@ export function BookReportView({ report }: { report: BookReportResponse }) {
     );
   return (
     <>
+      <ReportSummary text={summary} />
       {charts.length > 0 && (
         <div
           className="report-grid chartjs-report-grid report-row"
           style={{ '--report-columns': charts.length } as CSSProperties}
         >
           {charts}
-        </div>
-      )}
-      {report.pages.includes('AI_SUMMARY') && report.aiSummary && (
-        <div className="report-summary">
-          <h3>{t('AI 종합 해석')}</h3>
-          <p>{report.aiSummary}</p>
         </div>
       )}
       {reaction && (
@@ -89,16 +90,7 @@ export function BookReportView({ report }: { report: BookReportResponse }) {
           </div>
         </div>
       )}
-      {Object.entries(report.insights ?? {})
-        .filter(
-          ([key, value]) =>
-            value && report.pages.includes(key as BookReportResponse['pages'][number]),
-        )
-        .map(([key, value]) => (
-          <p className="report-insight-note" key={key}>
-            {value}
-          </p>
-        ))}
+      <BookReportExplanations report={report} />
     </>
   );
 }
@@ -113,6 +105,7 @@ export function UserReportView({ report }: { report: UserReportResponse }) {
     );
   return (
     <>
+      <ReportSummary text={report.pages.includes('AI_SUMMARY') ? report.aiComment : null} />
       <div
         className="report-grid chartjs-report-grid personal-chart-grid report-row"
         style={
@@ -160,7 +153,7 @@ export function UserReportView({ report }: { report: UserReportResponse }) {
           />
         )}
       </div>
-      {report.aiComment && <p className="report-summary">{report.aiComment}</p>}
+      <UserReportExplanations report={report} />
     </>
   );
 }

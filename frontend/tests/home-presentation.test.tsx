@@ -37,7 +37,7 @@ it('keeps the selected hero and its action when switching languages', async () =
   expect(actions[1]).toHaveBeenCalledOnce();
   expect(actions[0]).not.toHaveBeenCalled();
 });
-it('rotates sentence pairs and keeps each sentence linked to its own book', async () => {
+it('rotates one sentence at a time and keeps each sentence linked to its own book', async () => {
   const actions = Array.from({ length: 4 }, () => vi.fn());
   const items = actions.map((onOpen, i) => ({
     id: i,
@@ -51,16 +51,46 @@ it('rotates sentence pairs and keeps each sentence linked to its own book', asyn
     </LanguageProvider>,
   );
   const user = userEvent.setup();
+  expect(screen.queryByText('문장 2')).toBeNull();
   await user.click(screen.getByRole('button', { name: '다음 문장' }));
   expect(screen.queryByText('문장 1')).toBeNull();
-  await user.click(screen.getByRole('button', { name: /문장 3/ }));
-  expect(actions[2]).toHaveBeenCalledOnce();
+  expect(screen.queryByText('문장 3')).toBeNull();
+  await user.click(screen.getByRole('button', { name: /문장 2/ }));
+  expect(actions[1]).toHaveBeenCalledOnce();
   await user.click(screen.getByRole('button', { name: '이전 문장' }));
+  expect(screen.getByText('문장 1')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: '이전 문장' }));
+  expect(screen.getByText('문장 4')).toBeTruthy();
+  await user.click(screen.getByRole('button', { name: '다음 문장' }));
   expect(screen.getByText('문장 1')).toBeTruthy();
   view.rerender(
     <LanguageProvider>
       <QuoteStrip items={[]} />
     </LanguageProvider>,
   );
+  expect(screen.getByRole('button', { name: '다음 문장' }).hasAttribute('disabled')).toBe(true);
+});
+
+it('allows two sentences to cycle and disables navigation for a single sentence', async () => {
+  const items = [
+    { id: 1, content: '첫 문장', attribution: '첫 책' },
+    { id: 2, content: '둘째 문장', attribution: '둘째 책' },
+  ];
+  const view = render(
+    <LanguageProvider>
+      <QuoteStrip items={items} />
+    </LanguageProvider>,
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: '다음 문장' }));
+  expect(screen.getByText('둘째 문장')).toBeTruthy();
+  expect(screen.queryByText('첫 문장')).toBeNull();
+  view.rerender(
+    <LanguageProvider>
+      <QuoteStrip items={items.slice(0, 1)} />
+    </LanguageProvider>,
+  );
+  expect(screen.getByText('첫 문장')).toBeTruthy();
+  expect(screen.getByRole('button', { name: '이전 문장' }).hasAttribute('disabled')).toBe(true);
   expect(screen.getByRole('button', { name: '다음 문장' }).hasAttribute('disabled')).toBe(true);
 });

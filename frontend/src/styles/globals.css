@@ -4430,10 +4430,10 @@ html[lang='ja'] .primary-nav button {
   }
 }
 
-/* Desktop starts at the requested 80% visual size; browser zoom stays at 100%. */
+/* Desktop starts at the requested 90% visual size; browser zoom stays at 100%. */
 @media (min-width: 900px) {
   body {
-    zoom: 0.8;
+    zoom: 0.9;
   }
   .main-container,
   .header-inner,
@@ -4650,52 +4650,135 @@ html[lang='ja'] .primary-nav button {
   display: block;
 }
 
-/* Home uses ordinary rows, with covers at their natural width and ratio. */
+/* Home shelves reserve equal space before an image loads; exploration stays masonry. */
+.home-section {
+  --home-cover-height: 330px;
+  --home-card-height: 510px;
+}
 .home-section .popular-grid,
 .home-section .recommend-grid,
 .home-section .home-review-row,
 .home-section .curation-track {
   align-items: stretch;
 }
+.home-section .popular-grid .book-cover.has-cover,
+.home-section .popular-grid .book-cover.has-cover img {
+  height: auto;
+  aspect-ratio: auto;
+  object-fit: contain;
+}
+.home-section .recommend-grid > .book-card,
 .home-section .home-review-row > .review-card,
 .home-section .curation-track > .review-card {
-  height: 100%;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  height: var(--home-card-height);
+  margin-bottom: 0;
+  box-sizing: border-box;
 }
-.home-section .review-card-content {
-  flex: 1;
+.home-section .recommend-grid .book-cover,
+.home-section .recommend-grid .book-cover.has-cover,
+.home-section .curation-review-photo,
+.home-section .curation-review-photo .book-cover,
+.home-section .curation-review-photo .book-cover.has-cover {
+  width: 100%;
+  height: var(--home-cover-height);
+  aspect-ratio: auto;
+  flex-shrink: 0;
 }
 .home-section .curation-review-photo {
   display: block;
-  width: 100%;
   padding: 0;
-  height: auto;
-  background: transparent;
 }
 .home-section .curation-review-photo .book-cover {
-  width: 100%;
-  height: auto;
   border-radius: 0;
 }
-.home-section .curation-review-photo .book-cover.has-cover,
-.home-section .popular-grid .book-cover.has-cover,
-.home-section .recommend-grid .book-cover.has-cover {
-  height: auto;
-  aspect-ratio: auto;
+.home-section .recommend-grid .book-cover.has-cover,
+.home-section .curation-review-photo .book-cover.has-cover {
+  background: #fff;
 }
-.home-section .curation-review-photo .book-cover.has-cover img,
-.home-section .popular-grid .book-cover.has-cover img,
 .home-section .recommend-grid .book-cover.has-cover img,
-.home-section .home-review-row .review-photo img {
+.home-section .curation-review-photo .book-cover.has-cover img {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
   object-fit: contain;
+  object-position: center;
 }
-.home-section .home-review-row .review-photo {
+.home-section .curation-review-photo .review-image-placeholder {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.home-section .recommend-grid .book-card h3 {
+  margin-top: 12px;
+  min-height: 0;
+  flex-shrink: 0;
+  max-height: 3.4em;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.home-section .recommend-grid .book-card > p,
+.home-section .recommend-grid .category {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+.home-section .review-preview-card .review-card-content {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.home-section .review-preview-card .review-title {
   display: block;
-  height: auto;
+  width: 100%;
+  flex-shrink: 0;
+}
+.home-section .review-preview-card .review-title h3 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  height: 3.4em;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.home-section .review-preview-card .preview-book-title {
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+.home-section .review-preview-card .preview-book-title small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-section .review-preview-card .preview-review-meta {
+  margin-top: auto;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+.home-section .review-preview-card .author-line {
+  min-width: 0;
+  overflow: hidden;
+}
+.home-section .review-preview-card .author-line > span:not(.avatar) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.home-section .review-preview-card .preview-likes {
+  margin-top: 0;
   flex-shrink: 0;
 }
 /* All available charts share one desktop row, including reaction charts. */
@@ -4710,7 +4793,7 @@ html[lang='ja'] .primary-nav button {
   max-width: 920px;
   gap: 30px;
 }
-/* Keep the account menu in the trigger's CSS coordinate space at 80% zoom. */
+/* Keep the account menu in the trigger's CSS coordinate space at desktop zoom. */
 .profile-menu-anchor {
   position: relative;
   display: flex;
@@ -4849,9 +4932,10 @@ html[lang='ja'] .primary-nav button {
   display: grid;
   grid-template-columns: 160px minmax(0, 1fr);
   gap: 28px;
-  align-items: start;
+  align-items: stretch;
 }
 .best-books-sidebar {
+  min-width: 0;
   border: 1px solid #e5e2d8;
   background: #f4f2ea;
   border-radius: 12px;
@@ -4861,6 +4945,9 @@ html[lang='ja'] .primary-nav button {
   margin-top: 24px;
   padding-top: 22px;
   border-top: 1px solid #dedbd0;
+}
+.best-choice-group {
+  min-width: 0;
 }
 .best-choice-group h3 {
   font-size: 14px;
@@ -4876,6 +4963,10 @@ html[lang='ja'] .primary-nav button {
   padding: 8px 10px;
   border-radius: 6px;
   border-left: 3px solid transparent;
+  box-sizing: border-box;
+  line-height: 1.7;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .best-choice-group button:hover {
   color: #1e3557;
@@ -4898,6 +4989,8 @@ html[lang='ja'] .primary-nav button {
   margin-bottom: 20px;
 }
 .best-books-caption h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 16px;
 }
 .best-books-caption > span {
@@ -4927,14 +5020,15 @@ html[lang='ja'] .primary-nav button {
   border-radius: 3px;
 }
 .best-book-cover .book-cover.has-cover {
-  background: #f4f2ea;
+  background: transparent;
+  box-shadow: none;
 }
 .best-book-cover .book-cover img {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: contain;
-  object-position: center;
+  object-position: center top;
 }
 .best-book-rank {
   margin-top: 14px;
@@ -5009,19 +5103,6 @@ html[lang='ja'] .primary-nav button {
   color: #8896a5;
   font-size: 12px;
 }
-.best-books-rules {
-  margin-top: 24px;
-  font-size: 11px;
-  line-height: 1.9;
-  color: #8895a3;
-}
-.best-books-rules summary {
-  cursor: pointer;
-  color: #6f8092;
-}
-.best-books-rules p {
-  margin-top: 6px;
-}
 @media (max-width: 1100px) {
   .best-books-layout {
     grid-template-columns: 140px minmax(0, 1fr);
@@ -5072,4 +5153,244 @@ html[lang='ja'] .primary-nav button {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Login gets its own desktop scale; mobile keeps its readable native size. */
+@media (min-width: 900px) {
+  body:has(.auth-layout[data-auth-mode='login']) {
+    zoom: 1.05;
+  }
+}
+/* Featured reviews and both curation rows match the four-column book shelf. */
+@media (min-width: 801px) {
+  .home-reviews.home-review-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 31px;
+  }
+  .home-section .curation-carousel {
+    display: block;
+    position: relative;
+  }
+  .home-section .curation-track {
+    grid-auto-columns: calc((100% - 93px) / 4);
+    gap: 31px;
+  }
+  .home-section .curation-arrow {
+    position: absolute;
+    top: 100px;
+    width: 28px;
+    margin-top: 0;
+  }
+  .home-section .curation-arrow:first-child {
+    left: -40px;
+  }
+  .home-section .curation-arrow:last-child {
+    right: -40px;
+  }
+}
+.report-ai-summary {
+  margin: 0 0 24px;
+  color: #1e3557;
+}
+.report-ai-summary .eyebrow {
+  font-size: 9px;
+  margin-bottom: 8px;
+}
+.report-summary-text {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.report-ai-summary small {
+  display: block;
+  margin-top: 14px;
+  color: #8b95a1;
+  font-size: 10px;
+}
+.report-details {
+  padding: 26px 0;
+  margin-top: 24px;
+  border-top: 1px solid #e5e2d8;
+}
+.report-details > h3 {
+  font-size: 17px;
+  margin-bottom: 18px;
+}
+.report-explanation-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+.report-explanation-tabs button {
+  padding: 9px 16px;
+  border: 1px solid #dedfd3;
+  border-radius: 999px;
+  font-size: 12px;
+}
+.report-explanation-tabs button[aria-selected='true'] {
+  background: #697d49;
+  color: #fffdf8;
+  border-color: #697d49;
+}
+.report-explanation-panel {
+  min-height: 140px;
+  font-size: 13px;
+  line-height: 1.9;
+  color: #53657a;
+  overflow-wrap: anywhere;
+}
+.report-explanation-panel h4 {
+  font-size: 17px;
+  color: #1e3557;
+  margin-bottom: 14px;
+}
+.report-explanation-panel p + p {
+  margin-top: 12px;
+}
+.report-explanation-panel ul {
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  padding: 0;
+  gap: 8px;
+  margin-top: 16px;
+}
+.report-explanation-panel li {
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: #f4f2ea;
+  font-size: 12px;
+}
+.report-details-footer {
+  border-top: 1px solid #e5e2d8;
+  margin-top: 28px;
+  padding-top: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.report-source-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 10px;
+  line-height: 1.8;
+  color: #8b95a1;
+}
+.report-explanation-controls {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  color: #8b95a1;
+}
+.report-explanation-controls button {
+  border: 1px solid #dedfd3;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+}
+.report-explanation-controls button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+@media (max-width: 600px) {
+  .report-details-footer {
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .report-explanation-tabs button {
+    padding: 8px 12px;
+  }
+  .report-explanation-panel {
+    min-height: 0;
+  }
+}
+
+/* The same column widths apply to all three home shelves at each breakpoint. */
+@media (min-width: 801px) {
+  .home-section .recommend-grid {
+    gap: 31px;
+  }
+}
+@media (min-width: 601px) and (max-width: 800px) {
+  .home-section .recommend-grid,
+  .home-section .home-review-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .home-section .curation-carousel {
+    display: block;
+    position: relative;
+  }
+  .home-section .curation-track {
+    grid-auto-columns: calc((100% - 40px) / 3);
+    gap: 20px;
+  }
+  .home-section .curation-arrow {
+    position: absolute;
+    top: 100px;
+    margin: 0;
+    width: 22px;
+  }
+  .home-section .curation-arrow:first-child {
+    left: -24px;
+  }
+  .home-section .curation-arrow:last-child {
+    right: -24px;
+  }
+}
+@media (max-width: 600px) {
+  .home-section {
+    --home-cover-height: 220px;
+    --home-card-height: 400px;
+  }
+  .home-section .recommend-grid,
+  .home-section .home-review-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+  }
+  .home-section .curation-carousel {
+    display: block;
+  }
+  .home-section .curation-arrow {
+    display: none;
+  }
+  .home-section .curation-track {
+    grid-auto-columns: calc((100% - 20px) / 2);
+    gap: 20px;
+  }
+  .home-section .review-preview-card .review-card-content {
+    padding: 12px 10px;
+  }
+  .home-section .review-preview-card .review-title h3 {
+    font-size: 13px;
+  }
+  .home-section .review-preview-card .preview-review-meta {
+    gap: 4px;
+  }
+  .home-section .review-preview-card .author-line {
+    gap: 4px;
+  }
+  .home-section .review-preview-card .avatar {
+    width: 24px;
+    height: 24px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 360px) {
+  .home-section .recommend-grid,
+  .home-section .home-review-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-section .curation-track {
+    grid-auto-columns: 100%;
+  }
+}
+
+/* Keep the original sentence design; only increase the body text. */
+.quote-card p {
+  font-size: 16px;
 }

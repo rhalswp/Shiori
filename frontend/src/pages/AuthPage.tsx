@@ -1,14 +1,14 @@
 import { selectedIds } from '@/api/adapters';
 import { errorMessage } from '@/api/http';
-import { validBirthYear,validPassword } from '@/api/policies';
+import { validBirthYear, validPassword } from '@/api/policies';
 import { authApi } from '@/api/services';
-import { BookCard,ChipGroup,Choice } from '@/components/shiori';
-import { InputOTP,InputOTPGroup,InputOTPSlot } from '@/components/ui/input-otp';
+import { BookCard, ChipGroup, Choice } from '@/components/shiori';
+import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { Progress } from '@/components/ui/progress';
-import { translateContent,useLanguage } from '@/i18n/LanguageProvider';
-import { useApp,useCatalog } from '@/state/AppContext';
-import { ArrowLeft,ArrowRight } from 'lucide-react';
-import { useEffect,useState } from 'react';
+import { translateContent, useLanguage } from '@/i18n/LanguageProvider';
+import { useApp, useCatalog } from '@/state/AppContext';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 export function Auth({ mode }: { mode: 'login' | 'signup' }) {
   const { BOOKS, GENRES, MOODS } = useCatalog();
@@ -193,7 +193,7 @@ export function Auth({ mode }: { mode: 'login' | 'signup' }) {
     setStep(step + 1);
   }
   return (
-    <div className="auth-layout">
+    <div className="auth-layout" data-auth-mode={mode}>
       <section className="auth-story">
         <p className="eyebrow">A PLACE FOR YOUR STORIES</p>
         <h1>

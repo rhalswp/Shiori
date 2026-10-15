@@ -90,3 +90,11 @@ DB 설정이 이미 배포 서버에 있다면 새로 만들거나 재설정하�
 - 홈 인기 도서는 첫 번째 메타 ID를 고정하는 대신 실제 hero의 장르 ID를 사용.
 
 Vite 개발 프록시를 실제로 실행해 장르·감정·도서 응답200과 비로그인 재발급401도 확인했습니다.
+
+## v0.3.2 리포트 표시
+
+도서 `aiSummary`와 사용자 `aiComment`는 별도 AI 요약 섹션에 표시합니다. null이면 생성 대기 안내를 표시하며 차트는 계속 볼 수 있습니다. book `pages`가 DATA_COLLECTING이면 데이터 수집 안내를 유지합니다. 사용자204는 기존 데이터 부족 안내를 사용합니다.
+
+도서는 `insights`의 해당 활성 페이지 설명과 `sampleSize`, `primaryGroups`, `reviewSample`, `includesAiScore`, `topEmotions`, `topHashtags`를 해설에 연결합니다. 사용자는 존재하지 않는 `insights` 필드를 추가하지 않고 실제 monthly/count·공개 리뷰 표본·장르별 count·감정 선택 count·최근 키워드의 집계 기준을 설명합니다. 서버 AI 문구와 프론트 통계 설명은 구분됩니다.
+
+해설 탭은 실제 `pages`의 순서와 활성 항목만 사용하며 페이지 이동 때 재조회/추가 AI 호출을 하지 않습니다. `generatedAt`, `expiresAt`, `recentKeywordFrom`을 사용하고 없는 시각을 임의 생성하지 않습니다. 서버가 AI를 보충한 응답은 기존 재조회에 반영되며 별도의 자동 AI 폴링은 추가하지 않았습니다.

@@ -7,10 +7,7 @@ export function QuoteStrip({ items }: { items: QuoteItem[] }) {
   const { t } = useLanguage();
   const [index, setIndex] = useState(0);
   const start = items.length ? index % items.length : 0;
-  const visible = Array.from(
-    { length: Math.min(2, items.length) },
-    (_, i) => items[(start + i) % items.length],
-  );
+  const visible = items.length ? [items[start]] : [];
   return (
     <section className="quote-strip">
       <div>
@@ -21,16 +18,16 @@ export function QuoteStrip({ items }: { items: QuoteItem[] }) {
           <button
             className="icon-button"
             aria-label={t('이전 문장')}
-            disabled={items.length <= 2}
-            onClick={() => setIndex((start + items.length - 2) % items.length)}
+            disabled={items.length <= 1}
+            onClick={() => setIndex((start + items.length - 1) % items.length)}
           >
             <ChevronLeft />
           </button>
           <button
             className="icon-button"
             aria-label={t('다음 문장')}
-            disabled={items.length <= 2}
-            onClick={() => setIndex((start + 2) % items.length)}
+            disabled={items.length <= 1}
+            onClick={() => setIndex((start + 1) % items.length)}
           >
             <ChevronRight />
           </button>

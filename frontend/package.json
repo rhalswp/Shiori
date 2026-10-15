@@ -1,7 +1,7 @@
 {
   "name": "shiori-frontend",
   "private": true,
-  "version": "0.3.1",
+  "version": "0.3.5",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"
@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint src",
-    "format": "prettier --write src tests README.md docs/API_INTEGRATION.md docs/NEON_STATUS.md docs/VERIFICATION.md CHANGELOG.md vite.config.ts vitest.config.ts backend.config.ts",
+    "format": "prettier --write src tests docs/API_INTEGRATION.md docs/NEON_STATUS.md docs/VERIFICATION.md CHANGELOG.md vite.config.ts vitest.config.ts backend.config.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -26,7 +26,6 @@
     "radix-ui": "^1.6.7",
     "react": "19.2.6",
     "react-dom": "19.2.6",
-    "recharts": "^3.8.0",
     "tailwind-merge": "3.6.0"
   },
   "devDependencies": {

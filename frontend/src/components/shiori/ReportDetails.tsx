@@ -1,0 +1,154 @@
+import { useId, useState, type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useLanguage } from '@/i18n/LanguageProvider';
+
+export type ReportExplanation = { key: string; label: string; title: string; content: ReactNode };
+
+export function ReportSummary({ text, sample = false }: { text: string | null; sample?: boolean }) {
+  const { t } = useLanguage();
+  return (
+    <section className="report-summary report-ai-summary" aria-label={t('AI 요약')}>
+      <p className="eyebrow">READING SUMMARY</p>
+      <h3>{t('AI 요약')}</h3>
+      {text ? (
+        <p className="report-summary-text">{text}</p>
+      ) : (
+        <p>{t('AI 요약이 준비되면 이곳에 표시돼요. 통계는 아래에서 먼저 확인할 수 있어요.')}</p>
+      )}
+      <small>{t(sample ? '샘플 해석' : '통계 기반 AI 해석')}</small>
+    </section>
+  );
+}
+
+export function ReportDetails({
+  pages,
+  generatedAt,
+  expiresAt,
+  sampleCount,
+  sample = false,
+}: {
+  pages: ReportExplanation[];
+  generatedAt?: string;
+  expiresAt?: string;
+  sampleCount?: number;
+  sample?: boolean;
+}) {
+  const { t, language } = useLanguage();
+  const [selected, setSelected] = useState('');
+  const id = useId();
+  const index = Math.max(
+    0,
+    pages.findIndex((page) => page.key === selected),
+  );
+  const active = pages[index];
+  const date = (value: string) => {
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime())
+      ? value
+      : new Intl.DateTimeFormat(language === 'ja' ? 'ja-JP' : 'ko-KR', {
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          timeZone: 'Asia/Seoul',
+        }).format(parsed);
+  };
+  return (
+    <section className="report-details" aria-label={t('리포트 해설')}>
+      {active && (
+        <>
+          <h3>{t('리포트 해설')}</h3>
+          <div className="report-explanation-tabs" role="tablist" aria-label={t('리포트 항목')}>
+            {pages.map((page, i) => (
+              <button
+                key={page.key}
+                id={id + '-tab-' + i}
+                role="tab"
+                aria-selected={i === index}
+                tabIndex={i === index ? 0 : -1}
+                onKeyDown={(event) => {
+                  const next =
+                    event.key === 'ArrowRight'
+                      ? (i + 1) % pages.length
+                      : event.key === 'ArrowLeft'
+                        ? (i + pages.length - 1) % pages.length
+                        : event.key === 'Home'
+                          ? 0
+                          : event.key === 'End'
+                            ? pages.length - 1
+                            : null;
+                  if (next !== null) {
+                    event.preventDefault();
+                    setSelected(pages[next].key);
+                    document.getElementById(id + '-tab-' + next)?.focus();
+                  }
+                }}
+                aria-controls={id + '-panel'}
+                onClick={() => setSelected(page.key)}
+              >
+                {t(page.label)}
+              </button>
+            ))}
+          </div>
+          <div
+            className="report-explanation-panel"
+            role="tabpanel"
+            id={id + '-panel'}
+            aria-labelledby={id + '-tab-' + index}
+          >
+            <h4>{t(active.title)}</h4>
+            {active.content}
+          </div>
+        </>
+      )}
+      <footer className="report-details-footer">
+        <div className="report-source-note">
+          <span>
+            {t(sample ? '샘플 통계' : '통계 기반 설명')}
+            {sampleCount !== undefined && (
+              <>
+                {' '}
+                · {t('공개 리뷰')} {sampleCount}
+                {t('개')}
+              </>
+            )}
+          </span>
+          {generatedAt && (
+            <span>
+              {t('생성')} <time dateTime={generatedAt}>{date(generatedAt)}</time>
+            </span>
+          )}
+          {expiresAt && (
+            <span>
+              {t('통계 유효 시각')} <time dateTime={expiresAt}>{date(expiresAt)}</time>
+            </span>
+          )}
+        </div>
+        {active && (
+          <div className="report-explanation-controls">
+            <button
+              className="icon-button"
+              aria-label={t('이전 해설')}
+              disabled={index === 0}
+              onClick={() => setSelected(pages[index - 1].key)}
+            >
+              <ChevronLeft size={17} />
+            </button>
+            <span>
+              {index + 1} / {pages.length}
+            </span>
+            <button
+              className="icon-button"
+              aria-label={t('다음 해설')}
+              disabled={index === pages.length - 1}
+              onClick={() => setSelected(pages[index + 1].key)}
+            >
+              <ChevronRight size={17} />
+            </button>
+          </div>
+        )}
+      </footer>
+    </section>
+  );
+}

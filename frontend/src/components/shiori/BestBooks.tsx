@@ -159,19 +159,6 @@ export function BestBooks({
           )}
         </div>
       </div>
-      <details className="best-books-rules">
-        <summary>{t('선정 기준')}</summary>
-        <p>
-          {t(
-            '장르는 리뷰 수, 평균 평점, 찜 수 순으로 비교해요. 감정은 선택한 감정 점수를 먼저 비교해요.',
-          )}
-        </p>
-        <p>
-          {t(
-            '감정 점수가 0.3 이상인 책만 포함하고, 마지막 동점은 도서 ID 순으로 정해요. 기간 제한 없이 최대 10권을 보여드려요.',
-          )}
-        </p>
-      </details>
     </section>
   );
 }
