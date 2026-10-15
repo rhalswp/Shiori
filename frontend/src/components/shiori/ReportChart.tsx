@@ -38,12 +38,14 @@ export function ReportChart({
   kind = 'bar',
   sample = false,
   valueLabel = '기록',
+  expanded = false,
 }: {
   title: string;
   data: ReportPoint[];
   kind?: 'bar' | 'line' | 'doughnut';
   sample?: boolean;
   valueLabel?: string;
+  expanded?: boolean;
 }) {
   const { t } = useLanguage();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -63,7 +65,7 @@ export function ReportChart({
             borderColor: kind === 'doughnut' ? '#fffdf8' : '#1e3557',
             borderWidth: kind === 'bar' ? 0 : 2,
             borderRadius: kind === 'bar' ? 4 : 0,
-            maxBarThickness: 32,
+            maxBarThickness: expanded ? 96 : 32,
             pointRadius: 4,
             tension: 0.15,
           },
@@ -96,13 +98,13 @@ export function ReportChart({
                 x: {
                   grid: { display: false },
                   border: { display: false },
-                  ticks: { color: '#7c8287', font: { size: 10 }, maxRotation: 0 },
+                  ticks: { color: '#7c8287', font: { size: expanded ? 12 : 10 }, maxRotation: 0 },
                 },
                 y: {
                   beginAtZero: true,
                   border: { display: false },
                   grid: { color: '#efeee9' },
-                  ticks: { color: '#7c8287', font: { size: 10 }, maxTicksLimit: 6 },
+                  ticks: { color: '#7c8287', font: { size: expanded ? 12 : 10 }, maxTicksLimit: 6 },
                 },
               },
             }),
@@ -110,9 +112,9 @@ export function ReportChart({
     };
     const chart = new Chart(canvas.current, config);
     return () => chart.destroy();
-  }, [data, kind, title, valueLabel, t]);
+  }, [data, kind, title, valueLabel, expanded, t]);
   return (
-    <div className="report-card chartjs-report-card">
+    <div className={'report-card chartjs-report-card' + (expanded ? ' report-chart-expanded' : '')}>
       <div className="report-title">
         <h3>{label}</h3>
         {sample && <span>{t('샘플 통계')}</span>}

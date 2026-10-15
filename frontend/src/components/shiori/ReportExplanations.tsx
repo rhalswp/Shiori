@@ -1,6 +1,22 @@
 import type { BookReportResponse, UserReportResponse } from '@/api/contracts';
+import type { CSSProperties, ReactNode } from 'react';
 import { useLanguage } from '@/i18n/LanguageProvider';
-import { ReportDetails, type ReportExplanation } from './ReportDetails';
+import { ReportDetails, ReportSummary, type ReportExplanation } from './ReportDetails';
+import { ReportChart } from './ReportChart';
+
+function BookCharts({ children, expanded = false }: { children: ReactNode; expanded?: boolean }) {
+  return (
+    <div
+      className={
+        'report-grid chartjs-report-grid report-row book-report-page-charts' +
+        (expanded ? ' book-report-wide-chart' : '')
+      }
+      style={{ '--report-columns': expanded ? 1 : 4 } as CSSProperties}
+    >
+      {children}
+    </div>
+  );
+}
 
 export function BookReportExplanations({ report }: { report: BookReportResponse }) {
   const { t } = useLanguage();
@@ -8,6 +24,19 @@ export function BookReportExplanations({ report }: { report: BookReportResponse 
     emotions = report.emotionAnalysis,
     reaction = report.readerReaction;
   const options: ReportExplanation[] = [];
+  if (report.pages.includes('AI_SUMMARY'))
+    options.push({
+      key: 'AI_SUMMARY',
+      label: 'AI 요약',
+      title: 'AI 요약',
+      hideTitle: true,
+      content: (
+        <ReportSummary
+          text={report.aiSummary}
+          pendingMessage="AI 요약이 준비되면 이곳에 표시돼요. 통계는 다른 리포트 항목에서 먼저 확인할 수 있어요."
+        />
+      ),
+    });
   if (readers)
     options.push({
       key: 'READER_ANALYSIS',
@@ -15,6 +44,19 @@ export function BookReportExplanations({ report }: { report: BookReportResponse 
       title: '누가 이 책을 읽었나요',
       content: (
         <>
+          <BookCharts>
+            <ReportChart
+              title="독자의 연령대"
+              data={readers.ageGroups.map((point) => ({ name: point.label, value: point.count }))}
+              valueLabel="독자 수"
+            />
+            <ReportChart
+              title="독자의 성별"
+              kind="doughnut"
+              data={readers.genders.map((point) => ({ name: point.label, value: point.count }))}
+              valueLabel="독자 수"
+            />
+          </BookCharts>
           {report.insights?.READER_ANALYSIS && <p>{report.insights?.READER_ANALYSIS}</p>}
           <p>
             {t('분석에 포함된 독자')}{' '}
@@ -44,6 +86,13 @@ export function BookReportExplanations({ report }: { report: BookReportResponse 
       title: '책을 읽고 어떤 감정이 남았나요',
       content: (
         <>
+          <BookCharts expanded>
+            <ReportChart
+              title="책을 읽고 남은 감정"
+              expanded
+              data={emotions.emotions.map((point) => ({ name: point.name, value: point.score }))}
+            />
+          </BookCharts>
           {report.insights?.EMOTION_ANALYSIS && <p>{report.insights?.EMOTION_ANALYSIS}</p>}
           <p>
             {t('감정 분석 리뷰')}{' '}
@@ -77,6 +126,32 @@ export function BookReportExplanations({ report }: { report: BookReportResponse 
       title: '독자들이 남긴 평가와 이야기',
       content: (
         <>
+          <BookCharts expanded>
+            <ReportChart
+              title="독자의 반응"
+              expanded
+              data={reaction.ratingDistribution.map((point) => ({
+                name: String(point.score),
+                value: point.count,
+              }))}
+            />
+          </BookCharts>
+          <div className="report-reaction">
+            <div className="book-detail-stats">
+              <div>
+                <b>{reaction.averageRating ?? '—'}</b>
+                <small>{t('평균 별점')}</small>
+              </div>
+              <div>
+                <b>{reaction.reviewCount}</b>
+                <small>{t('리뷰')}</small>
+              </div>
+              <div>
+                <b>{reaction.likeCount}</b>
+                <small>{t('좋아요')}</small>
+              </div>
+            </div>
+          </div>
           {report.insights?.READER_REACTION && <p>{report.insights?.READER_REACTION}</p>}
           <p>
             {t('평균 별점')}{' '}
@@ -100,9 +175,16 @@ export function BookReportExplanations({ report }: { report: BookReportResponse 
         </>
       ),
     });
-  const pages = report.pages.flatMap((key) => options.filter((page) => page.key === key));
+  const pages = [...new Set(report.pages)].flatMap((key) =>
+    options.filter((page) => page.key === key),
+  );
   return (
-    <ReportDetails pages={pages} generatedAt={report.generatedAt} expiresAt={report.expiresAt} />
+    <ReportDetails
+      pages={pages}
+      generatedAt={report.generatedAt}
+      expiresAt={report.expiresAt}
+      navigation="report"
+    />
   );
 }
 

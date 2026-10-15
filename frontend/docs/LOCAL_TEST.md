@@ -1,55 +1,29 @@
-# 0.3.5 실행
+# Frontend verification
 
-이 버전은 홈 카드와 문장 배치를 로컬에서 확인하기 위한 소스입니다. 승인된0.3.5 소스를 기존 프론트 브랜치에 업로드합니다.
-ZIP 최상위 폴더는 `frontend/`입니다. 기존 저장소에 덮어쓰지 말고 별도 폴더에 압축을 풀어 확인할 수 있습니다.
+Run commands from the repository's `frontend` directory, not the repository root.
 
-## Windows PowerShell
-
-1. 바탕화면에 `Shiori-test-035` 폴더를 만들고 그 안에 ZIP을 압축 해제합니다.
-2. 아래 명령을 실행합니다. Node.js 22.12 이상이 필요하며 사용 중인 24.16.0도 가능합니다.
-
-```powershell
-cd "C:\Users\dongi\Desktop\Shiori-test-035\frontend"
-Copy-Item .env.example .env.local
+```sh
 npm ci
+npm test
+npm run build
+npm run lint
 npm run dev -- --port 5174 --strictPort
 ```
 
-브라우저에서 `http://localhost:5174/`를 엽니다. Chrome 자체 확대는100%로 두세요.
-앱의 데스크톱 배율90%, 로그인105% 설정이 적용됩니다. 다른 실행 중인5173 페이지와 혼동하지 않도록5174를 사용합니다.
+Open http://localhost:5174/ with Chrome zoom at 100%. The existing app scale remains 90%, with 105% on login.
+The default development proxy uses the existing AWS API. Set `VITE_DATA_MODE=demo` for sample data.
 
-기본 설정은 AWS API를 호출합니다. 디자인을 API 없이 확인하려면 서버를 Ctrl+C로 종료한 뒤:
+## Report checks
 
-```powershell
-$env:VITE_DATA_MODE = "demo"
-npm run dev -- --port 5174 --strictPort
-```
+- User profile: separate AI summary, up to four compact charts in one desktop row, and statistical explanations.
+- Book detail: available pages follow the API `pages` order; tabs and previous/next switch charts and explanation together.
+- Emotion and reaction charts fill the report width. Reader age/gender charts stay side by side.
+- Single-page reports disable navigation; collecting data and pending summaries retain their own states.
+- KR/JP switching preserves the selected report page.
 
-샘플 모드는 샘플 도서와 리뷰를 표시합니다. 실제 서버 데이터로 돌아가려면 서버 종료 후
-`Remove-Item Env:VITE_DATA_MODE`를 실행하고 다시 시작합니다.
+## Integration
 
-## 수정한 부분
-
-- 다음 책장을 채울 이야기, 좋은 책 곁에는 좋은 리뷰, 장르/감정 큐레이션의 카드 높이와 표지 영역을 통일.
-- 데스크톱4열 폭과 간격 통일. 인기 리뷰를 최대4개 표시. API가4개 미만을 반환하면 임의의 리뷰를 추가하지 않음.
-- 카드510px/표지330px. 화면 폭600px 이하에서는 카드400px/표지220px. CSS 크기는 앱의 배율 적용 전 기준.
-- 고정된 표지 영역 안에 `object-fit: contain`으로 전체 표지를 표시. 원본 비율에 따라 남는 공간이 생길 수 있음.
-- 제목2줄 제한, 저자·작성자 이름 줄임 처리. 원래 제목과 내용은 데이터에서 유지하며 상세 페이지에서 확인 가능.
-- 문장은1개씩 순환. 기존 문장 한 칸의 폭·서체·행간을 유지하고 글씨만16px로 확대. 문장에 연결된 도서 이동 유지.
-- 문장 배치는0.3.3과 동일하게 복원.16px 외 서체·간격·세로줄 배치는0.3.3 유지.
-- 랭킹 표지 배경·프레임 그림자를 제거하고 위쪽 정렬. 기존2:3 공통 표지 영역과 contain으로 전체 표지 유지.
-- 카테고리 박스는 도서 목록 전체 높이를 따라가고 긴 항목 이름은 안쪽에서 줄바꿈.
-- 랭킹 아래 선정 기준 설명 삭제. 실제 순위 선정 로직은 유지.
-
-## 검증 범위
-
-- 직전0.3.4의 동작 테스트32개 통과 결과 유지.0.3.5는 CSS 배치 수정이며 타입·빌드·브라우저 검증 수행. 문장1개씩 순환·끝에서 첫 문장 이동·도서 연결·2개일 때 이동·0~1개일 때 버튼 비활성화 확인.
-- 타입 검사·프로덕션 빌드·Oxlint 확인.
-- Chromium 화면 폭1440/1024/800/600/390/320px에서 카드 높이·열 폭·표지 높이 확인. 랭킹에서 긴 카테고리의 가로·세로 넘침과 도서 정보가 사이드바 아래로 나오지 않는지 확인.
-- 긴 제목·저자·닉네임, 세로/가로/정사각형 표지, 표지 누락·오류·도서 없는 리뷰의 배치 확인.
-- 실제 API 홈 컴포넌트를 대체 응답으로 렌더링하여 카드 배치와 문장 도서 연결 확인. 실제 서버 쓰기·로그인은 테스트하지 않음.
-- 책 탐색의4열 Masonry 배치 유지 확인.
-- 이번 브라우저 검증은 한국어 Noto Serif KR·Noto Sans CJK KR 폰트를 적용해 확인. 운영 앱의 Google Fonts 설정은 기존 그대로 유지.
-- 인기 리뷰 실제 AWS 공개 API에서10개 반환 확인. 화면은 서버 순서를 유지해 첫4개 표시.
-
-기존 홈 히어로 개인 추천 문구, API 계약, 정렬 기준, 리포트, 관리자 충돌 해결 내용은 이번 요청 범위에서 변경하지 않았습니다.
+PR #83 contains the existing frontend/report baseline and current develop fixes.
+Merge #83 first, then create the report branch from updated develop. After the report PR is merged, create the review branch from updated develop. Each PR targets develop and is verified before merging.
+Keep main/develop protected, use English commit/PR text and preserve the existing API contract.
+Authentication and private report browser checks use test responses rather than production writes.

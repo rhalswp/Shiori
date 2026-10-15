@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import type { BookReportResponse, UserReportResponse } from '@/api/contracts';
 vi.mock('@/components/shiori/ReportChart', () => ({
   ReportChart: ({
@@ -23,7 +24,8 @@ vi.mock('@/components/shiori/ReportChart', () => ({
 }));
 import { BookReportView, UserReportView } from '@/pages/api/ApiReports';
 afterEach(cleanup);
-it('uses separate age, gender and emotion data and respects enabled report pages', () => {
+it('moves charts with book report pages and respects enabled server data', async () => {
+  const user = userEvent.setup();
   const report: BookReportResponse = {
     bookId: 1,
     bookTitle: 'Book',
@@ -53,7 +55,13 @@ it('uses separate age, gender and emotion data and respects enabled report pages
   expect(screen.getByText('여성: 3').closest('section')?.getAttribute('data-kind')).toBe(
     'doughnut',
   );
+  expect(screen.queryByText('위로: 2.5')).toBeNull();
+  expect(screen.getByRole('button', { name: '이전 독서 리포트' }).hasAttribute('disabled')).toBe(
+    true,
+  );
+  await user.click(screen.getByRole('button', { name: '다음 독서 리포트' }));
   expect(screen.getByText('위로: 2.5')).toBeTruthy();
+  expect(screen.queryByText('20대: 4')).toBeNull();
   view.rerender(<BookReportView report={{ ...report, pages: ['EMOTION_ANALYSIS'] }} />);
   expect(screen.queryByText('독자의 성별')).toBeNull();
   expect(screen.getByText('위로: 2.5')).toBeTruthy();
@@ -75,9 +83,15 @@ it('uses separate age, gender and emotion data and respects enabled report pages
       }}
     />,
   );
-  const emotion = screen.getByRole('heading', { name: '책을 읽고 남은 감정' }).parentElement;
-  const reaction = screen.getByRole('heading', { name: '독자의 반응' }).parentElement;
-  expect(emotion?.parentElement).toBe(reaction?.parentElement);
+  await user.click(screen.getByRole('button', { name: '다음 독서 리포트' }));
+  expect(screen.getByRole('heading', { name: '독자의 반응' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: '책을 읽고 남은 감정' })).toBeNull();
+  expect(screen.getByRole('button', { name: '다음 독서 리포트' }).hasAttribute('disabled')).toBe(
+    true,
+  );
+  await user.click(screen.getByRole('button', { name: '이전 독서 리포트' }));
+  expect(screen.getByRole('heading', { name: '책을 읽고 남은 감정' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: '독자의 반응' })).toBeNull();
   expect(screen.queryByText('독자의 연령대')).toBeNull();
 });
 it('uses the personal API counts rather than sample statistics and shows the empty-report state', () => {

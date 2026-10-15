@@ -5394,3 +5394,14 @@ html[lang='ja'] .primary-nav button {
 .quote-card p {
   font-size: 16px;
 }
+
+/* Book-report charts follow the selected report page. */
+.book-report-page-charts { margin: 0 0 24px; }
+.chartjs-report-grid.report-row.book-report-wide-chart { grid-template-columns: minmax(0, 1fr); }
+.report-chart-expanded .chartjs-canvas-wrap,
+.report-chart-expanded .report-no-data { height: 380px; }
+.report-chart-expanded .report-title h3 { font-size: 15px; }
+@media (max-width: 600px) {
+  .report-chart-expanded .chartjs-canvas-wrap,
+  .report-chart-expanded .report-no-data { height: 300px; }
+}

@@ -1,7 +1,7 @@
 import type { BookReportResponse, UserReportResponse } from '@/api/contracts';
 import { booksApi, usersApi } from '@/api/services';
 import { EmptyState } from '@/components/shiori';
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties } from 'react';
 import { ReportSummary } from '@/components/shiori/ReportDetails';
 import {
   BookReportExplanations,
@@ -17,82 +17,15 @@ export function BookReportView({ report }: { report: BookReportResponse }) {
   const readers = report.pages.includes('READER_ANALYSIS') ? report.readerAnalysis : null;
   const emotions = report.pages.includes('EMOTION_ANALYSIS') ? report.emotionAnalysis : null;
   const reaction = report.pages.includes('READER_REACTION') ? report.readerReaction : null;
-  const summary = report.pages.includes('AI_SUMMARY') ? report.aiSummary : null;
-  if (!readers && !emotions && !reaction && !summary)
+  const hasSummaryPage = report.pages.includes('AI_SUMMARY');
+  if (!readers && !emotions && !reaction && !hasSummaryPage)
     return (
       <EmptyState
         title={t('데이터 수집 중')}
         description={t('리뷰가 쌓이면 분석 결과를 볼 수 있어요.')}
       />
     );
-  const charts: ReactNode[] = [];
-  if (readers)
-    charts.push(
-      <ReportChart
-        key="age"
-        title="독자의 연령대"
-        data={readers.ageGroups.map((point) => ({ name: point.label, value: point.count }))}
-        valueLabel="독자 수"
-      />,
-      <ReportChart
-        key="gender"
-        title="독자의 성별"
-        kind="doughnut"
-        data={readers.genders.map((point) => ({ name: point.label, value: point.count }))}
-        valueLabel="독자 수"
-      />,
-    );
-  if (emotions)
-    charts.push(
-      <ReportChart
-        key="emotion"
-        title="책을 읽고 남은 감정"
-        data={emotions.emotions.map((point) => ({ name: point.name, value: point.score }))}
-      />,
-    );
-  if (reaction)
-    charts.push(
-      <ReportChart
-        key="reaction"
-        title="독자의 반응"
-        data={reaction.ratingDistribution.map((point) => ({
-          name: String(point.score),
-          value: point.count,
-        }))}
-      />,
-    );
-  return (
-    <>
-      <ReportSummary text={summary} />
-      {charts.length > 0 && (
-        <div
-          className="report-grid chartjs-report-grid report-row"
-          style={{ '--report-columns': charts.length } as CSSProperties}
-        >
-          {charts}
-        </div>
-      )}
-      {reaction && (
-        <div className="report-reaction">
-          <div className="book-detail-stats">
-            <div>
-              <b>{reaction.averageRating ?? '—'}</b>
-              <small>{t('평균 별점')}</small>
-            </div>
-            <div>
-              <b>{reaction.reviewCount}</b>
-              <small>{t('리뷰')}</small>
-            </div>
-            <div>
-              <b>{reaction.likeCount}</b>
-              <small>{t('좋아요')}</small>
-            </div>
-          </div>
-        </div>
-      )}
-      <BookReportExplanations report={report} />
-    </>
-  );
+  return <BookReportExplanations key={report.bookId} report={report} />;
 }
 export function UserReportView({ report }: { report: UserReportResponse }) {
   const { t } = useLanguage();
