@@ -1,4 +1,5 @@
-import { Cover, EmptyState, Pages, ReviewCard, SectionHead, TabBar } from '@/components/shiori';
+import { Cover, EmptyState, SectionHead, TabBar } from '@/components/shiori';
+import { BookReviewPage, BOOK_REVIEW_PAGE_SIZE } from '@/components/shiori/BookReviewPage';
 import { DemoBookReport } from '@/components/shiori/ReadingReport';
 import { translateContent, useLanguage } from '@/i18n/LanguageProvider';
 import { useApp, useCatalog } from '@/state/AppContext';
@@ -163,15 +164,24 @@ export function BookDetail({ id }: { id: number }) {
             {translateContent(
               rs.length ? (
                 <>
-                  <div className="detail-review-grid">
-                    {translateContent(
-                      rs
-                        .slice((page - 1) * 4, page * 4)
-                        .map((r) => <ReviewCard key={r.id} review={r} />),
-                      t,
-                    )}
-                  </div>
-                  <Pages page={page} total={Math.ceil(rs.length / 4)} onChange={setPage} />
+                  <BookReviewPage
+                    reviews={rs
+                      .slice((page - 1) * BOOK_REVIEW_PAGE_SIZE, page * BOOK_REVIEW_PAGE_SIZE)
+                      .map((r) => ({
+                        id: r.id,
+                        title: r.title,
+                        book: { ...book, thumbnailUrl: r.image || book.thumbnailUrl },
+                        author: r.author,
+                        userId: r.userId,
+                        rating: r.rating,
+                        likes: r.likes,
+                      }))}
+                    page={page}
+                    total={Math.ceil(rs.length / BOOK_REVIEW_PAGE_SIZE)}
+                    hasNext={page < Math.ceil(rs.length / BOOK_REVIEW_PAGE_SIZE)}
+                    onPrevious={() => setPage((value) => Math.max(1, value - 1))}
+                    onNext={() => setPage((value) => value + 1)}
+                  />
                 </>
               ) : (
                 <EmptyState

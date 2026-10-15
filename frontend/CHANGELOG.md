@@ -1,5 +1,12 @@
 # 변경 내역
 
+## 0.3.7 — 2026-10-15
+
+- Reuse fixed-size home preview cards in book-detail reviews, with uncropped cover images.
+- Request four reviews per cursor page and replace the visible cards on previous/next navigation.
+- Handle final pages, retry the same cursor after errors and preserve page selection across KR/JP.
+- Use a regular responsive grid without masonry or horizontal-scroll accumulation.
+
 ## 0.3.6 — 2026-10-15
 
 - Paginate book-report summary, reader analysis, emotions and reactions in server page order.

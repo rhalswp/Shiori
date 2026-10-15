@@ -130,6 +130,116 @@ const start = () =>
       <App />
     </LanguageProvider>,
   );
+
+function reviewFixture(id: number) {
+  return {
+    id,
+    title: `도서 리뷰 ${id}`,
+    thumbnailUrl: null,
+    summary: '리뷰 본문',
+    rating: 8,
+    book: { id: 401, title: book.title, author: book.author },
+    author: { id: 77, nickname: '독자', profileImageUrl: null },
+    emotions: [],
+    hashtags: [],
+    likeCount: 1,
+    commentCount: 0,
+    bookmarkCount: 0,
+    isLiked: false,
+    isBookmarked: false,
+    publishedAt: null,
+  };
+}
+
+it('shows four book reviews per cursor page, replaces cards and supports previous-page navigation', async () => {
+  const fallback = vi.mocked(fetch).getMockImplementation()!;
+  const requests: URL[] = [];
+  vi.mocked(fetch).mockImplementation(async (url, options) => {
+    const request = new URL(String(url), 'http://localhost');
+    if (request.pathname.endsWith('/reviews') && request.searchParams.has('bookId')) {
+      requests.push(request);
+      const next = request.searchParams.get('cursor') === 'next-four';
+      return envelope({
+        content: (next ? [5, 6] : [1, 2, 3, 4]).map(reviewFixture),
+        hasNext: !next,
+        nextCursor: next ? null : 'next-four',
+      });
+    }
+    return fallback(url, options);
+  });
+  window.history.replaceState(null, '', '/#/books/401');
+  start();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('tab', { name: '리뷰' }));
+  await screen.findByRole('heading', { name: '도서 리뷰 4' });
+  expect(document.querySelectorAll('.book-review-grid article')).toHaveLength(4);
+  expect(screen.getByRole('button', { name: '이전 리뷰 페이지' }).hasAttribute('disabled')).toBe(
+    true,
+  );
+  await user.click(screen.getByRole('button', { name: '다음 리뷰 페이지' }));
+  await screen.findByRole('heading', { name: '도서 리뷰 5' });
+  expect(screen.queryByRole('heading', { name: '도서 리뷰 1' })).toBeNull();
+  expect(document.querySelectorAll('.book-review-grid article')).toHaveLength(2);
+  expect(screen.getByRole('button', { name: '다음 리뷰 페이지' }).hasAttribute('disabled')).toBe(
+    true,
+  );
+  await user.click(screen.getByRole('button', { name: '이전 리뷰 페이지' }));
+  await screen.findByRole('heading', { name: '도서 리뷰 1' });
+  expect(document.querySelectorAll('.book-review-grid article')).toHaveLength(4);
+  expect(requests.map((r) => r.searchParams.get('cursor'))).toEqual([null, 'next-four', null]);
+  expect(
+    requests.every(
+      (r) => r.searchParams.get('size') === '4' && r.searchParams.get('bookId') === '401',
+    ),
+  ).toBe(true);
+  await user.click(screen.getByRole('button', { name: '日本語' }));
+  expect(screen.getByRole('navigation', { name: 'レビューページ' }).textContent).toContain(
+    'ページ 1',
+  );
+  await user.click(screen.getByRole('button', { name: '次のレビューページ' }));
+  await screen.findByRole('heading', { name: '도서 리뷰 5' });
+});
+
+it('retries a failed book-review page at the same cursor without duplicating the first page', async () => {
+  const fallback = vi.mocked(fetch).getMockImplementation()!;
+  let fail = true;
+  const requested: (string | null)[] = [];
+  vi.mocked(fetch).mockImplementation(async (url, options) => {
+    const request = new URL(String(url), 'http://localhost');
+    if (request.pathname.endsWith('/reviews') && request.searchParams.has('bookId')) {
+      const cursor = request.searchParams.get('cursor');
+      requested.push(cursor);
+      if (cursor && fail)
+        return new Response(
+          JSON.stringify({
+            success: false,
+            data: null,
+            error: { code: 'SERVER_ERROR', message: '일시적인 오류' },
+          }),
+          { status: 500 },
+        );
+      return envelope({
+        content: (cursor ? [5] : [1, 2, 3, 4]).map(reviewFixture),
+        hasNext: !cursor,
+        nextCursor: cursor ? null : 'next-four',
+      });
+    }
+    return fallback(url, options);
+  });
+  window.history.replaceState(null, '', '/#/books/401');
+  start();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('tab', { name: '리뷰' }));
+  await screen.findByRole('heading', { name: '도서 리뷰 4' });
+  await user.click(screen.getByRole('button', { name: '다음 리뷰 페이지' }));
+  await screen.findByText('데이터를 불러오지 못했어요');
+  expect(screen.queryByRole('heading', { name: '도서 리뷰 1' })).toBeNull();
+  fail = false;
+  await user.click(screen.getByRole('button', { name: '다시 불러오기' }));
+  await screen.findByRole('heading', { name: '도서 리뷰 5' });
+  expect(document.querySelectorAll('.book-review-grid article')).toHaveLength(1);
+  expect(requested).toEqual([null, 'next-four', 'next-four']);
+});
 it('keeps the develop goal-settings fix when the route contains a second hash', async () => {
   authenticated = true;
   window.history.replaceState(null, '', '/#/settings#goal');

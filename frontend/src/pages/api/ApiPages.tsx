@@ -1,4 +1,5 @@
 import { ApiBestBooks } from './ApiBestBooks';
+import { ApiBookReviews } from './ApiBookReviews';
 import { CatalogResultCard } from '@/components/shiori/CatalogResultCard';
 import { HomeHero, type HeroSlide } from '@/components/shiori/HomeHero';
 import { QuoteStrip } from '@/components/shiori/QuoteStrip';
@@ -159,52 +160,6 @@ export function ApiHome() {
     </>
   );
 }
-function BookReviews({ id }: { id: number }) {
-  const a = useApp(),
-    { t } = useLanguage(),
-    [list, setList] = useState<C.UserReviewSummaryResponse[]>([]),
-    [next, setNext] = useState<string | null>(null),
-    [hasNext, setHasNext] = useState(false),
-    [loading, setLoading] = useState(false),
-    [error, setError] = useState('');
-  async function load(cursor?: string | null) {
-    setLoading(true);
-    setError('');
-    try {
-      const r = await reviewsApi.explore({ bookId: id, cursor, size: 20 });
-      setList((v) => (cursor ? mergeCursorItems(v, r.content) : r.content));
-      setNext(r.nextCursor);
-      setHasNext(r.hasNext);
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setLoading(false);
-    }
-  }
-  useEffect(() => {
-    void load();
-  }, [id]);
-  useEffect(() => {
-    a.backend?.cacheReviews(list);
-  }, [list]);
-  return (
-    <>
-      <div className="profile-review-grid masonry-list">
-        {list.map((r) => (
-          <ReviewCard key={r.id} review={reviewView(r, a.profile.id)} />
-        ))}
-      </div>
-      {error && <p role="alert">{t(error)}</p>}
-      {(hasNext || error) && (
-        <button className="secondary" disabled={loading} onClick={() => load(next)}>
-          {t('더 많은 리뷰 보기')}
-        </button>
-      )}
-      {loading && <div role="status">{t('화면을 불러오는 중이에요.')}</div>}
-      {!list.length && !loading && !error && <EmptyState title={t('첫 리뷰를 남겨주세요')} />}
-    </>
-  );
-}
 export function ApiBookDetail({ id }: { id: number }) {
   const a = useApp(),
     { t } = useLanguage(),
@@ -307,7 +262,7 @@ export function ApiBookDetail({ id }: { id: number }) {
         </section>
       ) : tab === '리뷰' ? (
         <section className="detail-section">
-          <BookReviews id={id} />
+          <ApiBookReviews key={id} id={id} />
         </section>
       ) : (
         <section className="detail-section">
