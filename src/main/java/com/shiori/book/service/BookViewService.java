@@ -32,9 +32,14 @@ public class BookViewService {
     }
 
     @Transactional
-    public boolean record(Long bookId, Long userId) {
-        Objects.requireNonNull(userId, "userId");
-        String viewerKey = "user:" + userId;
+    public boolean record(
+            Long bookId,
+            String viewerKey
+    ) {
+        Objects.requireNonNull(
+                viewerKey,
+                "viewerKey"
+        );
 
         boolean acquired = dedupRepository.tryAcquire(
                 bookId,

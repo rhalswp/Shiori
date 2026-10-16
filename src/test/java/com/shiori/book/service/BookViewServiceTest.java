@@ -1,8 +1,8 @@
 package com.shiori.book.service;
 
-import com.shiori.global.exception.BusinessException;
 import com.shiori.book.repository.BookStatsRepository;
 import com.shiori.book.repository.BookViewDedupRepository;
+import com.shiori.global.exception.BusinessException;
 import com.shiori.search.entity.SearchDocumentType;
 import com.shiori.search.service.SearchIndexTaskEnqueueService;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,12 +52,13 @@ class BookViewServiceTest {
                 VIEWER_KEY
         )).thenReturn(true);
 
-        when(bookStatsRepository.incrementViewCount(BOOK_ID))
-                .thenReturn(1);
+        when(bookStatsRepository.incrementViewCount(
+                BOOK_ID
+        )).thenReturn(1);
 
         boolean recorded = bookViewService.record(
                 BOOK_ID,
-                20L
+                VIEWER_KEY
         );
 
         assertTrue(recorded);
@@ -70,7 +71,10 @@ class BookViewServiceTest {
                 BOOK_ID
         );
 
-        verify(dedupRepository, never()).release(
+        verify(
+                dedupRepository,
+                never()
+        ).release(
                 BOOK_ID,
                 VIEWER_KEY
         );
@@ -85,7 +89,7 @@ class BookViewServiceTest {
 
         boolean recorded = bookViewService.record(
                 BOOK_ID,
-                20L
+                VIEWER_KEY
         );
 
         assertFalse(recorded);
@@ -103,14 +107,15 @@ class BookViewServiceTest {
                 VIEWER_KEY
         )).thenReturn(true);
 
-        when(bookStatsRepository.incrementViewCount(BOOK_ID))
-                .thenReturn(0);
+        when(bookStatsRepository.incrementViewCount(
+                BOOK_ID
+        )).thenReturn(0);
 
         assertThrows(
                 BusinessException.class,
                 () -> bookViewService.record(
                         BOOK_ID,
-                        20L
+                        VIEWER_KEY
                 )
         );
 
@@ -129,11 +134,14 @@ class BookViewServiceTest {
                 VIEWER_KEY
         )).thenReturn(true);
 
-        when(bookStatsRepository.incrementViewCount(BOOK_ID))
-                .thenReturn(1);
+        when(bookStatsRepository.incrementViewCount(
+                BOOK_ID
+        )).thenReturn(1);
 
         org.mockito.Mockito.doThrow(
-                new IllegalStateException("색인 큐 저장 실패")
+                new IllegalStateException(
+                        "색인 큐 저장 실패"
+                )
         ).when(indexTaskService).enqueue(
                 SearchDocumentType.BOOK,
                 BOOK_ID
@@ -143,7 +151,7 @@ class BookViewServiceTest {
                 IllegalStateException.class,
                 () -> bookViewService.record(
                         BOOK_ID,
-                        20L
+                        VIEWER_KEY
                 )
         );
 

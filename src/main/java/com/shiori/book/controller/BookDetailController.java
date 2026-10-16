@@ -38,7 +38,8 @@ public class BookDetailController {
 
         if (viewerId != null) {
             bookViewService.record(
-                    bookId, viewerId
+                    bookId,
+                    "user:" + viewerId
             );
         }
 

@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class BookDetailControllerTest {
 
     private static final Long BOOK_ID = 10L;
+    private static final String VIEWER_KEY = "user:20";
 
     @Autowired
     private MockMvc mockMvc;
@@ -117,7 +118,8 @@ class BookDetailControllerTest {
                 );
 
         verify(bookViewService).record(
-                BOOK_ID, 20L
+                BOOK_ID,
+                VIEWER_KEY
         );
 
         verify(bookDetailService).getDetail(
