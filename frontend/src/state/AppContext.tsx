@@ -1,5 +1,5 @@
-import { BOOKS,GENRES,MOODS,type Book,type Comment,type Review } from '@/data';
-import { createContext,useContext,type Dispatch,type SetStateAction } from 'react';
+import { BOOKS, GENRES, MOODS, type Book, type Comment, type Review } from '@/data';
+import { createContext, useContext, type Dispatch, type SetStateAction } from 'react';
 export type Profile = {
   id?: number;
   email?: string;
@@ -36,6 +36,7 @@ export const BLANK: Draft = {
   thumbnail: 0,
 };
 export type AppModel = {
+  resetAccountState?: () => void;
   completeEditor?: (to: string) => void;
   setRemoteFlag?: (key: 'liked' | 'saved' | 'followed', id: number, selected: boolean) => void;
   setRemoteShelf?: (id: number, kind: 'READ' | 'WISH' | null) => void;

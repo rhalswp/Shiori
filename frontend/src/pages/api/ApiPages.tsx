@@ -31,7 +31,7 @@ import {
 import { ReviewPreviewCard } from '@/components/shiori/ReviewPreviewCard';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { useApp } from '@/state/AppContext';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Auth } from '../AuthPage';
 import { ApiCurationRow } from './ApiCurationRow';
 import { ApiFollowDialog } from './ApiFollowDialog';
@@ -41,18 +41,23 @@ const Reports = lazy(() => import('./ApiReports'));
 export function ApiHome() {
   const a = useApp(),
     { t } = useLanguage();
-  const q = useRemoteData(async () => {
-    const [hero, popular, recommended, sentences, personal] = await Promise.all([
-      mainApi.hero(),
-      mainApi.popularReviews(),
-      mainApi.recommended(),
-      mainApi.sentences(),
-      a.auth ? mainApi.personal() : Promise.resolve(null),
-    ]);
-    return { hero, popular, recommended, sentences, personal };
-  }, [a.auth]);
-  if (q.loading || q.error || !q.data) return <ApiStatus {...q} />;
-  const d = q.data,
+  // Each section keeps its own loading/error/retry state so a partial outage
+  // cannot hide unrelated home content.
+  const hero = useRemoteData(() => mainApi.hero(), [a.auth]);
+  const popular = useRemoteData(() => mainApi.popularReviews(), [a.auth]);
+  const recommended = useRemoteData(() => mainApi.recommended(), [a.auth]);
+  const sentences = useRemoteData(() => mainApi.sentences(), [a.auth]);
+  const personal = useRemoteData(
+    () => (a.auth ? mainApi.personal() : Promise.resolve(null)),
+    [a.auth, a.profile.id],
+  );
+  const d = {
+      hero: hero.data ?? { recentlyRead: null, emotion: null, genre: null },
+      popular: popular.data ?? { reviews: [] },
+      recommended: recommended.data ?? { books: [], generatedDate: '' },
+      sentences: sentences.data ?? { sentences: [] },
+      personal: personal.data,
+    },
     cards = [
       d.hero.recentlyRead,
       d.hero.emotion?.book,
@@ -65,21 +70,22 @@ export function ApiHome() {
     const raw = heroBooks[i] ?? d.recommended.books[i] ?? fallback;
     return raw ? { ...bookView(raw), genre: i === 2 ? (d.hero.genre?.themeName ?? '') : '' } : null;
   };
+  const [todayBook, emotionBook, genreBook, personalBook] = heroBooks.map((_, i) => slideBook(i));
   const slides: HeroSlide[] = [
     {
       label: '오늘의 책',
       title: '조용한 밤,\n책 한 권의 온기.',
       text: '서두르지 않아도 괜찮아요.\n오늘 당신의 마음에 남을 이야기를 만나보세요.',
       cta: '오늘의 책 만나기',
-      book: slideBook(0),
-      onAction: () => a.nav(slideBook(0) ? '/books/' + slideBook(0)!.id : '/books'),
+      book: todayBook,
+      onAction: () => a.nav(todayBook ? '/books/' + todayBook.id : '/books'),
     },
     {
       label: '마음으로 고르는 책',
       title: '지금의 마음을\n문장으로 만나세요.',
       text: '즐거움도, 그리움도, 작은 용기도.\n내 마음과 닮은 책을 함께 찾아요.',
       cta: '감정으로 탐색하기',
-      book: slideBook(1),
+      book: emotionBook,
       onAction: () =>
         a.nav(
           d.hero.emotion?.themeName
@@ -92,7 +98,7 @@ export function ApiHome() {
       title: '한 장을 넘기면,\n다른 세계가 열려요.',
       text: '익숙한 하루에 낯선 상상 한 조각.\n다음에 펼칠 이야기를 골라보세요.',
       cta: '새로운 책 찾아보기',
-      book: slideBook(2),
+      book: genreBook,
       onAction: () => a.nav('/books'),
     },
     {
@@ -102,21 +108,38 @@ export function ApiHome() {
         ? '좋아하는 장르와 마음에 남은 감정으로\n새로운 이야기를 찾아보세요.'
         : '누군가의 감상에서 새로운 시선을 발견하고\n당신만의 독서 기록을 남겨보세요.',
       cta: a.auth ? '내 취향 둘러보기' : '리뷰 탐색하기',
-      book: slideBook(3),
+      book: personalBook,
       onAction: () => a.nav(d.personal?.book ? '/books/' + d.personal.book.id : '/reviews'),
     },
   ];
   return (
     <>
-      <HomeHero slides={slides} />
+      {hero.loading || hero.error ? (
+        <section aria-label={t('홈 추천 배너')}>
+          <ApiStatus {...hero} />
+        </section>
+      ) : (
+        <HomeHero slides={slides} />
+      )}
+      {a.auth && (personal.loading || personal.error) && (
+        <section aria-label={t('회원 추천')}>
+          <ApiStatus {...personal} />
+        </section>
+      )}
       <section className="home-section">
         <SectionHead eyebrow="A LITTLE RECOMMENDATION" title={t('다음 책장을 채울 이야기')} />
-        <p className="section-note">{d.recommended.generatedDate}</p>
-        <div className="recommend-grid">
-          {d.recommended.books.map((b) => (
-            <BookCard key={b.id} book={bookView(b)} />
-          ))}
-        </div>
+        {recommended.loading || recommended.error ? (
+          <ApiStatus {...recommended} />
+        ) : (
+          <>
+            <p className="section-note">{d.recommended.generatedDate}</p>
+            <div className="recommend-grid">
+              {d.recommended.books.map((b) => (
+                <BookCard key={b.id} book={bookView(b)} />
+              ))}
+            </div>
+          </>
+        )}
       </section>
       <section className="home-section">
         <SectionHead
@@ -124,22 +147,26 @@ export function ApiHome() {
           title={t('좋은 책 곁에는, 좋은 리뷰')}
           onMore={() => a.nav('/reviews?sort=' + encodeURIComponent('인기순'))}
         />
-        <div className="home-reviews home-review-row">
-          {d.popular.reviews.slice(0, 4).map((r) => (
-            <ReviewPreviewCard
-              key={r.id}
-              review={{
-                id: r.id,
-                title: r.title,
-                book: r.book ? bookView({ ...r.book, thumbnailUrl: r.thumbnailUrl }) : null,
-                author: r.author.nickname,
-                userId: r.author.id,
-                rating: r.rating,
-                likes: r.likeCount,
-              }}
-            />
-          ))}
-        </div>
+        {popular.loading || popular.error ? (
+          <ApiStatus {...popular} />
+        ) : (
+          <div className="home-reviews home-review-row">
+            {d.popular.reviews.slice(0, 4).map((r) => (
+              <ReviewPreviewCard
+                key={r.id}
+                review={{
+                  id: r.id,
+                  title: r.title,
+                  book: r.book ? bookView({ ...r.book, thumbnailUrl: r.thumbnailUrl }) : null,
+                  author: r.author.nickname,
+                  userId: r.author.id,
+                  rating: r.rating,
+                  likes: r.likeCount,
+                }}
+              />
+            ))}
+          </div>
+        )}
       </section>
       <section className="home-section curation-section">
         <SectionHead eyebrow="YOUR NEXT CHAPTER" title={t('어떤 이야기를 읽고 싶나요?')} />
@@ -147,16 +174,25 @@ export function ApiHome() {
         <ApiCurationRow kind="EMOTION" knownBooks={[...d.recommended.books, ...cards]} />
       </section>
       <ApiBestBooks />
-      <QuoteStrip
-        items={d.sentences.sentences.map((sentence) => ({
-          id: sentence.id,
-          content: sentence.content,
-          attribution: [sentence.book ? `『${sentence.book.title}』` : '', sentence.author.nickname]
-            .filter(Boolean)
-            .join(' · '),
-          onOpen: sentence.book ? () => a.nav('/books/' + sentence.book!.id) : undefined,
-        }))}
-      />
+      {sentences.loading || sentences.error ? (
+        <section className="home-section" aria-label={t('책 속 문장')}>
+          <ApiStatus {...sentences} />
+        </section>
+      ) : (
+        <QuoteStrip
+          items={d.sentences.sentences.map((sentence) => ({
+            id: sentence.id,
+            content: sentence.content,
+            attribution: [
+              sentence.book ? `『${sentence.book.title}』` : '',
+              sentence.author.nickname,
+            ]
+              .filter(Boolean)
+              .join(' · '),
+            onOpen: sentence.book ? () => a.nav('/books/' + sentence.book!.id) : undefined,
+          }))}
+        />
+      )}
     </>
   );
 }
@@ -299,6 +335,7 @@ export function ApiReviewDetail({ id }: { id: number }) {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [image, setImage] = useState(0);
+  const commentLock = useRef(false);
   const q = useRemoteData(
     () => Promise.all([reviewsApi.detail(id), reviewsApi.comments(id)]),
     [id, revision],
@@ -311,11 +348,38 @@ export function ApiReviewDetail({ id }: { id: number }) {
       a.setRemoteFlag?.('saved', id, r.isBookmarked);
     }
   }, [q.data]);
+  const commentValue = new URLSearchParams(a.route.split('?')[1] ?? '').get('commentId');
+  const targetComment =
+    commentValue &&
+    /^\d+$/.test(commentValue) &&
+    Number.isSafeInteger(Number(commentValue)) &&
+    Number(commentValue) > 0
+      ? Number(commentValue)
+      : null;
+  const focusedComment = useRef('');
+  useEffect(() => {
+    if (!targetComment || q.loading || !q.data) return;
+    const key = id + ':' + targetComment;
+    if (focusedComment.current === key) return;
+    focusedComment.current = key;
+    const node = document.getElementById('review-' + id + '-comment-' + targetComment);
+    if (!node) {
+      a.notify(t('대상 댓글을 찾을 수 없어요. 삭제되었을 수 있어요.'));
+      return;
+    }
+    node.scrollIntoView?.({
+      block: 'center',
+      behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+    });
+    node.focus({ preventScroll: true });
+  }, [id, targetComment, q.loading, q.data]);
   if (q.loading || q.error || !q.data) return <ApiStatus {...q} />;
   const [r, comments] = q.data,
     photos = [...r.images].sort((x, y) => x.displayOrder - y.displayOrder),
     current = a.reviews.find((x) => x.id === id);
   async function run(action: () => Promise<unknown>) {
+    if (commentLock.current) return;
+    commentLock.current = true;
     setBusy(true);
     setError('');
     try {
@@ -324,10 +388,12 @@ export function ApiReviewDetail({ id }: { id: number }) {
     } catch (e) {
       setError(errorMessage(e));
     } finally {
+      commentLock.current = false;
       setBusy(false);
     }
   }
   async function submit() {
+    if (busy || commentLock.current) return;
     if (!a.needAuth()) return;
     if (!text.trim() || text.length > LIMITS.comment) {
       setError('댓글은 1–1000자로 입력해주세요.');
@@ -341,11 +407,30 @@ export function ApiReviewDetail({ id }: { id: number }) {
       setEdit(null);
     });
   }
+  function cancelCompose() {
+    setText('');
+    setReply(null);
+    setEdit(null);
+    setError('');
+  }
   function row(c: C.CommentResponse, child = false) {
     return (
-      <div key={c.id} className={'comment-row ' + (child ? 'reply-row' : '')}>
+      <div
+        key={c.id}
+        id={'review-' + id + '-comment-' + c.id}
+        tabIndex={c.id === targetComment ? -1 : undefined}
+        aria-current={c.id === targetComment ? 'location' : undefined}
+        className={
+          'comment-row ' +
+          (child ? 'reply-row ' : '') +
+          (c.id === targetComment ? 'comment-target' : '')
+        }
+      >
         <Avatar name={c.author.nickname} image={c.author.profileImageUrl ?? undefined} />
         <div className="comment-body">
+          {c.id === targetComment && (
+            <span className="comment-target-label">{t('알림에서 이동한 댓글')}</span>
+          )}
           <b>{c.author.nickname}</b>
           <small>{formatRelativeTime(c.createdAt, language)}</small>
           <p>
@@ -355,10 +440,13 @@ export function ApiReviewDetail({ id }: { id: number }) {
           {!c.isDeleted && (
             <button
               className="text-button"
+              disabled={busy}
               onClick={() => {
                 if (a.needAuth()) {
                   setReply(c.id);
                   setEdit(null);
+                  setText('');
+                  setError('');
                 }
               }}
             >
@@ -369,16 +457,19 @@ export function ApiReviewDetail({ id }: { id: number }) {
             <>
               <button
                 className="text-button"
+                disabled={busy}
                 onClick={() => {
                   setEdit(c.id);
                   setText(c.content);
                   setReply(null);
+                  setError('');
                 }}
               >
                 {t('수정')}
               </button>
               <button
                 className="text-button danger"
+                disabled={busy}
                 onClick={() =>
                   a.confirm(
                     '댓글을 삭제할까요?',
@@ -504,15 +595,16 @@ export function ApiReviewDetail({ id }: { id: number }) {
             </div>
           ))}
           <div className="comment-compose">
-            {reply && (
+            {(reply || edit) && (
               <p>
-                {t('답글 달기')}{' '}
-                <button className="text-button" onClick={() => setReply(null)}>
+                {t(edit ? '댓글 수정 중' : '답글 달기')}{' '}
+                <button className="text-button" disabled={busy} onClick={cancelCompose}>
                   {t('취소')}
                 </button>
               </p>
             )}
             <textarea
+              disabled={busy}
               maxLength={1000}
               id="comment-input"
               aria-label={t('댓글 입력')}
@@ -632,16 +724,10 @@ export function ApiProfile({ userId }: { userId?: number }) {
       void q.retry();
     };
 
-    window.addEventListener(
-        'shiori:sentences-changed',
-        refreshSentences,
-    );
+    window.addEventListener('shiori:sentences-changed', refreshSentences);
 
     return () => {
-      window.removeEventListener(
-          'shiori:sentences-changed',
-          refreshSentences,
-      );
+      window.removeEventListener('shiori:sentences-changed', refreshSentences);
     };
   }, [q.retry]);
   useEffect(() => {

@@ -1,6 +1,6 @@
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { ChevronLeft, ChevronRight, Quote } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 
 export type QuoteItem = { id: number; content: string; attribution: string; onOpen?: () => void };
 export function QuoteStrip({ items }: { items: QuoteItem[] }) {
@@ -8,6 +8,25 @@ export function QuoteStrip({ items }: { items: QuoteItem[] }) {
   const [index, setIndex] = useState(0);
   const start = items.length ? index % items.length : 0;
   const visible = items.length ? [items[start]] : [];
+  const scrollContent = (event: KeyboardEvent<HTMLElement>) => {
+    const text = event.currentTarget.querySelector('p');
+    if (!text || text.scrollHeight <= text.clientHeight) return;
+    const delta = {
+      ArrowDown: 32,
+      ArrowUp: -32,
+      PageDown: text.clientHeight,
+      PageUp: -text.clientHeight,
+    }[event.key];
+    if (delta !== undefined || event.key === 'Home' || event.key === 'End') {
+      event.preventDefault();
+      text.scrollTop =
+        event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? text.scrollHeight
+            : text.scrollTop + (delta ?? 0);
+    }
+  };
   return (
     <section className="quote-strip">
       <div>
@@ -40,15 +59,20 @@ export function QuoteStrip({ items }: { items: QuoteItem[] }) {
               <>
                 <Quote size={22} />
                 <p>{t(item.content)}</p>
-                <span>{t(item.attribution)}</span>
+                <span title={t(item.attribution)}>{t(item.attribution)}</span>
               </>
             );
             return item.onOpen ? (
-              <button key={item.id} className="quote-card" onClick={item.onOpen}>
+              <button
+                key={item.id}
+                className="quote-card"
+                onClick={item.onOpen}
+                onKeyDown={scrollContent}
+              >
                 {body}
               </button>
             ) : (
-              <div key={item.id} className="quote-card">
+              <div key={item.id} className="quote-card" tabIndex={0} onKeyDown={scrollContent}>
                 {body}
               </div>
             );

@@ -1,8 +1,8 @@
 import { API_MODE } from '@/api/http';
-import { COMMENTS,NOTIFICATIONS,REVIEWS,SENTENCES,type Book,type Review } from '@/data';
-import { useEffect,useRef,useState } from 'react';
+import { COMMENTS, NOTIFICATIONS, REVIEWS, SENTENCES, type Book, type Review } from '@/data';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppModel } from './AppContext';
-import { BLANK,type Draft,type Profile } from './AppContext';
+import { BLANK, type Draft, type Profile } from './AppContext';
 import { useRemoteBindings } from './useRemoteBindings';
 export function useAppController() {
   const [route, setRoute] = useState('/'),
@@ -63,6 +63,26 @@ export function useAppController() {
   routeRef.current = route;
   dirtyRef.current = dirty;
   const notify = (s: string) => setToast(s);
+  const resetAccountState = useCallback(() => {
+    dirtyRef.current = false;
+    setAuth(false);
+    setProfile({ name: '', bio: '', image: '', goal: 0, genres: [], emotions: [] });
+    setReviews([]);
+    setComments([]);
+    setLiked([]);
+    setSaved([]);
+    setShelves({});
+    setFollowed([]);
+    setNotifications([]);
+    setSentences([]);
+    setDrafts([]);
+    setEditor({ ...BLANK });
+    setDirty(false);
+    setQuoteOpen(false);
+    setReturnTo('/');
+    setQuestion(null);
+    setToast('');
+  }, []);
   const confirm = (title: string, description: string, action: () => void) =>
     setQuestion({ title, description, action });
   const go = (to: string) => {
@@ -163,6 +183,7 @@ export function useAppController() {
     return () => clearTimeout(t);
   }, [toast]);
   const a = {
+    resetAccountState,
     completeEditor: go,
     setRemoteFlag: (key: 'liked' | 'saved' | 'followed', id: number, selected: boolean) => {
       const setter = key === 'liked' ? setLiked : key === 'saved' ? setSaved : setFollowed;

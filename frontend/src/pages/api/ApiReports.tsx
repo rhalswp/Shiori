@@ -1,110 +1,151 @@
 import type { BookReportResponse, UserReportResponse } from '@/api/contracts';
 import { booksApi, usersApi } from '@/api/services';
+import { ReportDetails, ReportSummary } from '@/components/shiori/ReportDetails';
+import { RefreshCw, LoaderCircle } from 'lucide-react';
 import { EmptyState } from '@/components/shiori';
-import type { CSSProperties } from 'react';
-import { ReportSummary } from '@/components/shiori/ReportDetails';
+import {
+  bookReportAvailability,
+  BOOK_REPORT_TABS,
+  USER_REPORT_TABS,
+} from '@/components/shiori/reportAvailability';
 import {
   BookReportExplanations,
   UserReportExplanations,
 } from '@/components/shiori/ReportExplanations';
-import { ReportChart } from '@/components/shiori/ReportChart';
 import { useLanguage } from '@/i18n/LanguageProvider';
-import { ApiStatus } from './ApiStatus';
-import { useRemoteData } from './useRemoteData';
+import { useReportData } from './useReportData';
+
+const bookSummaryPending = (report: BookReportResponse) =>
+  bookReportAvailability(report).any && !report.aiSummary?.trim();
+const userSummaryPending = (report: UserReportResponse) =>
+  report.reviewSample >= 5 && !report.aiComment?.trim();
+
+function ReportRefresh({
+  pending,
+  refreshing,
+  error,
+  retry,
+}: {
+  pending: boolean;
+  refreshing: boolean;
+  error: string;
+  retry: () => void;
+}) {
+  const { t } = useLanguage();
+  return (
+    <div className="report-refresh-controls">
+      <p role={error ? 'alert' : 'status'}>
+        {error
+          ? t('최신 리포트를 불러오지 못했어요. 현재 내용을 유지하고 있어요.')
+          : refreshing && !pending
+            ? t('리포트를 새로 확인하고 있어요.')
+            : ''}
+      </p>
+      <button type="button" onClick={retry} disabled={refreshing}>
+        <RefreshCw size={14} aria-hidden="true" />
+        {t('리포트 새로고침')}
+      </button>
+    </div>
+  );
+}
 
 export function BookReportView({ report }: { report: BookReportResponse }) {
-  const { t } = useLanguage();
-  const readers = report.pages.includes('READER_ANALYSIS') ? report.readerAnalysis : null;
-  const emotions = report.pages.includes('EMOTION_ANALYSIS') ? report.emotionAnalysis : null;
-  const reaction = report.pages.includes('READER_REACTION') ? report.readerReaction : null;
-  const hasSummaryPage = report.pages.includes('AI_SUMMARY');
-  if (!readers && !emotions && !reaction && !hasSummaryPage)
-    return (
-      <EmptyState
-        title={t('데이터 수집 중')}
-        description={t('리뷰가 쌓이면 분석 결과를 볼 수 있어요.')}
-      />
-    );
   return <BookReportExplanations key={report.bookId} report={report} />;
 }
 export function UserReportView({ report }: { report: UserReportResponse }) {
+  return <UserReportExplanations report={report} />;
+}
+function ReportPlaceholder({
+  kind,
+  loading,
+  error,
+  retry,
+}: {
+  kind: 'book' | 'user';
+  loading: boolean;
+  error: string;
+  retry: () => void;
+}) {
   const { t } = useLanguage();
-  if (!report.pages.length || report.pages.every((page) => page === 'DATA_COLLECTING'))
-    return (
-      <EmptyState
-        title={t('조금 더 기록하면 취향이 보여요')}
-        description={t('공개 리뷰가 5개 이상 쌓이면 독서 리포트가 열려요.')}
-      />
-    );
+  const tabs = kind === 'book' ? BOOK_REPORT_TABS : USER_REPORT_TABS;
+  const message = error
+    ? 'AI 요약을 불러오지 못했어요. 다시 불러오기를 눌러주세요.'
+    : loading
+      ? 'AI 요약을 불러오고 있어요.'
+      : kind === 'user'
+        ? '공개 리뷰가 5개 이상 쌓이면 독서 리포트가 열려요.'
+        : 'AI 요약을 만들기 위한 독서 기록을 모으고 있어요.';
   return (
-    <>
-      <ReportSummary text={report.pages.includes('AI_SUMMARY') ? report.aiComment : null} />
-      <div
-        className="report-grid chartjs-report-grid personal-chart-grid report-row"
-        style={
-          {
-            '--report-columns':
-              report.pages.filter((page) =>
-                [
-                  'READING_PATTERN',
-                  'EMOTION_VOLUME',
-                  'FAVORITE_GENRES',
-                  'RECENT_KEYWORDS',
-                ].includes(page),
-              ).length || 1,
-          } as CSSProperties
-        }
-      >
-        {report.pages.includes('READING_PATTERN') && (
-          <ReportChart
-            title="월별 독서 기록"
-            kind="line"
-            data={report.readingPattern.monthly.map((point) => ({
-              name: point.month,
-              value: point.count,
-            }))}
-            valueLabel="읽은 책"
-          />
-        )}
-        {report.pages.includes('EMOTION_VOLUME') && (
-          <ReportChart
-            title="책에 남은 감정"
-            data={report.emotionVolume.map((point) => ({ name: point.name, value: point.count }))}
-          />
-        )}
-        {report.pages.includes('FAVORITE_GENRES') && (
-          <ReportChart
-            title="나의 장르 지도"
-            kind="doughnut"
-            data={report.favoriteGenres.map((point) => ({ name: point.name, value: point.count }))}
-          />
-        )}
-        {report.pages.includes('RECENT_KEYWORDS') && (
-          <ReportChart
-            title="자주 남긴 해시태그"
-            data={report.recentKeywords.map((point) => ({ name: point.name, value: point.count }))}
-          />
-        )}
-      </div>
-      <UserReportExplanations report={report} />
-    </>
+    <ReportDetails
+      title={kind === 'book' ? '도서 리포트' : '나의 독서 리포트'}
+      navigation="report"
+      pages={tabs.map(([key, label]) => ({
+        key,
+        label,
+        title: label,
+        hideTitle: key === 'AI_SUMMARY',
+        loading: key === 'AI_SUMMARY' && loading,
+        content:
+          key === 'AI_SUMMARY' ? (
+            <ReportSummary
+              text={null}
+              loading={loading}
+              collecting={!loading && !error}
+              error={!!error}
+              pendingMessage={message}
+              retry={retry}
+            />
+          ) : (
+            <div className="report-collecting">
+              {loading ? (
+                <div className="report-summary-pending" role="status">
+                  <LoaderCircle className="report-summary-spinner" size={22} aria-hidden="true" />
+                  {t('리포트를 불러오고 있어요.')}
+                </div>
+              ) : error ? (
+                <div role="alert">
+                  <p>{t('리포트를 불러오지 못했어요.')}</p>
+                  <button type="button" className="secondary" onClick={retry}>
+                    {t('다시 불러오기')}
+                  </button>
+                </div>
+              ) : (
+                <EmptyState
+                  title={t('데이터 수집 중')}
+                  description={t(
+                    kind === 'user'
+                      ? '공개 리뷰가 5개 이상 쌓이면 독서 리포트가 열려요.'
+                      : '분석에 필요한 독서 기록을 모으고 있어요.',
+                  )}
+                />
+              )}
+            </div>
+          ),
+      }))}
+    />
   );
 }
 export function ApiBookReport({ id }: { id: number }) {
-  const q = useRemoteData((signal) => booksApi.report(id, signal), [id]);
-  return q.data ? <BookReportView report={q.data} /> : <ApiStatus {...q} />;
+  const q = useReportData(id, booksApi.report, bookSummaryPending);
+  return q.data ? (
+    <>
+      <ReportRefresh {...q} />
+      <BookReportView report={q.data} />
+    </>
+  ) : (
+    <ReportPlaceholder kind="book" {...q} />
+  );
 }
 export function ApiUserReport({ id }: { id: number }) {
-  const { t } = useLanguage();
-  const q = useRemoteData((signal) => usersApi.report(id, signal), [id]);
-  if (!q.loading && !q.error && q.data === undefined)
-    return (
-      <EmptyState
-        title={t('조금 더 기록하면 취향이 보여요')}
-        description={t('공개 리뷰가 5개 이상 쌓이면 독서 리포트가 열려요.')}
-      />
-    );
-  return q.data ? <UserReportView report={q.data} /> : <ApiStatus {...q} />;
+  const q = useReportData(id, usersApi.report, userSummaryPending);
+  return q.data ? (
+    <>
+      <ReportRefresh {...q} />
+      <UserReportView report={q.data} />
+    </>
+  ) : (
+    <ReportPlaceholder kind="user" {...q} />
+  );
 }
 export default function Reports({ id, kind }: { id: number; kind: 'book' | 'user' }) {
   return kind === 'book' ? <ApiBookReport id={id} /> : <ApiUserReport id={id} />;

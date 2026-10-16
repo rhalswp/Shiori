@@ -188,6 +188,7 @@ export interface CuratedReviewResponse_BookSummary {
   id: number;
   title: string;
   author: string;
+  thumbnailUrl?: string | null;
 }
 export interface CuratedReviewResponse_AuthorSummary {
   id: number;
@@ -198,9 +199,9 @@ export interface CuratedReviewsResponse {
   reviews: Array<CuratedReviewResponse>;
 }
 export interface MainHeroCommonResponse {
-  recentlyRead: MainHeroCommonResponse_BookSummary;
-  emotion: MainHeroCommonResponse_ThemedBook;
-  genre: MainHeroCommonResponse_ThemedBook;
+  recentlyRead: MainHeroCommonResponse_BookSummary | null;
+  emotion: MainHeroCommonResponse_ThemedBook | null;
+  genre: MainHeroCommonResponse_ThemedBook | null;
 }
 export interface MainHeroCommonResponse_BookSummary {
   id: number;
@@ -755,4 +756,9 @@ export interface SentenceCreateRequest {
 }
 export interface SentenceCreateResponse {
   id: number;
+}
+
+export interface CommentContextResponse {
+  reviewId: number;
+  commentId: number;
 }

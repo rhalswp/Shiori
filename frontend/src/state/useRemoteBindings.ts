@@ -1,11 +1,18 @@
-import { bookDetailView,reviewView,selectedIds } from '@/api/adapters';
+import { bookView, reviewView, selectedIds } from '@/api/adapters';
 import type * as C from '@/api/contracts';
-import { API_MODE,errorMessage,restoreSession } from '@/api/http';
-import { mergeCursorItems,validateReview } from '@/api/policies';
-import { authApi,booksApi,metaApi,notificationsApi,reviewsApi,usersApi } from '@/api/services';
+import {
+  API_MODE,
+  clearSession,
+  errorMessage,
+  getAccessToken,
+  getSessionVersion,
+  restoreSession,
+} from '@/api/http';
+import { mergeCursorItems, validateReview } from '@/api/policies';
+import { authApi, booksApi, metaApi, notificationsApi, reviewsApi, usersApi } from '@/api/services';
 import type { Book } from '@/types/domain';
-import { useCallback,useEffect,useRef,useState } from 'react';
-import type { AppModel,Draft,Profile } from './AppContext';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { AppModel, Draft, Profile } from './AppContext';
 
 export interface RemoteBindings {
   ready: boolean;
@@ -43,6 +50,8 @@ export function useRemoteBindings(a: AppModel): AppModel {
     [emotions, setEmotions] = useState<C.EmotionResponse[]>([]);
   const pending = useRef(new Set<string>()),
     noticePage = useRef(0);
+  const currentApp = useRef(a);
+  currentApp.current = a;
   const [noticesHasNext, setNoticesHasNext] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0),
     [settings, setSettings] = useState<C.NotificationSettingsResponse | null>(null);
@@ -53,19 +62,24 @@ export function useRemoteBindings(a: AppModel): AppModel {
           current,
           items.map((item) => {
             const old = current.find((b) => b.id === item.id);
-            return old && item.metricsKnown === false
-              ? {
-                  ...item,
-                  rating: old.rating,
-                  reviews: old.reviews,
-                  views: old.views,
-                  genre: old.genre,
-                  mood: old.mood,
-                  metricsKnown: old.metricsKnown,
-                  isRead: old.isRead,
-                  isWished: old.isWished,
-                }
-              : item;
+            if (!old) return item;
+            return {
+              ...item,
+              ...(item.metricsKnown === false
+                ? {
+                    rating: old.rating,
+                    reviews: old.reviews,
+                    views: old.views,
+                    genre: old.genre,
+                    mood: old.mood,
+                    metricsKnown: old.metricsKnown,
+                  }
+                : {}),
+              // Search/review summaries omit personal flags; omission is not false.
+              isRead: item.isRead ?? old.isRead,
+              isWished: item.isWished ?? old.isWished,
+              thumbnailUrl: item.thumbnailUrl?.trim() || old.thumbnailUrl,
+            };
           }),
         ),
       ),
@@ -102,13 +116,25 @@ export function useRemoteBindings(a: AppModel): AppModel {
     );
   };
   const syncAuth = async () => {
+    const version = getSessionVersion();
     await refreshProfile();
+    if (version !== getSessionVersion()) return;
     a.setAuth(true);
     await Promise.allSettled([refreshNotices(), notificationsApi.settings().then(setSettings)]);
   };
   useEffect(() => {
     if (!API_MODE) return;
     let active = true;
+    const reset = () => {
+      a.resetAccountState?.();
+      setBooks([]);
+      setSettings(null);
+      noticePage.current = 0;
+      setNoticesHasNext(false);
+      setUnreadCount(0);
+      pending.current.clear();
+    };
+    window.addEventListener('shiori:session-changed', reset);
     setReady(false);
     setError('');
     (async () => {
@@ -122,35 +148,54 @@ export function useRemoteBindings(a: AppModel): AppModel {
         a.setDrafts([]);
         a.setSentences([]);
         a.setNotifications([]);
-        if (await restoreSession()) {
-          await syncAuth();
-        } else {
-          a.setAuth(false);
+        const version = getSessionVersion();
+        try {
+          if (await restoreSession()) {
+            if (!active) return;
+            await syncAuth();
+          } else {
+            if (!active) return;
+            a.setAuth(false);
+          }
+        } catch (failure) {
+          if (!active) return;
+          if (!(failure instanceof DOMException && failure.name === 'AbortError')) {
+            if (version === getSessionVersion()) clearSession();
+            if (!getAccessToken()) {
+              a.setAuth(false);
+              a.notify('로그인 상태를 확인하지 못했어요. 다시 로그인해주세요.');
+            }
+          }
         }
         if (active) setReady(true);
       } catch (failure) {
         if (active) setError(errorMessage(failure));
       }
     })();
-    const expired = () => {
-      a.setAuth(false);
-      a.setNotifications([]);
-      setUnreadCount(0);
-    };
+    const expired = reset;
     window.addEventListener('shiori:session-expired', expired);
     return () => {
       active = false;
       window.removeEventListener('shiori:session-expired', expired);
+      window.removeEventListener('shiori:session-changed', reset);
     };
     // The configuration and bootstrap attempt are stable; avoid refetching on every context update.
   }, [attempt]);
   if (!API_MODE) return a;
   const withError = (action: () => Promise<unknown>, key = '') => {
-    if (key && pending.current.has(key)) return;
-    if (key) pending.current.add(key);
+    const version = getSessionVersion();
+    const pendingKey = key ? version + ':' + key : '';
+    if (pendingKey && pending.current.has(pendingKey)) return;
+    if (pendingKey) pending.current.add(pendingKey);
     void action()
-      .catch((e) => a.notify(errorMessage(e)))
-      .finally(() => pending.current.delete(key));
+      .catch((e) => {
+        if (
+          version === getSessionVersion() &&
+          !(e instanceof DOMException && e.name === 'AbortError')
+        )
+          a.notify(errorMessage(e));
+      })
+      .finally(() => pending.current.delete(pendingKey));
   };
   const writeDraft = async (draft: Draft, status: C.ReviewStatus) => {
     const invalid = validateReview(draft, status);
@@ -172,7 +217,7 @@ export function useRemoteBindings(a: AppModel): AppModel {
       },
       draft.editingId || draft.id || undefined,
     );
-    a.setDirty(false);
+    if (currentApp.current.editor === draft) a.setDirty(false);
     return result.id;
   };
   const backend: RemoteBindings = {
@@ -250,16 +295,20 @@ export function useRemoteBindings(a: AppModel): AppModel {
     uploadImages: reviewsApi.upload,
     saveDraft: async (draft) => {
       const id = await writeDraft(draft, 'DRAFT');
-      a.setEditor((v) => ({ ...v, id }));
+      a.setEditor((v) => (v === draft ? { ...v, id } : v));
       return id;
     },
     publish: async (draft) => {
       const id = await writeDraft(draft, 'PUBLISHED');
-      a.completeEditor?.('/reviews/' + id);
+      if (currentApp.current.editor === draft && currentApp.current.route === '/write')
+        a.completeEditor?.('/reviews/' + id);
       return id;
     },
     loadDraft: async (id) => {
+      const editor = currentApp.current.editor;
+      const route = currentApp.current.route;
       const detail = await reviewsApi.detail(id);
+      if (currentApp.current.editor !== editor || currentApp.current.route !== route) return;
       if (detail.status !== 'DRAFT') throw Error('발행된 리뷰는 수정 화면에서 열어주세요.');
       const selected = [...detail.images].sort((x, y) => x.displayOrder - y.displayOrder);
       a.setEditor({
@@ -277,7 +326,7 @@ export function useRemoteBindings(a: AppModel): AppModel {
           selected.findIndex((i) => i.isThumbnail),
         ),
       });
-      if (detail.book) cacheBooks([bookDetailView(await booksApi.detail(detail.book.id))]);
+      if (detail.book) cacheBooks([bookView(detail.book)]);
       a.setDirty(false);
     },
     deleteDraft: async (id) => {
@@ -291,17 +340,15 @@ export function useRemoteBindings(a: AppModel): AppModel {
         const r = await usersApi.sentences(a.profile.id);
 
         a.setSentences(
-            r.sentences.map((s) => ({
-              id: s.id,
-              content: s.content,
-              bookId: s.book!.id,
-            })),
+          r.sentences.map((s) => ({
+            id: s.id,
+            content: s.content,
+            bookId: s.book!.id,
+          })),
         );
       }
 
-      window.dispatchEvent(
-          new Event('shiori:sentences-changed'),
-      );
+      window.dispatchEvent(new Event('shiori:sentences-changed'));
     },
     updateProfile: async (profile) =>
       applyProfile(
@@ -339,11 +386,21 @@ export function useRemoteBindings(a: AppModel): AppModel {
     setShelf: (id, kind) => {
       if (a.needAuth())
         withError(async () => {
-          if (kind === 'READ') await booksApi.read(id);
-          else await booksApi.wish(id, a.shelves[id] !== 'WISH');
-          const book = await booksApi.detail(id);
-          cacheBooks([bookDetailView(book)]);
-          updateShelf(id, book.isRead ? 'READ' : book.isWished ? 'WISH' : null);
+          if (kind === 'READ') {
+            const state = await booksApi.read(id);
+            applyShelfState(id, state);
+          } else {
+            const book = books.find((b) => b.id === id);
+            const isRead = book?.isRead ?? a.shelves[id] === 'READ';
+            if (isRead) {
+              a.notify('이미 읽은 책이에요. 읽은 기록은 유지돼요.');
+              return;
+            }
+            const isWished = !(book?.isWished ?? a.shelves[id] === 'WISH');
+            // Wish endpoints return 204: update only after the command succeeds.
+            await booksApi.wish(id, isWished);
+            applyShelfState(id, { isRead, isWished });
+          }
         }, 'shelf' + id);
     },
     toggleFollow: (id) => {
@@ -360,7 +417,11 @@ export function useRemoteBindings(a: AppModel): AppModel {
         return;
       }
       withError(async () => {
+        const editor = currentApp.current.editor;
+        const route = currentApp.current.route;
         const d = await reviewsApi.detail(review.id);
+        if (currentApp.current.editor !== editor || currentApp.current.route !== route) return;
+        if (!d.book) throw Error('연결된 도서 정보를 찾을 수 없어요.');
         const imgs = [...d.images].sort((x, y) => x.displayOrder - y.displayOrder);
         a.setEditor({
           id: 0,
@@ -378,7 +439,7 @@ export function useRemoteBindings(a: AppModel): AppModel {
             imgs.findIndex((i) => i.isThumbnail),
           ),
         });
-        cacheBooks([bookDetailView(await booksApi.detail(d.book!.id))]);
+        cacheBooks([bookView(d.book)]);
         a.setDirty(false);
         a.nav('/write');
       });
@@ -390,5 +451,9 @@ export function useRemoteBindings(a: AppModel): AppModel {
   }
   function updateShelf(id: number, kind: 'READ' | 'WISH' | null) {
     a.setRemoteShelf?.(id, kind);
+  }
+  function applyShelfState(id: number, state: { isRead: boolean; isWished: boolean }) {
+    setBooks((current) => current.map((book) => (book.id === id ? { ...book, ...state } : book)));
+    updateShelf(id, state.isRead ? 'READ' : state.isWished ? 'WISH' : null);
   }
 }
