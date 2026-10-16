@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.Arrays;
@@ -66,7 +67,7 @@ public class BookViewClientIpResolver {
              index--) {
 
             String candidate =
-                    normalize(addresses[index].trim());
+                    normalize(addresses[index]);
 
             if (candidate == null) {
                 continue;
@@ -87,9 +88,78 @@ public class BookViewClientIpResolver {
             return null;
         }
 
+        String candidate = address.trim();
+
+        if (candidate.contains(":")) {
+            return normalizeIpv6(candidate);
+        }
+
+        return normalizeIpv4(candidate);
+    }
+
+    private String normalizeIpv4(
+            String address
+    ) {
+        String[] octets =
+                address.split("\\.", -1);
+
+        if (octets.length != 4) {
+            return null;
+        }
+
+        int[] values = new int[4];
+
+        for (int index = 0;
+             index < octets.length;
+             index++) {
+
+            String octet = octets[index];
+
+            if (octet.isEmpty()
+                    || octet.length() > 3
+                    || !octet.chars().allMatch(
+                    Character::isDigit
+            )) {
+                return null;
+            }
+
+            int value;
+
+            try {
+                value = Integer.parseInt(octet);
+            } catch (NumberFormatException exception) {
+                return null;
+            }
+
+            if (value > 255) {
+                return null;
+            }
+
+            values[index] = value;
+        }
+
+        return values[0]
+                + "." + values[1]
+                + "." + values[2]
+                + "." + values[3];
+    }
+
+    private String normalizeIpv6(
+            String address
+    ) {
+        if (!address.matches("[0-9a-fA-F:.]+")) {
+            return null;
+        }
+
         try {
-            return InetAddress.getByName(address)
-                    .getHostAddress();
+            InetAddress parsed =
+                    InetAddress.getByName(address);
+
+            if (!(parsed instanceof Inet6Address)) {
+                return null;
+            }
+
+            return parsed.getHostAddress();
         } catch (UnknownHostException exception) {
             return null;
         }

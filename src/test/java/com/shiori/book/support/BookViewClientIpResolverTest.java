@@ -110,4 +110,54 @@ class BookViewClientIpResolverTest {
                 resolver.resolve(request)
         );
     }
+    @Test
+    void rejectsHostnameInForwardedHeader() {
+        MockHttpServletRequest request =
+                new MockHttpServletRequest();
+
+        request.setRemoteAddr("127.0.0.1");
+        request.addHeader(
+                "X-Forwarded-For",
+                "localhost"
+        );
+
+        assertEquals(
+                "127.0.0.1",
+                resolver.resolve(request)
+        );
+    }
+
+    @Test
+    void rejectsInvalidIpv4Address() {
+        MockHttpServletRequest request =
+                new MockHttpServletRequest();
+
+        request.setRemoteAddr("127.0.0.1");
+        request.addHeader(
+                "X-Forwarded-For",
+                "999.10.20.30"
+        );
+
+        assertEquals(
+                "127.0.0.1",
+                resolver.resolve(request)
+        );
+    }
+
+    @Test
+    void acceptsIpv6ClientAddress() {
+        MockHttpServletRequest request =
+                new MockHttpServletRequest();
+
+        request.setRemoteAddr("::1");
+        request.addHeader(
+                "X-Forwarded-For",
+                "2001:db8::20"
+        );
+
+        assertEquals(
+                "2001:db8:0:0:0:0:0:20",
+                resolver.resolve(request)
+        );
+    }
 }
