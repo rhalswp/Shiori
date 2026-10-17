@@ -105,13 +105,16 @@ export function ApiHome() {
       label: a.auth ? '당신을 위한 추천' : '함께 읽는 마음',
       title: a.auth ? '당신의 취향이\n다음 책을 안내해요.' : '좋은 책은\n함께 읽을 때 더 좋아요.',
       text: a.auth
-        ? '좋아하는 장르와 마음에 남은 감정으로\n새로운 이야기를 찾아보세요.'
+        ? d.personal?.reason?.trim() ||
+          '좋아하는 장르와 마음에 남은 감정으로\n새로운 이야기를 찾아보세요.'
         : '누군가의 감상에서 새로운 시선을 발견하고\n당신만의 독서 기록을 남겨보세요.',
       cta: a.auth ? '내 취향 둘러보기' : '리뷰 탐색하기',
       book: personalBook,
       onAction: () => a.nav(d.personal?.book ? '/books/' + d.personal.book.id : '/reviews'),
     },
   ];
+  // Keep the public introduction first for guests; members start with their recommendation.
+  const orderedSlides = a.auth ? [slides[3], ...slides.slice(0, 3)] : slides;
   return (
     <>
       {hero.loading || hero.error ? (
@@ -119,7 +122,7 @@ export function ApiHome() {
           <ApiStatus {...hero} />
         </section>
       ) : (
-        <HomeHero slides={slides} />
+        <HomeHero slides={orderedSlides} />
       )}
       {a.auth && (personal.loading || personal.error) && (
         <section aria-label={t('회원 추천')}>
