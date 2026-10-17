@@ -1,15 +1,16 @@
 import { useApp } from '@/state/AppContext';
+import { decodeRouteSegment } from '@/lib/routes';
 import { Auth } from '../AuthPage';
 import { Editor } from '../ReviewEditorPage';
 import { Settings } from '../SettingsPage';
 import { ApiDiscovery } from './ApiDiscovery';
-import { ApiBookDetail,ApiHome,ApiLibrary,ApiProfile,ApiReviewDetail } from './ApiPages';
+import { ApiBookDetail, ApiHome, ApiLibrary, ApiProfile, ApiReviewDetail } from './ApiPages';
 import { ApiStatus } from './ApiStatus';
 export default function ApiScreen() {
   const a = useApp(),
-      parts = a.route.split(/[?#]/)[0].split('/').filter(Boolean),
+    parts = a.route.split(/[?#]/)[0].split('/').filter(Boolean),
     id = Number(parts[1]),
-    term = decodeURIComponent(parts[1] ?? '');
+    term = decodeRouteSegment(parts[1]);
   if (!a.backend!.ready)
     return (
       <ApiStatus loading={!a.backend!.error} error={a.backend!.error} retry={a.backend!.retry} />

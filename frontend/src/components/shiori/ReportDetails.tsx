@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LoaderCircle } from 'lucide-react';
 import { useLanguage } from '@/i18n/LanguageProvider';
+import './ReportTemplate.css';
 
 export type ReportExplanation = {
   key: string;
@@ -8,31 +9,57 @@ export type ReportExplanation = {
   title: string;
   content: ReactNode;
   hideTitle?: boolean;
+  loading?: boolean;
 };
 
 export function ReportSummary({
   text,
   sample = false,
   pendingMessage,
+  loading = false,
+  error = false,
+  collecting = false,
+  retry,
 }: {
   text: string | null;
   sample?: boolean;
   pendingMessage?: string;
+  loading?: boolean;
+  error?: boolean;
+  collecting?: boolean;
+  retry?: () => void;
 }) {
   const { t } = useLanguage();
   return (
-    <section className="report-summary report-ai-summary" aria-label={t('AI 요약')}>
+    <section
+      className="report-summary report-ai-summary"
+      aria-label={t('AI 요약')}
+      aria-busy={loading && !text?.trim()}
+    >
       <p className="eyebrow">READING SUMMARY</p>
       <h3>{t('AI 요약')}</h3>
-      {text ? (
+      {text?.trim() ? (
         <p className="report-summary-text">{text}</p>
       ) : (
-        <p>
-          {t(
-            pendingMessage ??
-              'AI 요약이 준비되면 이곳에 표시돼요. 통계는 아래에서 먼저 확인할 수 있어요.',
+        <div
+          className="report-summary-pending"
+          role={error ? 'alert' : loading ? 'status' : undefined}
+        >
+          {loading && (
+            <LoaderCircle className="report-summary-spinner" size={22} aria-hidden="true" />
           )}
-        </p>
+          <div className="report-summary-message">
+            {collecting && <p className="report-summary-state">{t('데이터 수집 중')}</p>}
+            <p className="report-summary-text">
+              {t(pendingMessage ?? 'AI 요약을 생성하고 있어요. 완료되면 이곳에 자동으로 표시돼요.')}
+            </p>
+          </div>
+          {error && retry && (
+            <button type="button" className="secondary" onClick={retry}>
+              {t('다시 불러오기')}
+            </button>
+          )}
+        </div>
       )}
       <small>{t(sample ? '샘플 해석' : '통계 기반 AI 해석')}</small>
     </section>
@@ -46,6 +73,7 @@ export function ReportDetails({
   sampleCount,
   sample = false,
   navigation = 'explanation',
+  title,
 }: {
   pages: ReportExplanation[];
   generatedAt?: string;
@@ -53,9 +81,10 @@ export function ReportDetails({
   sampleCount?: number;
   sample?: boolean;
   navigation?: 'explanation' | 'report';
+  title?: string;
 }) {
   const { t, language } = useLanguage();
-  const [selected, setSelected] = useState('');
+  const [selected, setSelected] = useState(() => pages[0]?.key ?? '');
   const id = useId();
   const index = Math.max(
     0,
@@ -77,12 +106,12 @@ export function ReportDetails({
   };
   return (
     <section
-      className="report-details"
-      aria-label={t(navigation === 'report' ? '도서 리포트' : '리포트 해설')}
+      className="report-details report-template"
+      aria-label={t(title ?? (navigation === 'report' ? '도서 리포트' : '리포트 해설'))}
     >
       {active && (
         <>
-          <h3>{t(navigation === 'report' ? '도서 리포트' : '리포트 해설')}</h3>
+          <h3>{t(title ?? (navigation === 'report' ? '도서 리포트' : '리포트 해설'))}</h3>
           <div className="report-explanation-tabs" role="tablist" aria-label={t('리포트 항목')}>
             {pages.map((page, i) => (
               <button
@@ -90,6 +119,7 @@ export function ReportDetails({
                 id={id + '-tab-' + i}
                 role="tab"
                 aria-selected={i === index}
+                aria-busy={page.loading || undefined}
                 tabIndex={i === index ? 0 : -1}
                 onKeyDown={(event) => {
                   const next =
@@ -112,6 +142,9 @@ export function ReportDetails({
                 onClick={() => setSelected(page.key)}
               >
                 {t(page.label)}
+                {page.loading && (
+                  <LoaderCircle className="report-ai-tab-spinner" size={14} aria-hidden="true" />
+                )}
               </button>
             ))}
           </div>

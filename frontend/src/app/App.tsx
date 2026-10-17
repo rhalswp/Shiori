@@ -1,6 +1,8 @@
+import { useNotificationNavigation } from './useNotificationNavigation';
 import { formatRelativeTime } from '@/api/adapters';
 import type { SearchSuggestResponse } from '@/api/contracts';
-import { errorMessage } from '@/api/http';
+import { errorMessage, getSessionVersion } from '@/api/http';
+import { decodeRouteSegment } from '@/lib/routes';
 import { searchApi } from '@/api/services';
 import { Avatar, QuoteModal } from '@/components/shiori';
 import {
@@ -25,7 +27,16 @@ import { translateContent, useLanguage } from '@/i18n/LanguageProvider';
 import { Home } from '@/pages/HomePage';
 import { AppContext } from '@/state/AppContext';
 import { useAppController } from '@/state/useAppController';
-import { Bell, CheckCheck, ChevronRight, LogOut, Menu, Search, X } from 'lucide-react';
+import {
+  Bell,
+  CheckCheck,
+  ChevronRight,
+  LogOut,
+  Menu,
+  Search,
+  X,
+  LoaderCircle,
+} from 'lucide-react';
 import { Suspense, lazy, useEffect, useState } from 'react';
 const Discovery = lazy(() =>
   import('@/pages/DiscoveryPage').then((m) => ({ default: m.Discovery })),
@@ -45,6 +56,13 @@ const ApiScreen = lazy(() => import('@/pages/api/ApiScreen'));
 export default function App() {
   const { t, language, setLanguage } = useLanguage();
   const { a, toast, question, setQuestion } = useAppController();
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const notificationNavigation = useNotificationNavigation({
+    route: a.route,
+    nav: a.nav,
+    notify: a.notify,
+    close: () => setNotificationsOpen(false),
+  });
   const BOOKS = a.catalog?.books ?? MOCK_BOOKS;
   const {
     route,
@@ -91,6 +109,7 @@ export default function App() {
   const path = route.split(/[?#]/)[0],
     parts = path.split('/').filter(Boolean),
     id = Number(parts[1]);
+  const accountKey = a.backend ? getSessionVersion() : auth ? (profile.id ?? 'demo') : 'guest';
   const search = () => {
     if (!query.trim()) return;
     if (query.trim() === '#') {
@@ -350,7 +369,7 @@ export default function App() {
                 JP
               </button>
             </div>
-            <Popover>
+            <Popover open={notificationsOpen} onOpenChange={setNotificationsOpen}>
               <PopoverTrigger
                 className="icon-button notification-button"
                 aria-label={t('\uC54C\uB9BC')}
@@ -392,26 +411,32 @@ export default function App() {
                       <button
                         className={'notification-row ' + (!n.read ? 'unread' : '')}
                         key={n.id}
+                        disabled={notificationNavigation.openingId === n.id}
+                        aria-busy={notificationNavigation.openingId === n.id || undefined}
                         onClick={() => {
                           if (!a.backend)
                             setNotifications((ns) =>
                               ns.map((x) => (x.id === n.id ? { ...x, read: true } : x)),
                             );
-                          if (a.backend) {
-                            if (n.targetType === 'COMMENT') {
-                              notify(n.message);
-                              return;
-                            }
-                            nav((n.targetType === 'USER' ? '/users/' : '/reviews/') + n.target);
-                          } else
+                          if (a.backend) void notificationNavigation.open(n);
+                          else {
+                            setNotificationsOpen(false);
                             nav(
                               n.type === 'FOLLOW' ? '/users/' + n.target : '/reviews/' + n.target,
                             );
+                          }
                         }}
                       >
                         <Avatar name={n.name} />
                         <span>
                           <b>{n.name}</b> {translateContent(n.message, t)}
+                          {notificationNavigation.openingId === n.id && (
+                            <LoaderCircle
+                              className="notification-link-spinner"
+                              size={14}
+                              aria-hidden="true"
+                            />
+                          )}
                           <small>
                             {a.backend
                               ? formatRelativeTime(n.time, language)
@@ -535,7 +560,7 @@ export default function App() {
         >
           {translateContent(
             a.backend ? (
-              <ApiScreen key={route} />
+              <ApiScreen key={route + ':' + accountKey} />
             ) : parts.length === 0 ? (
               <Home />
             ) : parts[0] === 'books' && id ? (
@@ -546,7 +571,7 @@ export default function App() {
               <Discovery
                 key={route}
                 kind={parts[0]}
-                term={decodeURIComponent(parts[1] || '')}
+                term={decodeRouteSegment(parts[1])}
                 params={new URLSearchParams(route.split('?')[1] || '')}
               />
             ) : parts[0] === 'write' ? (
@@ -592,7 +617,7 @@ export default function App() {
           </small>
         </div>
       </footer>
-      <QuoteModal />
+      <QuoteModal key={accountKey} />
       <AlertDialog open={!!question} onOpenChange={(open) => !open && setQuestion(null)}>
         <AlertDialogContent className="shiori-dialog">
           <AlertDialogHeader>

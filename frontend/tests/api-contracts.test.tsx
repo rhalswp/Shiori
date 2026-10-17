@@ -34,6 +34,104 @@ afterEach(() => {
   clearSession();
 });
 describe('Latest API contracts', () => {
+  it('ignores an old error body decoded after a new account session starts', async () => {
+    setSession('account-a', true);
+    let finish!: (data: unknown) => void;
+    const response = new Response(null, { status: 500 });
+    vi.spyOn(response, 'json').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    vi.mocked(fetch).mockResolvedValueOnce(response);
+    const pending = request('/users/me', { auth: 'required' }).catch((error: unknown) => error);
+    while (!finish) await Promise.resolve();
+    setSession('account-b', true);
+    finish({
+      success: false,
+      data: null,
+      error: { code: 'SERVER_ERROR', message: 'old account error' },
+    });
+    expect(await pending).toMatchObject({ name: 'AbortError' });
+    expect(getAccessToken()).toBe('account-b');
+  });
+  it('does not restore an old token or replay a request after logout during refresh', async () => {
+    setSession('expired-a', true);
+    let finish!: (response: Response) => void;
+    vi.mocked(fetch).mockImplementation(async (url) => {
+      if (String(url).endsWith('/auth/reissue'))
+        return new Promise((resolve) => {
+          finish = resolve;
+        });
+      if (String(url).endsWith('/auth/logout')) return envelope(null);
+      return unauthorized();
+    });
+    const pending = request('/reviews/9/like', { method: 'POST', auth: 'required' }).catch(
+      (error: unknown) => error,
+    );
+    while (!finish) await Promise.resolve();
+    await authApi.logout();
+    finish(envelope({ accessToken: 'renewed-a' }));
+    expect(await pending).toMatchObject({ name: 'AbortError' });
+    expect(getAccessToken()).toBeNull();
+    expect(
+      vi.mocked(fetch).mock.calls.filter(([url]) => String(url).endsWith('/reviews/9/like')),
+    ).toHaveLength(1);
+  });
+  it.each(['success', 'failure'])(
+    'ignores a late refresh %s after another account logs in',
+    async (outcome) => {
+      setSession('expired-a', true);
+      let finish!: (response: Response) => void;
+      vi.mocked(fetch).mockImplementation(async (url) => {
+        if (String(url).endsWith('/auth/reissue'))
+          return new Promise((resolve) => {
+            finish = resolve;
+          });
+        if (String(url).endsWith('/auth/login')) return envelope({ accessToken: 'account-b' });
+        return unauthorized();
+      });
+      const pending = request('/users/me', { auth: 'required' }).catch((error: unknown) => error);
+      while (!finish) await Promise.resolve();
+      await authApi.login({ email: 'b@example.test', password: 'unused' });
+      finish(outcome === 'success' ? envelope({ accessToken: 'old-a' }) : unauthorized());
+      expect(await pending).toMatchObject({ name: 'AbortError' });
+      expect(getAccessToken()).toBe('account-b');
+    },
+  );
+  it('does not retry a late 401 from account A using account B credentials', async () => {
+    setSession('account-a', true);
+    let finish!: (response: Response) => void;
+    vi.mocked(fetch).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const pending = request('/reviews/9/bookmark', { method: 'DELETE', auth: 'required' }).catch(
+      (error: unknown) => error,
+    );
+    setSession('account-b', true);
+    finish(unauthorized());
+    expect(await pending).toMatchObject({ name: 'AbortError' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(getAccessToken()).toBe('account-b');
+  });
+  it('does not let an obsolete restore failure clear a new login', async () => {
+    let finish!: (response: Response) => void;
+    vi.mocked(fetch).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const pending = restoreSession().catch((error: unknown) => error);
+    setSession('account-b', true);
+    finish(unauthorized());
+    expect(await pending).toMatchObject({ name: 'AbortError' });
+    expect(getAccessToken()).toBe('account-b');
+  });
   it('distinguishes a 204 from an envelope containing data:null', async () => {
     const response = new Response(null, { status: 204 });
     const json = vi.spyOn(response, 'json');

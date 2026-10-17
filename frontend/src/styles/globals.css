@@ -5188,6 +5188,15 @@ html[lang='ja'] .primary-nav button {
     right: -40px;
   }
 }
+/* Keep curation controls in the available side gutter on smaller desktops. */
+@media (min-width: 801px) and (max-width: 1240px) {
+  .home-section .curation-arrow:first-child {
+    left: -24px;
+  }
+  .home-section .curation-arrow:last-child {
+    right: -24px;
+  }
+}
 .report-ai-summary {
   margin: 0 0 24px;
   color: #1e3557;
@@ -5336,10 +5345,10 @@ html[lang='ja'] .primary-nav button {
     width: 22px;
   }
   .home-section .curation-arrow:first-child {
-    left: -24px;
+    left: -18px;
   }
   .home-section .curation-arrow:last-child {
-    right: -24px;
+    right: -18px;
   }
 }
 @media (max-width: 600px) {
@@ -5393,6 +5402,52 @@ html[lang='ja'] .primary-nav button {
 /* Keep the original sentence design; only increase the body text. */
 .quote-card p {
   font-size: 16px;
+}
+
+/* Sentence changes keep the strip and its vertical divider in one place. */
+.quote-strip {
+  height: 220px;
+  grid-template-rows: minmax(0, 1fr);
+}
+.quote-pair {
+  min-width: 0;
+  min-height: 0;
+  height: 144px;
+  align-self: center;
+}
+.quote-card {
+  display: grid;
+  grid-template-rows: 22px minmax(0, 1fr) 18px;
+  gap: 8px;
+  height: 144px;
+  min-height: 0;
+}
+.quote-card p {
+  min-height: 0;
+  margin: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  scrollbar-width: thin;
+}
+.quote-card span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quote-card:focus-visible {
+  outline: 2px solid #788ca1;
+  outline-offset: 4px;
+}
+@media (max-width: 960px) {
+  .quote-strip {
+    height: 360px;
+    grid-template-rows: minmax(0, 1fr) 144px;
+    gap: 20px;
+  }
+  .quote-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Book-detail reviews reuse the fixed-size home cards, four items per page. */
@@ -5453,5 +5508,35 @@ html[lang='ja'] .primary-nav button {
 @media (max-width: 360px) {
   .home-section .home-review-row.book-review-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.comment-row.comment-target {
+  background: #f4f2e9;
+  outline: 2px solid #899667;
+  outline-offset: 4px;
+  border-radius: 8px;
+  scroll-margin-top: 120px;
+}
+.comment-target-label {
+  display: block;
+  margin-bottom: 8px;
+  color: #697d49;
+  font-size: 12px;
+}
+.notification-link-spinner {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 8px;
+  animation: notification-link-spin 1s linear infinite;
+}
+@keyframes notification-link-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notification-link-spinner {
+    animation: none;
   }
 }

@@ -1,5 +1,5 @@
 import { Avatar, EmptyState, Pages, ReviewCard, SectionHead } from '@/components/shiori';
-import { Report, DemoReportSummary, DemoReportDetails } from '@/components/shiori/ReadingReport';
+import { DemoUserReport } from '@/components/shiori/ReadingReport';
 import { Progress } from '@/components/ui/progress';
 import { translateContent, useLanguage } from '@/i18n/LanguageProvider';
 import { useApp, useCatalog } from '@/state/AppContext';
@@ -118,15 +118,7 @@ export function MyPage({ userId }: { userId: number }) {
         />
         {translateContent(
           rs.length >= 5 && (own || a.auth) ? (
-            <>
-              <DemoReportSummary />
-              <div className="report-grid chartjs-report-grid personal-chart-grid report-row">
-                {[0, 1, 2, 3].map((index) => (
-                  <Report personal index={index} key={index} />
-                ))}
-              </div>
-              <DemoReportDetails personal />
-            </>
+            <DemoUserReport />
           ) : (
             <EmptyState
               title={t(

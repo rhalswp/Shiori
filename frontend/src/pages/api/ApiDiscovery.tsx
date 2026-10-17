@@ -33,8 +33,14 @@ export function ApiDiscovery({
     [type, setType] = useState<C.IntegratedSearchType>(
       kind === 'books' || kind === 'search' ? 'BOOK' : 'REVIEW',
     );
-  const [genre, setGenre] = useState<string[]>(params.get('genre') ? [params.get('genre')!] : []),
-    [mood, setMood] = useState<string[]>(params.get('mood') ? [params.get('mood')!] : []),
+  const [genre, setGenre] = useState<string[]>(() =>
+      params.getAll('genre').filter((name) => a.backend!.genres.some((item) => item.name === name)),
+    ),
+    [mood, setMood] = useState<string[]>(() =>
+      params
+        .getAll('mood')
+        .filter((name) => a.backend!.emotions.some((item) => item.name === name)),
+    ),
     [sort, setSort] = useState(
       params.get('sort') || (kind === 'search' ? '관련순' : kind === 'books' ? '인기순' : '최신순'),
     ),

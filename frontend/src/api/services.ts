@@ -115,6 +115,8 @@ export const reviewsApi = {
     write<C.ReviewLikeResponse>(`/reviews/${id}/like`, selected ? 'POST' : 'DELETE'),
   bookmark: (id: number, selected: boolean) =>
     write<C.ReviewBookmarkResponse>(`/reviews/${id}/bookmark`, selected ? 'POST' : 'DELETE'),
+  commentContext: (id: number, signal?: AbortSignal) =>
+    protectedGet<C.CommentContextResponse>(`/comments/${id}/context`, undefined, signal),
   comments: (id: number) => get<C.CommentListResponse>(`/reviews/${id}/comments`),
   createComment: (id: number, body: C.CommentCreateRequest) =>
     write<C.CommentCreateResponse>(`/reviews/${id}/comments`, 'POST', body),

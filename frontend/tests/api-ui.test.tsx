@@ -7,7 +7,9 @@ vi.mock('@/api/http', async (importOriginal) => ({
 }));
 import App from '@/app/App';
 import { LanguageProvider } from '@/i18n/LanguageProvider';
-import { clearSession } from '@/api/http';
+import { clearSession, setSession } from '@/api/http';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
+import type { MainHeroCommonResponse } from '@/api/contracts';
 const envelope = (data: unknown, status = 200) =>
   new Response(
     JSON.stringify({ success: true, data, error: null, timestamp: '2026-10-12T05:00:00Z' }),
@@ -131,6 +133,141 @@ const start = () =>
     </LanguageProvider>,
   );
 
+it.each(['hero/common', 'recommended-books', 'popular-reviews', 'sentences', 'hero/personal'])(
+  'isolates the home %s failure and retries only that endpoint',
+  async (endpoint) => {
+    authenticated = endpoint === 'hero/personal';
+    window.history.replaceState(null, '', '/#/');
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    const calls = new Map<string, number>();
+    let failed = true;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      const path = new URL(String(url), 'http://localhost').pathname;
+      if (path.includes('/main/')) {
+        calls.set(path, (calls.get(path) ?? 0) + 1);
+        if (failed && path.endsWith('/main/' + endpoint))
+          return new Response(
+            JSON.stringify({
+              success: false,
+              data: null,
+              error: { code: 'SERVER_ERROR', message: '영역별 오류 검증' },
+            }),
+            { status: 500 },
+          );
+        if (path.endsWith('/hero/common'))
+          return envelope({ recentlyRead: book, emotion: null, genre: null });
+        if (path.endsWith('/hero/personal')) return envelope(null);
+        if (path.endsWith('/recommended-books'))
+          return envelope({ books: [book], generatedDate: '2026-10-16' });
+        if (path.endsWith('/popular-reviews')) return envelope({ reviews: [reviewFixture(20)] });
+        if (path.endsWith('/sentences'))
+          return envelope({
+            sentences: [
+              {
+                id: 9,
+                content: '정상 문장 영역',
+                book: { id: 401, title: book.title },
+                author: { id: 77, nickname: '독자' },
+              },
+            ],
+          });
+        if (path.endsWith('/best-books')) return envelope({ books: [] });
+        if (path.endsWith('/curation')) return envelope({ reviews: [] });
+      }
+      return original(url, init);
+    });
+    start();
+    await screen.findByText('영역별 오류 검증');
+    await screen.findByRole('region', { name: '베스트 책' });
+    if (endpoint !== 'recommended-books')
+      await waitFor(() =>
+        expect(document.querySelector('.recommend-grid h3')?.textContent).toBe(book.title),
+      );
+    if (endpoint !== 'popular-reviews')
+      await screen.findByRole('heading', { name: '도서 리뷰 20' });
+    if (endpoint !== 'sentences') await screen.findByText('정상 문장 영역');
+    if (endpoint !== 'hero/common') await screen.findByRole('region', { name: '오늘의 책' });
+    const before = new Map(calls);
+    failed = false;
+    await userEvent.setup().click(screen.getByRole('button', { name: '다시 불러오기' }));
+    await waitFor(() => expect(screen.queryByText('영역별 오류 검증')).toBeNull());
+    expect(calls.get('/api/v1/main/' + endpoint)).toBe(
+      (before.get('/api/v1/main/' + endpoint) ?? 0) + 1,
+    );
+    for (const [path, count] of before) {
+      if (!path.endsWith('/main/' + endpoint)) expect(calls.get(path)).toBe(count);
+    }
+  },
+);
+
+it('shows successful home sections while another section is still loading', async () => {
+  window.history.replaceState(null, '', '/#/');
+  const original = vi.mocked(fetch).getMockImplementation()!;
+  let finish!: (response: Response) => void;
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    const path = new URL(String(url), 'http://localhost').pathname;
+    if (path.endsWith('/main/hero/common'))
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    if (path.endsWith('/main/recommended-books'))
+      return envelope({ books: [book], generatedDate: '2026-10-16' });
+    if (path.endsWith('/main/popular-reviews')) return envelope({ reviews: [reviewFixture(20)] });
+    if (path.endsWith('/main/sentences')) return envelope({ sentences: [] });
+    if (path.endsWith('/main/best-books')) return envelope({ books: [] });
+    if (path.endsWith('/main/curation')) return envelope({ reviews: [] });
+    return original(url, init);
+  });
+  start();
+  await screen.findByRole('heading', { name: '도서 리뷰 20' });
+  expect(document.querySelector('.recommend-grid h3')?.textContent).toBe(book.title);
+  expect(
+    within(screen.getByRole('region', { name: '홈 추천 배너' })).getByRole('status'),
+  ).toBeTruthy();
+  finish(envelope({ recentlyRead: null, emotion: null, genre: null }));
+  await screen.findByRole('region', { name: '오늘의 책' });
+});
+
+it.each(['books', 'reviews'])(
+  'ignores stale URL filters on %s and preserves valid filters',
+  async (kind) => {
+    window.history.replaceState(
+      null,
+      '',
+      '/#/' +
+        kind +
+        '?genre=삭제된장르&genre=' +
+        encodeURIComponent('문학') +
+        '&mood=삭제된감정&mood=' +
+        encodeURIComponent('위로'),
+    );
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    const queries: URLSearchParams[] = [];
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      const u = new URL(String(url), 'http://localhost');
+      if (u.pathname.endsWith('/' + kind)) {
+        queries.push(u.searchParams);
+        return envelope(
+          kind === 'books'
+            ? { content: [], totalPages: 0 }
+            : { content: [], hasNext: false, nextCursor: null },
+        );
+      }
+      return original(url, init);
+    });
+    start();
+    await screen.findByText(
+      kind === 'books' ? '검색 결과가 없어요.' : '새로운 리뷰를 기다리는 중이에요',
+    );
+    expect(screen.queryByText('화면을 불러오지 못했어요')).toBeNull();
+    expect(queries.length).toBeGreaterThan(0);
+    for (const query of queries) {
+      expect(query.getAll('genreIds')).toEqual(['101']);
+      expect(query.getAll('emotionIds')).toEqual(['702']);
+    }
+  },
+);
+
 function reviewFixture(id: number) {
   return {
     id,
@@ -150,6 +287,208 @@ function reviewFixture(id: number) {
     publishedAt: null,
   };
 }
+
+it('clears a closed sentence dialog when another account signs in', async () => {
+  authenticated = true;
+  window.history.replaceState(null, '', '/#/books/401');
+  const original = vi.mocked(fetch).getMockImplementation()!;
+  let second = false;
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    const path = String(url).split('?')[0];
+    if (path.endsWith('/auth/login')) return envelope({ accessToken: 'account-b' });
+    if (second && path.endsWith('/users/me'))
+      return envelope({
+        id: 88,
+        email: 'b@example.test',
+        nickname: '다른독자',
+        bio: null,
+        monthlyGoal: 3,
+        genres: [],
+        emotions: [],
+      });
+    return original(url, init);
+  });
+  start();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('tab', { name: '문장' }));
+  await user.click(screen.getByRole('button', { name: '문장 기록하기' }));
+  let dialog = await screen.findByRole('dialog');
+  await user.type(within(dialog).getByRole('textbox'), '이전 계정의 비공개 문장');
+  await user.keyboard('{Escape}');
+  second = true;
+  act(() => setSession('account-b', true));
+  await user.click(await screen.findByRole('button', { name: '로그인' }));
+  await waitFor(() => expect(document.querySelector('.auth-form input[type=email]')).toBeTruthy());
+  await user.type(
+    document.querySelector('.auth-form input[type=email]') as HTMLInputElement,
+    'b@example.test',
+  );
+  await user.type(
+    document.querySelector('.auth-form input[type=password]') as HTMLInputElement,
+    'Unused123!',
+  );
+  await user.click(
+    within(document.querySelector('.auth-form') as HTMLElement).getByRole('button', {
+      name: '로그인',
+    }),
+  );
+  await user.click(await screen.findByRole('tab', { name: '문장' }));
+  await user.click(screen.getByRole('button', { name: '문장 기록하기' }));
+  dialog = await screen.findByRole('dialog');
+  expect((within(dialog).getByRole('textbox') as HTMLTextAreaElement).value).toBe('');
+});
+
+it.each(['search/%E0%A4%A', 'hashtags/100%'])(
+  'recovers malformed encoded route %s without taking down navigation',
+  async (path) => {
+    window.history.replaceState(null, '', '/#/' + path);
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) =>
+      String(url).includes('/search') || String(url).includes('/hashtags/')
+        ? new Response(
+            JSON.stringify({
+              success: false,
+              data: null,
+              error: { code: 'INVALID_INPUT', message: '검색 조건 확인' },
+            }),
+            { status: 400 },
+          )
+        : original(url, init),
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <ErrorBoundary>
+        <LanguageProvider>
+          <App />
+        </LanguageProvider>
+      </ErrorBoundary>,
+    );
+    await screen.findByRole('button', { name: '책 탐색' });
+    expect(screen.queryByText('화면을 불러오지 못했어요')).toBeNull();
+    await userEvent.setup().click(screen.getByRole('button', { name: '책 탐색' }));
+    await screen.findByRole('heading', { name: book.title });
+  },
+);
+
+it('keeps anonymous catalog navigation usable when session restoration fails', async () => {
+  const original = vi.mocked(fetch).getMockImplementation()!;
+  vi.mocked(fetch).mockImplementation(async (url, init) =>
+    String(url).endsWith('/auth/reissue')
+      ? new Response(
+          JSON.stringify({
+            success: false,
+            data: null,
+            error: { code: 'SERVER_ERROR', message: '로그인 서버 일시 오류' },
+          }),
+          { status: 503 },
+        )
+      : original(url, init),
+  );
+  start();
+  await screen.findByRole('heading', { name: book.title });
+  expect(screen.getByRole('button', { name: '로그인' })).toBeTruthy();
+});
+
+it('resets edit/reply text, offers cancel and locks the composer during submission', async () => {
+  authenticated = true;
+  window.history.replaceState(null, '', '/#/reviews/21');
+  const original = vi.mocked(fetch).getMockImplementation()!;
+  let finish!: (response: Response) => void;
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    const p = String(url).split('?')[0];
+    if (p.endsWith('/reviews/21/comments')) {
+      if (init?.method === 'POST')
+        return new Promise((resolve) => {
+          finish = resolve;
+        });
+      return envelope({
+        content: [
+          {
+            id: 11,
+            content: '내 댓글 원문',
+            author: { id: 77, nickname: '나' },
+            createdAt: '2026-10-16T01:00:00Z',
+            isMine: true,
+            isDeleted: false,
+            replyToUser: null,
+            replies: [],
+          },
+          {
+            id: 12,
+            content: '다른 댓글',
+            author: { id: 88, nickname: '다른 독자' },
+            createdAt: '2026-10-16T01:00:00Z',
+            isMine: false,
+            isDeleted: false,
+            replyToUser: null,
+            replies: [],
+          },
+        ],
+      });
+    }
+    if (p.endsWith('/reviews/21'))
+      return envelope({
+        ...reviewFixture(21),
+        status: 'PUBLISHED',
+        content: '본문',
+        images: [],
+        isMine: false,
+      });
+    return original(url, init);
+  });
+  start();
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: '수정' }));
+  let input = screen.getByRole('textbox', { name: '댓글 입력' }) as HTMLTextAreaElement;
+  expect(input.value).toBe('내 댓글 원문');
+  const other = screen.getByText('다른 댓글').closest('.comment-row') as HTMLElement;
+  await user.click(within(other).getByRole('button', { name: '답글 달기' }));
+  input = screen.getByRole('textbox', { name: '댓글 입력' }) as HTMLTextAreaElement;
+  expect(input.value).toBe('');
+  await user.type(input, '새 답글');
+  await user.click(screen.getByRole('button', { name: '취소' }));
+  expect(input.value).toBe('');
+  await user.click(screen.getByRole('button', { name: '수정' }));
+  await user.click(screen.getByRole('button', { name: '취소' }));
+  expect(input.value).toBe('');
+  await user.type(input, '등록할 새 댓글');
+  await user.click(screen.getByRole('button', { name: '댓글 등록' }));
+  expect(input.disabled).toBe(true);
+  expect(screen.getByRole('button', { name: '수정' }).hasAttribute('disabled')).toBe(true);
+  await act(async () => {
+    finish(envelope({ id: 13 }));
+  });
+  await waitFor(() =>
+    expect((screen.getByRole('textbox', { name: '댓글 입력' }) as HTMLTextAreaElement).value).toBe(
+      '',
+    ),
+  );
+});
+
+it('updates detail-page wish/read controls without extra book-detail GETs', async () => {
+  authenticated = true;
+  window.history.replaceState(null, '', '/#/books/401');
+  const original = vi.mocked(fetch).getMockImplementation()!;
+  let detailRequests = 0;
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    const path = String(url).split('?')[0];
+    if (path.endsWith('/books/401')) detailRequests++;
+    if (path.endsWith('/books/401/wish')) return new Response(null, { status: 204 });
+    if (path.endsWith('/books/401/read'))
+      return envelope({ isRead: true, isWished: false, readAt: '2026-10-16' });
+    return original(url, init);
+  });
+  const user = userEvent.setup();
+  start();
+  await user.click(await screen.findByRole('button', { name: '읽고 싶은 책' }));
+  await screen.findByRole('button', { name: '읽고 싶은 책에 담김' });
+  await user.click(screen.getByRole('button', { name: '읽고 싶은 책에 담김' }));
+  await screen.findByRole('button', { name: '읽고 싶은 책' });
+  await user.click(screen.getByRole('button', { name: '읽음으로 기록' }));
+  await screen.findByRole('button', { name: '읽은 책' });
+  expect(screen.getByRole('button', { name: '읽고 싶은 책' }).hasAttribute('disabled')).toBe(true);
+  expect(detailRequests).toBe(1);
+});
 
 it('shows four book reviews per cursor page, replaces cards and supports previous-page navigation', async () => {
   const fallback = vi.mocked(fetch).getMockImplementation()!;
@@ -290,6 +629,287 @@ it('refreshes profile sentences after the develop sentence-change event', async 
 });
 
 describe('API-backed frontend', () => {
+  it.each([
+    ['all empty', { recentlyRead: null, emotion: null, genre: null }, false],
+    ['recent only', { recentlyRead: book, emotion: null, genre: null }, false],
+    [
+      'emotion only',
+      { recentlyRead: null, emotion: { themeId: 702, themeName: '위로', book }, genre: null },
+      false,
+    ],
+    [
+      'genre only',
+      { recentlyRead: null, emotion: null, genre: { themeId: 101, themeName: '문학', book } },
+      false,
+    ],
+    [
+      'themes without books',
+      {
+        recentlyRead: null,
+        emotion: { themeId: 702, themeName: '위로', book: null },
+        genre: { themeId: 101, themeName: '문학', book: null },
+      },
+      false,
+    ],
+    ['recommended fallback', { recentlyRead: null, emotion: null, genre: null }, true],
+  ] satisfies Array<[string, MainHeroCommonResponse, boolean]>)(
+    'handles nullable common hero fields: %s',
+    async (_, common, recommended) => {
+      window.history.replaceState(null, '', '/#/');
+      const original = vi.mocked(fetch).getMockImplementation()!;
+      vi.mocked(fetch).mockImplementation(async (url, init) => {
+        const path = new URL(String(url), 'http://localhost').pathname;
+        if (path.endsWith('/main/hero/common')) return envelope(common);
+        if (path.endsWith('/main/popular-reviews')) return envelope({ reviews: [] });
+        if (path.endsWith('/main/best-books')) return envelope({ books: [] });
+        if (path.endsWith('/main/recommended-books'))
+          return envelope({ generatedDate: '2026-10-16', books: recommended ? [book] : [] });
+        if (path.endsWith('/main/sentences')) return envelope({ sentences: [] });
+        if (path.endsWith('/main/curation')) return envelope({ reviews: [] });
+        return original(url, init);
+      });
+      const user = userEvent.setup();
+      start();
+      const hero = within(await screen.findByRole('region', { name: '오늘의 책' }));
+      const hasBook = !!(
+        common.recentlyRead ||
+        common.emotion?.book ||
+        common.genre?.book ||
+        recommended
+      );
+      for (let i = 1; i <= 4; i++) {
+        await user.click(hero.getByRole('button', { name: i + '번째 추천' }));
+        expect(
+          hero.getByRole('button', { name: i + '번째 추천' }).getAttribute('aria-pressed'),
+        ).toBe('true');
+        if (hasBook) expect(hero.getByText(book.title)).toBeTruthy();
+        else expect(hero.getByText('추천 도서를 준비하고 있어요')).toBeTruthy();
+      }
+      await user.click(hero.getByRole('button', { name: '1번째 추천' }));
+      await user.click(hero.getByRole('button', { name: '오늘의 책 만나기' }));
+      await waitFor(() => expect(window.location.hash).toBe(hasBook ? '#/books/401' : '#/books'));
+    },
+  );
+
+  it('uses curation book covers without issuing book detail requests for a signed-in user', async () => {
+    authenticated = true;
+    window.history.replaceState(null, '', '/#/');
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      const path = new URL(String(url), 'http://localhost').pathname;
+      if (path.endsWith('/main/hero/common'))
+        return envelope({ recentlyRead: null, emotion: null, genre: null });
+      if (path.endsWith('/main/hero/personal')) return envelope(null);
+      if (path.endsWith('/main/popular-reviews')) return envelope({ reviews: [] });
+      if (path.endsWith('/main/best-books')) return envelope({ books: [] });
+      if (path.endsWith('/main/recommended-books'))
+        return envelope({ generatedDate: '2026-10-16', books: [] });
+      if (path.endsWith('/main/sentences')) return envelope({ sentences: [] });
+      if (path.endsWith('/main/curation'))
+        return envelope({
+          reviews: [
+            {
+              id: 501,
+              title: '실제 표지 리뷰',
+              thumbnailUrl: 'https://example.com/review-photo.jpg',
+              book: {
+                id: 402,
+                title: '응답 표지 도서',
+                author: '작가',
+                thumbnailUrl: 'https://example.com/response-cover.jpg',
+              },
+              author: { id: 88, nickname: '독자' },
+              rating: 8,
+              likeCount: 0,
+            },
+            {
+              id: 502,
+              title: '표지 없는 리뷰',
+              thumbnailUrl: 'https://example.com/review-photo.jpg',
+              book: { id: 403, title: '표지 없는 도서', author: '작가', thumbnailUrl: null },
+              author: { id: 88, nickname: '독자' },
+              rating: 8,
+              likeCount: 0,
+            },
+          ],
+        });
+      return original(url, init);
+    });
+    start();
+    const region = within(await screen.findByRole('region', { name: '장르 리뷰 큐레이션' }));
+    const cover = await region.findByRole('img', { name: '응답 표지 도서 표지' });
+    expect((cover as HTMLImageElement).src).toBe('https://example.com/response-cover.jpg');
+    expect(region.getAllByText('표지 없는 도서').length).toBeGreaterThan(0);
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(([url]) =>
+          /\/books\/\d+$/.test(new URL(String(url), 'http://localhost').pathname),
+        ),
+    ).toBe(false);
+    expect(region.queryByRole('img', { name: '표지 없는 도서 표지' })).toBeNull();
+  });
+
+  it('loads a legacy curation cover from read-only book search without a detail view or a wrong-edition image', async () => {
+    authenticated = true;
+    window.history.replaceState(null, '', '/#/');
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      const u = new URL(String(url), 'http://localhost'),
+        path = u.pathname;
+      if (path.endsWith('/main/hero/common'))
+        return envelope({ recentlyRead: null, emotion: null, genre: null });
+      if (path.endsWith('/main/hero/personal')) return envelope(null);
+      if (path.endsWith('/main/popular-reviews')) return envelope({ reviews: [] });
+      if (path.endsWith('/main/best-books')) return envelope({ books: [] });
+      if (path.endsWith('/main/recommended-books'))
+        return envelope({ generatedDate: '2026-10-16', books: [] });
+      if (path.endsWith('/main/sentences')) return envelope({ sentences: [] });
+      if (path.endsWith('/main/curation'))
+        return envelope({
+          reviews: [
+            {
+              id: 503,
+              title: '기존 서버 표지 보충',
+              thumbnailUrl: 'https://example.com/review-photo.jpg',
+              book: { id: 404, title: '검색 표지 검증 도서', author: '작가' },
+              author: { id: 88, nickname: '독자' },
+              rating: 8,
+              likeCount: 0,
+            },
+          ],
+        });
+      if (path.endsWith('/books') && u.searchParams.has('keyword'))
+        return envelope({
+          content: [
+            {
+              id: 405,
+              title: '검색 표지 검증 도서',
+              author: '다른 판본',
+              thumbnailUrl: 'https://example.com/wrong.jpg',
+            },
+            {
+              id: 404,
+              title: '검색 표지 검증 도서',
+              author: '작가',
+              thumbnailUrl: 'https://example.com/catalog-cover.jpg',
+            },
+          ],
+          page: 0,
+          size: 50,
+          totalElements: 2,
+          totalPages: 1,
+          first: true,
+          last: true,
+        });
+      return original(url, init);
+    });
+    start();
+    const genre = within(await screen.findByRole('region', { name: '장르 리뷰 큐레이션' }));
+    const emotion = within(screen.getByRole('region', { name: '감정 리뷰 큐레이션' }));
+    expect(
+      ((await genre.findByRole('img', { name: '검색 표지 검증 도서 표지' })) as HTMLImageElement)
+        .src,
+    ).toBe('https://example.com/catalog-cover.jpg');
+    expect(
+      ((await emotion.findByRole('img', { name: '검색 표지 검증 도서 표지' })) as HTMLImageElement)
+        .src,
+    ).toBe('https://example.com/catalog-cover.jpg');
+    const calls = vi
+      .mocked(fetch)
+      .mock.calls.map(([url]) => new URL(String(url), 'http://localhost'));
+    expect(
+      calls.filter(
+        (u) =>
+          u.pathname.endsWith('/books') && u.searchParams.get('keyword') === '검색 표지 검증 도서',
+      ),
+    ).toHaveLength(1);
+    expect(calls.some((u) => /\/books\/\d+$/.test(u.pathname))).toBe(false);
+  });
+
+  it('opens a reply notification in its review and focuses the matching reply after comments load', async () => {
+    authenticated = true;
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    const scroll = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      value: scroll,
+      configurable: true,
+    });
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      const path = new URL(String(url), 'http://localhost').pathname;
+      if (path.endsWith('/notifications'))
+        return envelope({
+          notifications: [
+            {
+              id: 19,
+              type: 'REPLY',
+              targetType: 'COMMENT',
+              targetId: 901,
+              actorNickname: '답글 독자',
+              message: '회원님의 댓글에 답글이 작성되었습니다.',
+              read: false,
+              createdAt: '2026-10-16T00:00:00Z',
+            },
+          ],
+          page: 0,
+          size: 20,
+          hasNext: false,
+        });
+      if (path.endsWith('/comments/901/context'))
+        return envelope({ reviewId: 501, commentId: 901 });
+      if (path.endsWith('/reviews/501'))
+        return envelope({
+          ...reviewFixture(501),
+          content: '실제 리뷰 본문',
+          status: 'PUBLISHED',
+          images: [],
+          isMine: false,
+        });
+      if (path.endsWith('/reviews/501/comments'))
+        return envelope({
+          content: [
+            {
+              id: 900,
+              content: '원래 댓글',
+              author: { id: 77, nickname: '서버독자', profileImageUrl: null },
+              replyToUser: null,
+              createdAt: '2026-10-16T00:00:00Z',
+              isMine: true,
+              isDeleted: false,
+              replies: [
+                {
+                  id: 901,
+                  content: '알림으로 찾아온 답글',
+                  author: { id: 88, nickname: '답글 독자', profileImageUrl: null },
+                  replyToUser: { id: 77, nickname: '서버독자', profileImageUrl: null },
+                  createdAt: '2026-10-16T00:01:00Z',
+                  isMine: false,
+                  isDeleted: false,
+                  replies: [],
+                },
+              ],
+            },
+          ],
+        });
+      return original(url, init);
+    });
+    const user = userEvent.setup();
+    start();
+    await screen.findByRole('button', { name: '계정 메뉴' });
+    await user.click(screen.getByRole('button', { name: '알림' }));
+    await user.click(
+      await screen.findByRole('button', { name: /답글 독자.*회원님의 댓글에 답글/ }),
+    );
+    await waitFor(() => expect(window.location.hash).toBe('#/reviews/501?commentId=901'));
+    await screen.findByText(/알림으로 찾아온 답글/);
+    const target = document.getElementById('review-501-comment-901')!;
+    expect(target.classList.contains('comment-target')).toBe(true);
+    expect(document.activeElement).toBe(target);
+    expect(scroll).toHaveBeenCalled();
+    expect(screen.getByText('알림에서 이동한 댓글')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /답글 독자.*회원님의 댓글에 답글/ })).toBeNull();
+  });
+
   it('renders curation book covers and carries each selected genre or emotion into review exploration', async () => {
     window.history.replaceState(null, '', '/#/');
     const original = vi.mocked(fetch).getMockImplementation()!;
@@ -299,7 +919,12 @@ describe('API-backed frontend', () => {
       thumbnailUrl: 'https://example.com/review-photo.jpg',
       rating: 8,
       likeCount: 3,
-      book: { id: 402, title: '큐레이션 도서', author: '도서 작가' },
+      book: {
+        id: 402,
+        title: '큐레이션 도서',
+        author: '도서 작가',
+        thumbnailUrl: 'https://example.com/full-book-cover.jpg',
+      },
       author: { id: 88, nickname: '큐레이션 독자', profileImageUrl: null },
       publishedAt: '2026-10-12T00:00:00Z',
     });
@@ -348,6 +973,13 @@ describe('API-backed frontend', () => {
     expect(
       (within(genre).getByRole('img', { name: '큐레이션 도서 표지' }) as HTMLImageElement).src,
     ).toBe('https://example.com/full-book-cover.jpg');
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(
+          ([url]) => new URL(String(url), 'http://localhost').pathname === '/api/v1/books/402',
+        ),
+    ).toBe(false);
     await user.click(within(genre).getByRole('button', { name: '철학' }));
     await within(genre).findByRole('heading', { name: '태그 리뷰 305' });
     expect(within(genre).getByRole('button', { name: '철학' }).getAttribute('aria-pressed')).toBe(

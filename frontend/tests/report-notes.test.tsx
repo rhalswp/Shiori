@@ -45,7 +45,7 @@ const personal: UserReportResponse = {
     ],
   },
   emotionVolume: [{ id: 2, name: '공감', count: 9 }],
-  favoriteGenres: [{ id: 9, name: '문학', count: 12, ratio: 60 }],
+  favoriteGenres: [{ id: 9, name: '문학', count: 12, ratio: 0.6 }],
   recentKeywords: [{ id: 4, name: '성장', count: 3 }],
   recentKeywordFrom: '2026-07-13',
   aiComment: '사람의 마음을 따라가는 독서\n서버가 작성한 두 번째 문단',
@@ -68,27 +68,31 @@ it('separates AI summary and statistical explanations, follows pages and keeps s
   expect(
     within(screen.getByRole('region', { name: 'AI 요약' })).getByText(/사람의 마음/),
   ).toBeTruthy();
-  expect(screen.getByRole('tabpanel').textContent).toContain('31권');
+  expect(screen.getByRole('tabpanel').textContent).toContain('서버가 작성한 두 번째 문단');
   expect(screen.getByText(/공개 리뷰 20개/)).toBeTruthy();
   expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+    'AI 요약',
     '독서 흐름',
     '감정',
     '장르',
     '키워드',
   ]);
+  await user.click(screen.getByRole('tab', { name: '독서 흐름' }));
+  expect(screen.getByRole('tabpanel').textContent).toContain('31권');
+  expect(screen.queryByRole('region', { name: 'AI 요약' })).toBeNull();
   await user.click(screen.getByRole('tab', { name: '키워드' }));
   expect(screen.getByRole('tabpanel').textContent).toContain('#성장');
   expect(screen.getByRole('tabpanel').textContent).toContain('2026-07-13');
   await user.keyboard('{Home}');
-  expect(screen.getByRole('tab', { name: '독서 흐름' }).getAttribute('aria-selected')).toBe('true');
-  await user.click(screen.getByRole('button', { name: '다음 해설' }));
+  expect(screen.getByRole('tab', { name: 'AI 요약' }).getAttribute('aria-selected')).toBe('true');
+  await user.click(screen.getByRole('tab', { name: '감정' }));
   await user.click(screen.getByRole('button', { name: 'JP' }));
   expect(screen.getByRole('tab', { name: '感情' }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByRole('tabpanel').textContent).toContain('共感');
-  expect(screen.getByText(/서버가 작성한 두 번째 문단/)).toBeTruthy();
+  expect(screen.queryByText(/서버가 작성한 두 번째 문단/)).toBeNull();
 });
 
-it('moves book chart and API explanation together in server page order', async () => {
+it('keeps all book sections in a stable order and moves tables with their explanations', async () => {
   const user = userEvent.setup();
   const report: BookReportResponse = {
     bookId: 1,
@@ -122,23 +126,42 @@ it('moves book chart and API explanation together in server page order', async (
     expiresAt: personal.expiresAt,
   };
   const view = render(<BookReportView report={report} />);
-  expect(screen.queryByRole('region', { name: 'AI 요약' })).toBeNull();
-  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['반응', '감정']);
-  expect(screen.getByRole('tabpanel').textContent).toContain('8.25 / 10');
+  expect(screen.getByRole('region', { name: 'AI 요약' }).getAttribute('aria-busy')).toBe('true');
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+    'AI 요약',
+    '독자 분석',
+    '감정 분석',
+    '독자 반응',
+  ]);
+  await user.click(screen.getByRole('tab', { name: '독자 반응' }));
+  expect(screen.getByRole('tabpanel').textContent).toContain('8.25');
+  expect(screen.queryByText('#관계')).toBeNull();
+  await user.click(screen.getByRole('button', { name: '해시태그' }));
   expect(screen.getByRole('tabpanel').textContent).toContain('#관계');
   expect(screen.queryByText('비활성 독자 설명')).toBeNull();
-  expect(screen.getByText('독자의 반응')).toBeTruthy();
-  await user.click(screen.getByRole('button', { name: '다음 독서 리포트' }));
-  expect(screen.getByText('서버 감정 설명')).toBeTruthy();
+  expect(screen.getByRole('region', { name: '독자 반응 상세' })).toBeTruthy();
+  await user.click(screen.getByRole('tab', { name: '감정 분석' }));
+  expect(screen.getAllByText('서버 감정 설명')).toHaveLength(1);
   expect(screen.getByText('책을 읽고 남은 감정')).toBeTruthy();
   expect(screen.queryByText('독자의 반응')).toBeNull();
   expect(screen.getByText(/생성/).querySelector('time')?.getAttribute('dateTime')).toBe(
     personal.generatedAt,
   );
   view.rerender(
-    <BookReportView report={{ ...report, pages: ['DATA_COLLECTING'], aiSummary: '비활성 요약' }} />,
+    <BookReportView
+      report={{
+        ...report,
+        pages: ['DATA_COLLECTING'],
+        aiSummary: null,
+        readerAnalysis: null,
+        emotionAnalysis: null,
+        readerReaction: null,
+      }}
+    />,
   );
+  await user.click(screen.getByRole('tab', { name: 'AI 요약' }));
   expect(screen.getByText('데이터 수집 중')).toBeTruthy();
+  expect(screen.getByText('AI 요약을 만들기 위한 독서 기록을 모으고 있어요.')).toBeTruthy();
   expect(screen.queryByText('비활성 요약')).toBeNull();
 });
 
@@ -168,15 +191,20 @@ it('shows the book summary as its own page, handles pending summaries and a sing
     </LanguageProvider>,
   );
   expect(screen.getByRole('region', { name: 'AI 요약' }).textContent).toContain('서버 요약');
-  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['AI 요약', '감정']);
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+    'AI 요약',
+    '독자 분석',
+    '감정 분석',
+    '독자 반응',
+  ]);
   expect(screen.queryByText('책을 읽고 남은 감정')).toBeNull();
   const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name: '다음 독서 리포트' }));
+  await user.click(screen.getByRole('tab', { name: '감정 분석' }));
   expect(screen.getByText('책을 읽고 남은 감정')).toBeTruthy();
   expect(screen.queryByText('서버 요약')).toBeNull();
   await user.click(screen.getByRole('button', { name: 'JP' }));
-  expect(screen.getByRole('tab', { name: '感情' }).getAttribute('aria-selected')).toBe('true');
-  await user.click(screen.getByRole('button', { name: '前の読書レポート' }));
+  expect(screen.getByRole('tab', { name: '感情分析' }).getAttribute('aria-selected')).toBe('true');
+  await user.click(screen.getByRole('tab', { name: 'AI要約' }));
   expect(screen.getByText('서버 요약')).toBeTruthy();
   view.rerender(
     <LanguageProvider>
@@ -184,7 +212,7 @@ it('shows the book summary as its own page, handles pending summaries and a sing
     </LanguageProvider>,
   );
   expect(screen.getByRole('button', { name: '次の読書レポート' }).hasAttribute('disabled')).toBe(
-    true,
+    false,
   );
-  expect(screen.getByRole('region', { name: 'AI要約' }).textContent).toContain('AI要約ができると');
+  expect(screen.getByRole('region', { name: 'AI要約' }).textContent).toContain('AI要約を準備中');
 });

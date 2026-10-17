@@ -1,189 +1,85 @@
 import type { BookReportResponse, UserReportResponse } from '@/api/contracts';
-import type { CSSProperties, ReactNode } from 'react';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { ReportDetails, ReportSummary, type ReportExplanation } from './ReportDetails';
 import { ReportChart } from './ReportChart';
+import { FeaturedReportStats, KeywordReportStats } from './UserReportStats';
+import {
+  ReaderReportStats,
+  EmotionReportStats,
+  ReactionReportStats,
+  ReportCollecting,
+} from './BookReportStats';
+import { bookReportAvailability } from './reportAvailability';
 
-function BookCharts({ children, expanded = false }: { children: ReactNode; expanded?: boolean }) {
-  return (
-    <div
-      className={
-        'report-grid chartjs-report-grid report-row book-report-page-charts' +
-        (expanded ? ' book-report-wide-chart' : '')
-      }
-      style={{ '--report-columns': expanded ? 1 : 4 } as CSSProperties}
-    >
-      {children}
-    </div>
-  );
-}
-
-export function BookReportExplanations({ report }: { report: BookReportResponse }) {
+export function BookReportExplanations({
+  report,
+  sample = false,
+}: {
+  report: BookReportResponse;
+  sample?: boolean;
+}) {
   const { t } = useLanguage();
-  const readers = report.readerAnalysis,
-    emotions = report.emotionAnalysis,
-    reaction = report.readerReaction;
-  const options: ReportExplanation[] = [];
-  if (report.pages.includes('AI_SUMMARY'))
-    options.push({
+  const available = bookReportAvailability(report);
+  const pending = available.any && !report.aiSummary?.trim();
+  const pages: ReportExplanation[] = [
+    {
       key: 'AI_SUMMARY',
       label: 'AI 요약',
       title: 'AI 요약',
       hideTitle: true,
+      loading: pending,
       content: (
         <ReportSummary
+          sample={sample}
           text={report.aiSummary}
-          pendingMessage="AI 요약이 준비되면 이곳에 표시돼요. 통계는 다른 리포트 항목에서 먼저 확인할 수 있어요."
+          loading={pending}
+          collecting={!available.any && !report.aiSummary?.trim()}
+          pendingMessage={
+            available.any
+              ? 'AI 요약을 준비 중이에요. 준비되면 이곳에 표시돼요.'
+              : 'AI 요약을 만들기 위한 독서 기록을 모으고 있어요.'
+          }
         />
       ),
-    });
-  if (readers)
-    options.push({
+    },
+    {
       key: 'READER_ANALYSIS',
-      label: '독자',
+      label: '독자 분석',
       title: '누가 이 책을 읽었나요',
-      content: (
+      content: available.readers ? (
+        <ReaderReportStats report={report} />
+      ) : (
         <>
-          <BookCharts>
-            <ReportChart
-              title="독자의 연령대"
-              data={readers.ageGroups.map((point) => ({ name: point.label, value: point.count }))}
-              valueLabel="독자 수"
-            />
-            <ReportChart
-              title="독자의 성별"
-              kind="doughnut"
-              data={readers.genders.map((point) => ({ name: point.label, value: point.count }))}
-              valueLabel="독자 수"
-            />
-          </BookCharts>
-          {report.insights?.READER_ANALYSIS && <p>{report.insights?.READER_ANALYSIS}</p>}
-          <p>
-            {t('분석에 포함된 독자')}{' '}
-            <strong>
-              {readers.sampleSize}
-              {t('명')}
-            </strong>{' '}
-            · {t('연령대와 성별은 공개된 독자 정보를 기준으로 해요.')}
-          </p>
-          {!!readers.primaryGroups.length && (
-            <ul>
-              {readers.primaryGroups.map((group, i) => (
-                <li key={i}>
-                  {t(group.ageGroup)} · {t(group.gender)} {group.count}
-                  {t('명')}
-                </li>
-              ))}
-            </ul>
+          <ReportCollecting description="읽음 등록 독자가 5명 이상이면 연령대와 성별 분석을 볼 수 있어요." />
+          {report.readerAnalysis && (
+            <p className="report-sample-note">
+              {t('읽음 등록 독자')} {report.readerAnalysis.sampleSize}
+              {t('명')} · {t('읽음 등록 기준 · AI 계정 제외')}
+            </p>
           )}
         </>
       ),
-    });
-  if (emotions)
-    options.push({
+    },
+    {
       key: 'EMOTION_ANALYSIS',
-      label: '감정',
+      label: '감정 분석',
       title: '책을 읽고 어떤 감정이 남았나요',
-      content: (
-        <>
-          <BookCharts expanded>
-            <ReportChart
-              title="책을 읽고 남은 감정"
-              expanded
-              data={emotions.emotions.map((point) => ({ name: point.name, value: point.score }))}
-            />
-          </BookCharts>
-          {report.insights?.EMOTION_ANALYSIS && <p>{report.insights?.EMOTION_ANALYSIS}</p>}
-          <p>
-            {t('감정 분석 리뷰')}{' '}
-            <strong>
-              {emotions.reviewSample}
-              {t('개')}
-            </strong>{' '}
-            ·{' '}
-            {t(
-              emotions.includesAiScore
-                ? '독자의 감정 선택과 AI 분석을 함께 반영해요.'
-                : '독자가 공개 리뷰에 남긴 감정 선택을 반영해요.',
-            )}
-          </p>
-          {!!emotions.topEmotions.length && (
-            <ul>
-              {emotions.topEmotions.map((point) => (
-                <li key={point.id}>
-                  {t(point.name)} · {point.score.toFixed(2)}
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      ),
-    });
-  if (reaction)
-    options.push({
+      content: <EmotionReportStats report={report} />,
+    },
+    {
       key: 'READER_REACTION',
-      label: '반응',
+      label: '독자 반응',
       title: '독자들이 남긴 평가와 이야기',
-      content: (
-        <>
-          <BookCharts expanded>
-            <ReportChart
-              title="독자의 반응"
-              expanded
-              data={reaction.ratingDistribution.map((point) => ({
-                name: String(point.score),
-                value: point.count,
-              }))}
-            />
-          </BookCharts>
-          <div className="report-reaction">
-            <div className="book-detail-stats">
-              <div>
-                <b>{reaction.averageRating ?? '—'}</b>
-                <small>{t('평균 별점')}</small>
-              </div>
-              <div>
-                <b>{reaction.reviewCount}</b>
-                <small>{t('리뷰')}</small>
-              </div>
-              <div>
-                <b>{reaction.likeCount}</b>
-                <small>{t('좋아요')}</small>
-              </div>
-            </div>
-          </div>
-          {report.insights?.READER_REACTION && <p>{report.insights?.READER_REACTION}</p>}
-          <p>
-            {t('평균 별점')}{' '}
-            <strong>
-              {reaction.averageRating === null ? '—' : reaction.averageRating.toFixed(2)} / 10
-            </strong>{' '}
-            · {t('평점')} {reaction.ratingCount}
-            {t('개')} · {t('리뷰')} {reaction.reviewCount}
-            {t('개')} · {t('찜')} {reaction.wishCount}
-            {t('개')}
-          </p>
-          {!!reaction.topHashtags.length && (
-            <ul>
-              {reaction.topHashtags.map((tag) => (
-                <li key={tag.id}>
-                  #{tag.name} · {tag.count}
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      ),
-    });
-  const pages = [...new Set(report.pages)].flatMap((key) =>
-    options.filter((page) => page.key === key),
-  );
+      content: <ReactionReportStats report={report} />,
+    },
+  ];
   return (
     <ReportDetails
       pages={pages}
       generatedAt={report.generatedAt}
       expiresAt={report.expiresAt}
       navigation="report"
+      sample={sample}
     />
   );
 }
@@ -191,99 +87,123 @@ export function BookReportExplanations({ report }: { report: BookReportResponse 
 export function UserReportExplanations({ report }: { report: UserReportResponse }) {
   const { t } = useLanguage();
   const monthly = report.readingPattern.monthly;
-  const readCount = monthly.reduce((sum, point) => sum + point.count, 0);
+  const total = monthly.reduce((sum, x) => sum + x.count, 0);
+  const hasStatistics = report.reviewSample >= 5 && !report.pages.includes('DATA_COLLECTING');
   const options: ReportExplanation[] = [
+    {
+      key: 'AI_SUMMARY',
+      loading: hasStatistics && !report.aiComment?.trim(),
+      label: 'AI 요약',
+      title: 'AI 요약',
+      hideTitle: true,
+      content: (
+        <ReportSummary
+          text={hasStatistics ? report.aiComment : null}
+          collecting={!hasStatistics}
+          loading={hasStatistics && !report.aiComment?.trim()}
+          pendingMessage={
+            hasStatistics
+              ? 'AI 요약을 준비 중이에요. 준비되면 이곳에 표시돼요.'
+              : '공개 리뷰가 5개 이상 쌓이면 독서 리포트가 열려요.'
+          }
+        />
+      ),
+    },
     {
       key: 'READING_PATTERN',
       label: '독서 흐름',
       title: '읽음 기록으로 살펴보는 독서 흐름',
-      content: (
-        <>
-          <p>
-            {t('집계 기간')} {monthly[0]?.month ?? '—'} ~ {monthly.at(-1)?.month ?? '—'} ·{' '}
-            {t('읽음 등록')}{' '}
-            <strong>
-              {readCount}
-              {t('권')}
-            </strong>
-          </p>
-          <p>{t('월별 기록은 읽음 등록을 기준으로 해요. 공개 리뷰 수와는 다른 통계예요.')}</p>
-        </>
-      ),
+      content:
+        !hasStatistics || !monthly.length ? (
+          <ReportCollecting description="읽음 기록이 모이면 월별 독서 흐름을 볼 수 있어요." />
+        ) : (
+          <>
+            <p className="report-sample-note">
+              {t('집계 기간')} {monthly[0]?.month ?? '—'} ~ {monthly.at(-1)?.month ?? '—'} ·{' '}
+              {t('읽음 등록')}{' '}
+              <strong>
+                {total}
+                {t('권')}
+              </strong>
+            </p>
+            <ReportChart
+              title="월별 독서 기록"
+              expanded
+              data={monthly.map((x) => ({ name: x.month, value: x.count }))}
+              valueLabel="읽음 등록"
+              valueUnit="권"
+            />
+            <p className="report-sample-note">
+              {t('월별 기록은 읽음 등록을 기준으로 해요. 공개 리뷰 수와는 다른 통계예요.')}
+            </p>
+          </>
+        ),
     },
     {
       key: 'EMOTION_VOLUME',
       label: '감정',
       title: '공개 리뷰에 자주 남긴 감정',
-      content: (
-        <>
-          <p>
-            {t(
-              '감정은 공개 리뷰에서 선택한 횟수로 집계해요. 한 리뷰에서 여러 감정을 선택할 수 있어요.',
-            )}
-          </p>
-          <ul>
-            {report.emotionVolume.map((point) => (
-              <li key={point.id}>
-                {t(point.name)} · {point.count}
-                {t('회')}
-              </li>
-            ))}
-          </ul>
-        </>
-      ),
+      content:
+        !hasStatistics || !report.emotionVolume.length ? (
+          <ReportCollecting description="공개 리뷰의 감정 선택이 모이면 자주 남긴 감정을 볼 수 있어요." />
+        ) : (
+          <>
+            <FeaturedReportStats label="책에 남은 감정" items={report.emotionVolume} />
+            <p className="report-sample-note">
+              {t(
+                '감정은 공개 리뷰에서 선택한 횟수로 집계해요. 한 리뷰에서 여러 감정을 선택할 수 있어요.',
+              )}
+            </p>
+          </>
+        ),
     },
     {
       key: 'FAVORITE_GENRES',
       label: '장르',
       title: '기록을 통해 만난 나의 장르',
-      content: (
-        <>
-          <p>
-            {t('공개 리뷰에 기록한 도서의 장르 분포예요. 그래프와 아래 기록 수를 함께 살펴보세요.')}
-          </p>
-          <ul>
-            {report.favoriteGenres.map((point) => (
-              <li key={point.id}>
-                {t(point.name)} · {point.count}
-                {t('개')}
-              </li>
-            ))}
-          </ul>
-        </>
-      ),
+      content:
+        !hasStatistics || !report.favoriteGenres.length ? (
+          <ReportCollecting description="공개 리뷰가 모이면 기록한 도서의 장르를 볼 수 있어요." />
+        ) : (
+          <>
+            <FeaturedReportStats label="나의 장르 지도" items={report.favoriteGenres} unit="개" />
+            <p className="report-sample-note">
+              {t('공개 리뷰에 기록한 도서의 장르 분포예요. 기록 수와 비율을 함께 보여드려요.')}
+            </p>
+          </>
+        ),
     },
     {
       key: 'RECENT_KEYWORDS',
       label: '키워드',
       title: '최근 리뷰에서 자주 만난 키워드',
-      content: (
-        <>
-          <p>{t('최근 3개월의 공개 리뷰에서 자주 사용한 해시태그를 보여줘요.')}</p>
-          {report.recentKeywordFrom && (
-            <p>
-              {t('집계 시작')}{' '}
-              <time dateTime={report.recentKeywordFrom}>
-                {report.recentKeywordFrom.slice(0, 10)}
-              </time>
+      content:
+        !hasStatistics || !report.recentKeywords.length ? (
+          <ReportCollecting description="최근 공개 리뷰의 해시태그가 모이면 키워드를 볼 수 있어요." />
+        ) : (
+          <>
+            {report.recentKeywordFrom && (
+              <p className="report-sample-note">
+                {t('집계 시작')}{' '}
+                <time dateTime={report.recentKeywordFrom}>
+                  {report.recentKeywordFrom.slice(0, 10)}
+                </time>
+              </p>
+            )}
+            <KeywordReportStats items={report.recentKeywords} />
+            <p className="report-sample-note">
+              {t('최근 3개월의 공개 리뷰에서 자주 사용한 해시태그를 보여줘요.')}
             </p>
-          )}
-          <ul>
-            {report.recentKeywords.map((point) => (
-              <li key={point.id}>
-                #{point.name} · {point.count}
-                {t('회')}
-              </li>
-            ))}
-          </ul>
-        </>
-      ),
+          </>
+        ),
     },
   ];
-  const pages = report.pages.flatMap((key) => options.filter((page) => page.key === key));
+  const pages = options;
   return (
     <ReportDetails
       pages={pages}
+      title="나의 독서 리포트"
+      navigation="report"
       generatedAt={report.generatedAt}
       expiresAt={report.expiresAt}
       sampleCount={report.reviewSample}
