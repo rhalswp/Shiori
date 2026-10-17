@@ -133,6 +133,37 @@ const start = () =>
     </LanguageProvider>,
   );
 
+it.each(['취향에 맞는 잔잔한 이야기를 추천해요.', '   '])(
+  'shows the member recommendation first with reason or fallback: %s',
+  async (reason) => {
+    authenticated = true;
+    window.history.replaceState(null, '', '/#/');
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      const path = new URL(String(url), 'http://localhost').pathname;
+      if (path.endsWith('/main/hero/personal')) return envelope({ book, reason });
+      if (path.endsWith('/main/hero/common'))
+        return envelope({ recentlyRead: null, emotion: null, genre: null });
+      if (path.endsWith('/main/popular-reviews')) return envelope({ reviews: [] });
+      if (path.endsWith('/main/best-books')) return envelope({ books: [] });
+      if (path.endsWith('/main/recommended-books'))
+        return envelope({ generatedDate: '2026-10-17', books: [] });
+      if (path.endsWith('/main/sentences')) return envelope({ sentences: [] });
+      if (path.endsWith('/main/curation')) return envelope({ reviews: [] });
+      return original(url, init);
+    });
+    start();
+    await screen.findByText('당신을 위한 추천');
+    const hero = within(screen.getByRole('region', { name: '오늘의 책' }));
+    expect(hero.getByRole('button', { name: '1번째 추천' }).getAttribute('aria-pressed')).toBe('true');
+    await waitFor(() => expect(hero.getByText(book.title)).toBeTruthy());
+    if (reason.trim()) expect(hero.getByText(reason)).toBeTruthy();
+    else expect(hero.getByText('좋아하는 장르와 마음에 남은 감정으로')).toBeTruthy();
+    await userEvent.setup().click(hero.getByRole('button', { name: '내 취향 둘러보기' }));
+    await waitFor(() => expect(window.location.hash).toBe('#/books/401'));
+  },
+);
+
 it.each(['hero/common', 'recommended-books', 'popular-reviews', 'sentences', 'hero/personal'])(
   'isolates the home %s failure and retries only that endpoint',
   async (endpoint) => {
