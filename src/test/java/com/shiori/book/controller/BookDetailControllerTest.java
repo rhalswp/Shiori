@@ -7,6 +7,7 @@ import com.shiori.global.security.config.SecurityConfig;
 import com.shiori.global.security.handler.RestAccessDeniedHandler;
 import com.shiori.global.security.handler.RestAuthenticationEntryPoint;
 import com.shiori.global.security.jwt.JwtRoleConverter;
+import com.shiori.book.support.BookViewClientIpResolver;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -30,6 +31,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class BookDetailControllerTest {
 
     private static final Long BOOK_ID = 10L;
+    private static final String VIEWER_KEY = "user:20";
+    private static final String CLIENT_IP =
+            "203.0.113.20";
+
+    private static final String GUEST_VIEWER_KEY =
+            "ip:" + CLIENT_IP;
 
     @Autowired
     private MockMvc mockMvc;
@@ -52,6 +59,9 @@ class BookDetailControllerTest {
     @MockitoBean
     private RestAccessDeniedHandler accessDeniedHandler;
 
+    @MockitoBean
+    private BookViewClientIpResolver clientIpResolver;
+
     @Test
     void returnsBookDetailForGuest() throws Exception {
 
@@ -59,6 +69,9 @@ class BookDetailControllerTest {
                 BOOK_ID,
                 null
         )).thenReturn(response(false, false));
+
+        when(clientIpResolver.resolve(any()))
+                .thenReturn(CLIENT_IP);
 
         mockMvc.perform(
                         get("/api/v1/books/{bookId}", BOOK_ID)
@@ -84,7 +97,12 @@ class BookDetailControllerTest {
                 .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
                 .andExpect(jsonPath("$.error").isEmpty());
 
-        verifyNoInteractions(bookViewService);
+        verify(clientIpResolver).resolve(any());
+
+        verify(bookViewService).record(
+                BOOK_ID,
+                GUEST_VIEWER_KEY
+        );
 
         verify(bookDetailService).getDetail(
                 BOOK_ID,
@@ -117,29 +135,16 @@ class BookDetailControllerTest {
                 );
 
         verify(bookViewService).record(
-                BOOK_ID, 20L
+                BOOK_ID,
+                VIEWER_KEY
         );
 
         verify(bookDetailService).getDetail(
                 BOOK_ID,
                 20L
         );
-    }
 
-    @Test
-    void allowsBookDetailWithoutAuthentication() throws Exception {
-
-        when(bookDetailService.getDetail(
-                BOOK_ID,
-                null
-        )).thenReturn(response(false, false));
-
-        mockMvc.perform(
-                        get("/api/v1/books/{bookId}", BOOK_ID)
-                )
-                .andExpect(status().isOk());
-
-        verifyNoInteractions(bookViewService);
+        verifyNoInteractions(clientIpResolver);
     }
 
     private BookDetailResponse response(

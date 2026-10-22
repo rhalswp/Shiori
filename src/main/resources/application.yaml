@@ -1,6 +1,10 @@
 shiori:
+  book-view:
+    trusted-proxies: ${BOOK_VIEW_TRUSTED_PROXIES:127.0.0.1,::1}
+
   review-image:
     cleanup-cron: "${REVIEW_IMAGE_CLEANUP_CRON:0 0 * * * *}"
+
   jwt:
     secret-base64: ${JWT_SECRET_BASE64}
     issuer: ${JWT_ISSUER:shiori}
