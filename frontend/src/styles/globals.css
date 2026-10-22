@@ -4470,7 +4470,6 @@ html[lang='ja'] .primary-nav button {
   width: 100%;
   max-width: 640px;
   margin-inline: auto;
-  align-items: start;
 }
 .profile-shelf-grid > .review-card,
 .profile-shelf-grid > .shelf-book {
@@ -4481,11 +4480,34 @@ html[lang='ja'] .primary-nav button {
 .profile-shelf-grid .review-photo {
   display: block;
 }
-.profile-shelf-grid img {
-  height: auto;
-  max-height: none !important;
-  aspect-ratio: auto !important;
+.profile-shelf-grid > .catalog-result-card {
+  display: grid;
+  grid-template-rows: 280px 220px;
+  overflow: hidden;
+}
+/* 서재에서는 이미지 원본 크기와 관계없이 같은 표지 공간을 사용해요. */
+.profile-shelf-grid .catalog-result-photo {
+  display: block;
+  width: 100%;
+  height: 280px;
+  overflow: hidden;
+}
+.profile-shelf-grid .catalog-result-photo img {
+  width: 100%;
+  height: 100%;
   object-fit: contain;
+}
+.profile-shelf-grid .catalog-result-content {
+  grid-row: 2;
+  min-height: 0;
+  overflow: hidden;
+}
+.profile-shelf-grid .catalog-result-title h3,
+.profile-shelf-grid .catalog-result-meta p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .profile-shelf-grid .api-result-image {
   display: block;
