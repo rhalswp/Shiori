@@ -4470,6 +4470,7 @@ html[lang='ja'] .primary-nav button {
   width: 100%;
   max-width: 640px;
   margin-inline: auto;
+  align-items: start;
 }
 .profile-shelf-grid > .review-card,
 .profile-shelf-grid > .shelf-book {
@@ -4480,34 +4481,20 @@ html[lang='ja'] .primary-nav button {
 .profile-shelf-grid .review-photo {
   display: block;
 }
-.profile-shelf-grid > .catalog-result-card {
-  display: grid;
-  grid-template-rows: 280px 220px;
-  overflow: hidden;
-}
-/* 서재에서는 이미지 원본 크기와 관계없이 같은 표지 공간을 사용해요. */
+/* 서재 표지는 가로 폭에 맞춰 길쭉한 비율만 통일하고, 카드 내용은 자연스럽게 늘어나요. */
 .profile-shelf-grid .catalog-result-photo {
   display: block;
   width: 100%;
-  height: 280px;
-  overflow: hidden;
 }
-.profile-shelf-grid .catalog-result-photo img {
+.profile-shelf-grid .catalog-result-photo img,
+.profile-shelf-grid .review-photo > img,
+.profile-shelf-grid .book-cover.has-cover img {
+  display: block;
   width: 100%;
-  height: 100%;
+  height: auto;
+  max-height: none;
+  aspect-ratio: 2 / 3;
   object-fit: contain;
-}
-.profile-shelf-grid .catalog-result-content {
-  grid-row: 2;
-  min-height: 0;
-  overflow: hidden;
-}
-.profile-shelf-grid .catalog-result-title h3,
-.profile-shelf-grid .catalog-result-meta p {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
 }
 .profile-shelf-grid .api-result-image {
   display: block;
