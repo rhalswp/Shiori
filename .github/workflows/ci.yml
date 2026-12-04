@@ -1,0 +1,45 @@
+name: Backend CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      DB_URL: jdbc:postgresql://localhost:5433/shiori_test
+      DB_USERNAME: shiori_test
+      REDIS_PORT: "6379"
+      RUN_REDIS_INTEGRATION_TESTS: "true"
+      GEMINI_ENABLED: "false"
+      SEARCH_REINDEX_ON_STARTUP: "false"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+
+      - name: Prepare test credentials
+        run: |
+          password=$(openssl rand -hex 24)
+          echo "TEST_DB_PASSWORD=$password" >> "$GITHUB_ENV"
+          echo "DB_PASSWORD=$password" >> "$GITHUB_ENV"
+          echo "JWT_SECRET_BASE64=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+
+      - name: Start test services
+        run: |
+          docker compose --profile test-db up -d --wait postgres redis
+          timeout 60 bash -c 'until docker compose exec -T postgres pg_isready -U shiori_test -d shiori_test; do sleep 1; done'
+          timeout 60 bash -c 'until docker compose exec -T redis redis-cli ping | grep -qx PONG; do sleep 1; done'
+
+      - name: Run tests and build
+        run: bash ./gradlew build
