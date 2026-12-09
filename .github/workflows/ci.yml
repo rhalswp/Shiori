@@ -15,6 +15,7 @@ jobs:
       DB_URL: jdbc:postgresql://localhost:5433/shiori_test
       DB_USERNAME: shiori_test
       REDIS_PORT: "6379"
+      ELASTICSEARCH_URIS: http://localhost:9200
       RUN_REDIS_INTEGRATION_TESTS: "true"
       GEMINI_ENABLED: "false"
       SEARCH_REINDEX_ON_STARTUP: "false"
@@ -37,9 +38,18 @@ jobs:
 
       - name: Start test services
         run: |
-          docker compose --profile test-db up -d --wait postgres redis
+          docker compose --profile test-db up -d --build --wait postgres redis elasticsearch
           timeout 60 bash -c 'until docker compose exec -T postgres pg_isready -U shiori_test -d shiori_test; do sleep 1; done'
           timeout 60 bash -c 'until docker compose exec -T redis redis-cli ping | grep -qx PONG; do sleep 1; done'
+          for attempt in {1..20}; do
+            if curl -fsS --max-time 7 "$ELASTICSEARCH_URIS/_cluster/health?wait_for_status=yellow&timeout=5s" |
+              jq -e '.timed_out == false and (.status == "yellow" or .status == "green")'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs --tail=100 elasticsearch
+          exit 1
 
       - name: Run tests and build
         run: bash ./gradlew build
