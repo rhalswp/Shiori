@@ -1,0 +1,46 @@
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+umask 077
+
+cd /opt/shiori
+exec 9>.deploy.lock
+flock -n 9 || { echo "Another deployment is running" >&2; exit 1; }
+candidate=$(mktemp .app.jar.XXXXXXXX)
+trap 'rm -f -- "$candidate"' EXIT
+
+# Receive the JAR on stdin. The caller supplies its SHA-256 on the first line.
+IFS= read -r expected
+[[ $expected =~ ^[0-9a-f]{64}$ ]] || exit 1
+cat > "$candidate"
+test -s "$candidate"
+printf '%s  %s\n' "$expected" "$candidate" | sha256sum --check --status
+chown root:shiori-app "$candidate"
+chmod 0640 "$candidate"
+
+healthy() {
+    for attempt in {1..60}; do
+        if [[ $(curl -s -o /dev/null -w '%{http_code}' --max-time 2 \
+            http://127.0.0.1:8080/api/v1/meta/genres) == 200 ]]; then
+            return 0
+        fi
+        sleep 2
+    done
+    return 1
+}
+
+ln -fT app.jar app.previous.jar
+mv -fT "$candidate" app.jar
+if systemctl restart shiori.service && healthy; then
+    echo "Shiori deployment passed the health check"
+    exit 0
+fi
+
+echo "Deployment failed. Restoring the previous JAR" >&2
+mv -fT app.previous.jar app.jar
+systemctl restart shiori.service && healthy || {
+    echo "Rollback health check failed" >&2
+    exit 1
+}
+echo "Previous JAR restored and healthy" >&2
+exit 1
