@@ -144,16 +144,13 @@ public class BookReportStatsService {
                     ? "AI 초기 분석에서 " : "감정 분석에서 ";
             result.put(Page.EMOTION_ANALYSIS, names.isEmpty()
                     ? "감정 자료는 있지만 현재 양의 점수로 나타난 주요 감정은 없어요."
-                    : prefix + names + " 점수가 높게 나타났어요. 독자 인원 비율을 뜻하지는 않아요.");
+                    : prefix + names + " 감정이 두드러졌어요.");
         }
         if (reactions.hasData()) {
             String text = reactions.averageRating() != null
                     ? "등록 평점 " + reactions.ratingCount() + "건의 평균은 "
                     + reactions.averageRating().stripTrailingZeros().toPlainString() + "점이에요."
                     : "현재 " + reactions.wishCount() + "명이 읽고 싶은 책으로 등록했어요.";
-            if (reactions.aiReviewCount() > 0) {
-                text += " 리뷰 집계에는 AI 작성분 " + reactions.aiReviewCount() + "건이 포함돼요.";
-            }
             result.put(Page.READER_REACTION, text);
         }
         return Map.copyOf(result);
