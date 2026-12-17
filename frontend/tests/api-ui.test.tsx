@@ -155,12 +155,73 @@ it.each(['취향에 맞는 잔잔한 이야기를 추천해요.', '   '])(
     start();
     await screen.findByText('당신을 위한 추천');
     const hero = within(screen.getByRole('region', { name: '오늘의 책' }));
-    expect(hero.getByRole('button', { name: '1번째 추천' }).getAttribute('aria-pressed')).toBe('true');
+    expect(hero.getByRole('button', { name: '1번째 추천' }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
     await waitFor(() => expect(hero.getByText(book.title)).toBeTruthy());
     if (reason.trim()) expect(hero.getByText(reason)).toBeTruthy();
     else expect(hero.getByText('좋아하는 장르와 마음에 남은 감정으로')).toBeTruthy();
     await userEvent.setup().click(hero.getByRole('button', { name: '내 취향 둘러보기' }));
     await waitFor(() => expect(window.location.hash).toBe('#/books/401'));
+  },
+);
+
+it.each(['guest', 'member', 'empty'])(
+  'prioritizes the correct first slide for %s',
+  async (mode) => {
+    authenticated = mode !== 'guest';
+    window.history.replaceState(null, '', '/#/');
+    const original = vi.mocked(fetch).getMockImplementation()!;
+    const calls: string[] = [];
+    let restore!: () => void, recommend!: () => void, notify!: () => void;
+    const session = new Promise<void>((resolve) => {
+      restore = resolve;
+    });
+    const personal = new Promise<void>((resolve) => {
+      recommend = resolve;
+    });
+    const notices = new Promise<void>((resolve) => {
+      notify = resolve;
+    });
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      const path = String(url).split('?')[0];
+      if (path.endsWith('/auth/reissue')) await session;
+      if (path.includes('/notification')) await notices;
+      if (!path.includes('/main/')) return original(url, init);
+      const endpoint = path.split('/main/')[1];
+      calls.push(endpoint);
+      if (endpoint === 'hero/common')
+        return envelope({ recentlyRead: book, emotion: null, genre: null });
+      if (endpoint === 'hero/personal') {
+        await personal;
+        return envelope(mode === 'empty' ? null : { book, reason: 'Member only' });
+      }
+      if (endpoint === 'recommended-books') return envelope({ books: [book], generatedDate: '' });
+      if (endpoint === 'sentences') return envelope({ sentences: [] });
+      if (endpoint === 'best-books') return envelope({ books: [] });
+      return envelope({ reviews: [] });
+    });
+    start();
+    await waitFor(() => expect(document.querySelector('.recommend-grid h3')).toBeTruthy());
+    expect(calls[0]).toBe('hero/common');
+    expect(calls).not.toContain('hero/personal');
+    expect(document.querySelector('.hero-placeholder')).toBeTruthy();
+    restore();
+    if (authenticated) {
+      await waitFor(() => expect(calls).toContain('hero/personal'));
+      expect(document.querySelector('.hero-placeholder')).toBeTruthy();
+    }
+    recommend();
+    await waitFor(() => expect(document.querySelector('.hero-copy')).toBeTruthy());
+    expect(document.querySelector('.hero-copy')!.textContent!.includes('Member only')).toBe(
+      mode === 'member',
+    );
+    expect(document.querySelectorAll('.hero-dot')).toHaveLength(mode === 'empty' ? 3 : 4);
+    expect(calls.filter((x) => x === 'hero/common')).toHaveLength(1);
+    if (!authenticated) expect(calls).not.toContain('hero/personal');
+    await act(async () => {
+      notify();
+    });
   },
 );
 

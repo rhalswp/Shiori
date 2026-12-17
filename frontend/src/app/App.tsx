@@ -560,7 +560,7 @@ export default function App() {
         >
           {translateContent(
             a.backend ? (
-              <ApiScreen key={route + ':' + accountKey} />
+              <ApiScreen key={parts.length ? route + ':' + accountKey : route} />
             ) : parts.length === 0 ? (
               <Home />
             ) : parts[0] === 'books' && id ? (
