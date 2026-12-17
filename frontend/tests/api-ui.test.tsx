@@ -1389,3 +1389,29 @@ describe('API-backed frontend', () => {
     );
   });
 });
+
+it('starts a single report request before book detail resolves', async () => {
+  window.history.replaceState(null, '', '/#/books/401');
+  const original = vi.mocked(fetch).getMockImplementation()!;
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let reports = 0;
+  let started = false;
+  vi.mocked(fetch).mockImplementation(async (url, init) => {
+    const path = String(url).split('?')[0];
+    if (path.endsWith('/books/401')) {
+      started = true;
+      await waiting;
+    }
+    if (path.endsWith('/books/401/report')) reports++;
+    return original(url, init);
+  });
+  start();
+  await waitFor(() => expect(reports).toBe(1));
+  expect(started).toBe(true);
+  release();
+  await waitFor(() => expect(document.querySelector('.book-detail-top')).toBeTruthy());
+  expect(reports).toBe(1);
+});

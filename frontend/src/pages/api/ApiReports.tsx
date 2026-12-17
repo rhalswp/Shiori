@@ -126,7 +126,7 @@ function ReportPlaceholder({
   );
 }
 export function ApiBookReport({ id }: { id: number }) {
-  const q = useReportData(id, booksApi.report, bookSummaryPending);
+  const q = useReportData(id, booksApi.report, bookSummaryPending, 'book');
   return q.data ? (
     <>
       <ReportRefresh {...q} />
@@ -137,7 +137,7 @@ export function ApiBookReport({ id }: { id: number }) {
   );
 }
 export function ApiUserReport({ id }: { id: number }) {
-  const q = useReportData(id, usersApi.report, userSummaryPending);
+  const q = useReportData(id, usersApi.report, userSummaryPending, 'user');
   return q.data ? (
     <>
       <ReportRefresh {...q} />

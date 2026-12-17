@@ -1,8 +1,9 @@
+import { clearReports, reportSlot, invalidateReviewReports } from '@/api/reportCache';
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { BookReportResponse, UserReportResponse } from '@/api/contracts';
 import { booksApi, usersApi } from '@/api/services';
-import { ApiError } from '@/api/http';
+import { ApiError, clearSession, setSession } from '@/api/http';
 import { useReportData } from '@/pages/api/useReportData';
 vi.mock('@/components/shiori/ReportChart', () => ({
   ReportChart: ({ title }: { title: string }) => <div>{title}</div>,
@@ -15,6 +16,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  clearReports();
   vi.restoreAllMocks();
   vi.useRealTimers();
   localStorage.clear();
@@ -305,4 +307,81 @@ it('keeps the user AI card during initial loading, retryable error and a 204 col
   expect(screen.getByRole('tab', { name: 'AI 요약' }).hasAttribute('disabled')).toBe(false);
   expect(screen.getByRole('region', { name: 'AI 요약' }).getAttribute('aria-busy')).toBe('false');
   expect(screen.getByText('공개 리뷰가 5개 이상 쌓이면 독서 리포트가 열려요.')).toBeTruthy();
+});
+
+it.each(['book', 'user'] as const)(
+  'renders cached %s data immediately while revalidating',
+  async (kind) => {
+    const pending = () => false;
+    let finish!: (value: string) => void;
+    const loader = vi
+      .fn()
+      .mockResolvedValueOnce('first')
+      .mockImplementationOnce(
+        () =>
+          new Promise<string>((resolve) => {
+            finish = resolve;
+          }),
+      );
+    const open = () => renderHook(() => useReportData(51, loader, pending, kind));
+    const first = open();
+    await act(async () => {});
+    first.unmount();
+    const next = open();
+    expect(next.result.current.data).toBe('first');
+    expect(next.result.current.loading).toBe(false);
+    expect(next.result.current.refreshing).toBe(true);
+    await act(async () => {
+      finish('second');
+    });
+    expect(next.result.current.data).toBe('second');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30000);
+    });
+    expect(loader).toHaveBeenCalledTimes(2);
+  },
+);
+
+it('bounds the cache, expires entries and isolates sessions including late writes', () => {
+  for (let id = 0; id <= 50; id++) reportSlot('book', id).store(id);
+  expect(reportSlot('book', 0).read()).toBeUndefined();
+  expect(reportSlot('book', 1).read()).toBe(1);
+  vi.advanceTimersByTime(300000);
+  expect(reportSlot('book', 50).read()).toBeUndefined();
+  const previous = reportSlot('user', 1);
+  previous.store('private');
+  setSession('other', false);
+  previous.store('late');
+  expect(reportSlot('user', 1).read()).toBeUndefined();
+  reportSlot('user', 1).store('other');
+  clearSession();
+  expect(reportSlot('user', 1).read()).toBeUndefined();
+});
+
+it('invalidates affected reports and covers edits with an unknown prior book', () => {
+  for (const kind of ['book', 'user'] as const)
+    for (const id of [1, 2]) reportSlot(kind, id).store(kind);
+  invalidateReviewReports(1, 2);
+  expect(reportSlot('user', 1).read()).toBeUndefined();
+  expect(reportSlot('book', 2).read()).toBeUndefined();
+  expect(reportSlot('user', 2).read()).toBe('user');
+  expect(reportSlot('book', 1).read()).toBe('book');
+  invalidateReviewReports(1, undefined);
+  expect(reportSlot('book', 1).read()).toBeUndefined();
+});
+
+it('retains cached data on temporary failure but clears it on permission denial', async () => {
+  reportSlot('user', 1).store('private');
+  const loader = vi
+    .fn()
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockRejectedValueOnce(new ApiError(403, 'FORBIDDEN', 'denied'));
+  const hook = renderHook(() => useReportData(1, loader, Boolean, 'user'));
+  await act(async () => {});
+  expect(hook.result.current.data).toBe('private');
+  await act(async () => {
+    hook.result.current.retry();
+  });
+  expect(hook.result.current.data).toBeUndefined();
+  expect(reportSlot('user', 1).read()).toBeUndefined();
 });

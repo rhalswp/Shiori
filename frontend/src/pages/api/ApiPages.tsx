@@ -1,3 +1,4 @@
+import { invalidateReviewReports } from '@/api/reportCache';
 import { ApiBestBooks } from './ApiBestBooks';
 import { ApiBookReviews } from './ApiBookReviews';
 import { CatalogResultCard } from '@/components/shiori/CatalogResultCard';
@@ -232,7 +233,22 @@ export function ApiBookDetail({ id }: { id: number }) {
       a.setRemoteShelf?.(id, q.data.isRead ? 'READ' : q.data.isWished ? 'WISH' : null);
     }
   }, [q.data]);
-  if (q.loading || q.error || !q.data) return <ApiStatus {...q} />;
+  const report = (
+    <section key="report" className="book-report">
+      <SectionHead eyebrow="READING INSIGHTS" title={t('이 책을 읽은 마음들')} />
+      <Suspense fallback={<ApiStatus loading error="" />}>
+        <Reports id={id} kind="book" />
+      </Suspense>
+    </section>
+  );
+  if (q.loading)
+    return (
+      <>
+        <ApiStatus {...q} />
+        {report}
+      </>
+    );
+  if (q.error || !q.data) return <ApiStatus {...q} />;
   const b = {
     ...q.data,
     ...(a.catalog?.books.find((book) => book.id === id)?.isRead !== undefined
@@ -286,12 +302,7 @@ export function ApiBookDetail({ id }: { id: number }) {
           </div>
         </div>
       </section>
-      <section className="book-report">
-        <SectionHead eyebrow="READING INSIGHTS" title={t('이 책을 읽은 마음들')} />
-        <Suspense fallback={<ApiStatus loading error="" />}>
-          <Reports id={id} kind="book" />
-        </Suspense>
-      </section>
+      {report}
       <TabBar
         value={tab}
         onChange={setTab}
@@ -593,6 +604,7 @@ export function ApiReviewDetail({ id }: { id: number }) {
                   () =>
                     void run(async () => {
                       await reviewsApi.remove(id);
+                      invalidateReviewReports(r.author.id, r.book?.id ?? null);
                       a.nav('/mypage');
                     }),
                 )
@@ -758,7 +770,26 @@ export function ApiProfile({ userId }: { userId?: number }) {
     if (q.data) a.backend?.cacheReviews(q.data.reviews.content);
   }, [q.data]);
   if (!id && !a.auth) return <Auth mode="login" />;
-  if (q.loading || q.error || !q.data) return <ApiStatus {...q} />;
+  const report = (
+    <section key="report" className="home-section">
+      <SectionHead eyebrow="MY READING REPORT" title={t('책으로 그려보는 나의 취향')} />
+      {a.auth ? (
+        <Suspense fallback={<ApiStatus loading error="" />}>
+          <Reports id={id!} kind="user" />
+        </Suspense>
+      ) : (
+        <EmptyState title={t('로그인하면 독서 취향을 볼 수 있어요')} />
+      )}
+    </section>
+  );
+  if (q.loading)
+    return (
+      <div className="profile-page">
+        <ApiStatus {...q} />
+        {report}
+      </div>
+    );
+  if (q.error || !q.data) return <ApiStatus {...q} />;
   const { profile, reviews, sentences, goal } = q.data;
   return (
     <div className="profile-page">
@@ -843,16 +874,7 @@ export function ApiProfile({ userId }: { userId?: number }) {
           </button>
         </section>
       )}
-      <section className="home-section">
-        <SectionHead eyebrow="MY READING REPORT" title={t('책으로 그려보는 나의 취향')} />
-        {a.auth ? (
-          <Suspense fallback={<ApiStatus loading error="" />}>
-            <Reports id={id!} kind="user" />
-          </Suspense>
-        ) : (
-          <EmptyState title={t('로그인하면 독서 취향을 볼 수 있어요')} />
-        )}
-      </section>
+      {report}
       <section className="home-section">
         <SectionHead
           eyebrow="READING NOTES"

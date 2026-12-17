@@ -1,3 +1,4 @@
+import { invalidateReviewReports } from '@/api/reportCache';
 import { bookView, reviewView, selectedIds } from '@/api/adapters';
 import type * as C from '@/api/contracts';
 import {
@@ -232,6 +233,9 @@ export function useRemoteBindings(a: AppModel): AppModel {
       },
       draft.editingId || draft.id || undefined,
     );
+    if (status === 'PUBLISHED' || draft.editingId) {
+      invalidateReviewReports(a.profile.id, draft.editingId ? undefined : draft.bookId || null);
+    }
     if (currentApp.current.editor === draft) a.setDirty(false);
     return result.id;
   };
