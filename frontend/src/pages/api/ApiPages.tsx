@@ -13,7 +13,7 @@ import {
   reviewView,
 } from '@/api/adapters';
 import type * as C from '@/api/contracts';
-import { errorMessage } from '@/api/http';
+import { errorMessage, getSessionVersion } from '@/api/http';
 import { LIMITS, mergeCursorItems } from '@/api/policies';
 import { booksApi, mainApi, reviewsApi, usersApi } from '@/api/services';
 import {
@@ -43,20 +43,27 @@ export function ApiHome() {
     { t } = useLanguage();
   // Each section keeps its own loading/error/retry state so a partial outage
   // cannot hide unrelated home content.
-  const hero = useRemoteData(() => mainApi.hero(), [a.auth]);
-  const popular = useRemoteData(() => mainApi.popularReviews(), [a.auth]);
-  const recommended = useRemoteData(() => mainApi.recommended(), [a.auth]);
-  const sentences = useRemoteData(() => mainApi.sentences(), [a.auth]);
-  const personal = useRemoteData(
-    () => (a.auth ? mainApi.personal() : Promise.resolve(null)),
-    [a.auth, a.profile.id],
-  );
+  const backend = a.backend!;
+  const hero = useRemoteData(mainApi.hero, []);
+  const recommended = useRemoteData(mainApi.recommended, []);
+  const popular = useRemoteData(mainApi.popularReviews, []);
+  const sentences = useRemoteData(mainApi.sentences, []);
+  const memberKey = backend.authReady && a.auth ? getSessionVersion() + ':' + a.profile.id : null;
+  const personal = useRemoteData(async () => {
+    if (memberKey === null) return null;
+    return { memberKey, result: await mainApi.personal() };
+  }, [memberKey]);
+  // Child effects run first. Mount metadata-dependent rows after the hero request starts.
+  const [started, setStarted] = useState(false);
+  useEffect(() => setStarted(true), []);
+  const memberResult = personal.data?.memberKey === memberKey ? personal.data : null;
+  const waiting = !backend.authReady || (a.auth && !memberResult && !personal.error);
   const d = {
       hero: hero.data ?? { recentlyRead: null, emotion: null, genre: null },
       popular: popular.data ?? { reviews: [] },
       recommended: recommended.data ?? { books: [], generatedDate: '' },
       sentences: sentences.data ?? { sentences: [] },
-      personal: personal.data,
+      personal: memberResult?.result,
     },
     cards = [
       d.hero.recentlyRead,
@@ -114,17 +121,25 @@ export function ApiHome() {
     },
   ];
   // Keep the public introduction first for guests; members start with their recommendation.
-  const orderedSlides = a.auth ? [slides[3], ...slides.slice(0, 3)] : slides;
+  const orderedSlides = d.personal?.book
+    ? [slides[3], ...slides.slice(0, 3)]
+    : a.auth
+      ? slides.slice(0, 3)
+      : slides;
   return (
     <>
-      {hero.loading || hero.error ? (
+      {waiting || (hero.loading && !d.personal?.book) ? (
+        <section className="hero-banner" aria-busy="true" aria-label={t('홈 추천 배너')}>
+          <div className="hero-placeholder" role="status" />
+        </section>
+      ) : hero.error && !d.personal?.book ? (
         <section aria-label={t('홈 추천 배너')}>
           <ApiStatus {...hero} />
         </section>
       ) : (
-        <HomeHero slides={orderedSlides} />
+        <HomeHero key={memberKey} slides={orderedSlides} />
       )}
-      {a.auth && (personal.loading || personal.error) && (
+      {a.auth && personal.error && (
         <section aria-label={t('회원 추천')}>
           <ApiStatus {...personal} />
         </section>
@@ -171,12 +186,18 @@ export function ApiHome() {
           </div>
         )}
       </section>
-      <section className="home-section curation-section">
-        <SectionHead eyebrow="YOUR NEXT CHAPTER" title={t('어떤 이야기를 읽고 싶나요?')} />
-        <ApiCurationRow kind="GENRE" knownBooks={[...d.recommended.books, ...cards]} />
-        <ApiCurationRow kind="EMOTION" knownBooks={[...d.recommended.books, ...cards]} />
-      </section>
-      <ApiBestBooks />
+      {backend.error ? (
+        <ApiStatus loading={false} error={backend.error} retry={backend.retry} />
+      ) : started && backend.ready ? (
+        <>
+          <section className="home-section curation-section">
+            <SectionHead eyebrow="YOUR NEXT CHAPTER" title={t('어떤 이야기를 읽고 싶나요?')} />
+            <ApiCurationRow kind="GENRE" knownBooks={[...d.recommended.books, ...cards]} />
+            <ApiCurationRow kind="EMOTION" knownBooks={[...d.recommended.books, ...cards]} />
+          </section>
+          <ApiBestBooks />
+        </>
+      ) : null}
       {sentences.loading || sentences.error ? (
         <section className="home-section" aria-label={t('책 속 문장')}>
           <ApiStatus {...sentences} />

@@ -13,6 +13,8 @@ export function queryString(input: Query = {}): string {
 }
 const get = <T>(p: string, q?: Query, signal?: AbortSignal) =>
   apiData<T>(p + queryString(q), { signal });
+// Public reads must survive session changes during startup.
+const publicGet = <T>(path: string) => apiData<T>(path, { auth: 'none' });
 const protectedGet = <T>(p: string, q?: Query, signal?: AbortSignal) =>
   apiData<T>(p + queryString(q), { signal, auth: 'required' });
 const write = <T>(p: string, method: string, body?: unknown) =>
@@ -70,8 +72,8 @@ export const authApi = {
   },
 };
 export const metaApi = {
-  genres: () => get<C.GenreListResponse>('/meta/genres'),
-  emotions: () => get<C.EmotionListResponse>('/meta/emotions'),
+  genres: () => publicGet<C.GenreListResponse>('/meta/genres'),
+  emotions: () => publicGet<C.EmotionListResponse>('/meta/emotions'),
 };
 export const booksApi = {
   list: (q: SearchQuery = {}, signal?: AbortSignal) =>
@@ -156,9 +158,9 @@ export const usersApi = {
   removeSentence: (id: number) => write<null>(`/sentences/${id}`, 'DELETE'),
 };
 export const mainApi = {
-  hero: () => get<C.MainHeroCommonResponse>('/main/hero/common'),
+  hero: () => publicGet<C.MainHeroCommonResponse>('/main/hero/common'),
   personal: () => protectedGet<C.MainHeroPersonalResponse | null>('/main/hero/personal'),
-  popularReviews: () => get<C.PopularReviewsResponse>('/main/popular-reviews'),
+  popularReviews: () => publicGet<C.PopularReviewsResponse>('/main/popular-reviews'),
   bestBooks: (
     filter: { genreId: number; emotionId?: never } | { emotionId: number; genreId?: never },
     signal?: AbortSignal,
@@ -172,8 +174,8 @@ export const mainApi = {
   },
   curation: (type: 'GENRE' | 'EMOTION', targetId: number) =>
     get<C.CuratedReviewsResponse>('/main/curation', { type, targetId }),
-  recommended: () => get<C.RecommendedBooksResponse>('/main/recommended-books'),
-  sentences: () => get<C.SentencesResponse>('/main/sentences'),
+  recommended: () => publicGet<C.RecommendedBooksResponse>('/main/recommended-books'),
+  sentences: () => publicGet<C.SentencesResponse>('/main/sentences'),
 };
 export const notificationsApi = {
   list: (q: PageQuery = {}) =>

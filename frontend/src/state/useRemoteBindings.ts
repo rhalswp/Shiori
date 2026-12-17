@@ -16,6 +16,7 @@ import type { AppModel, Draft, Profile } from './AppContext';
 
 export interface RemoteBindings {
   ready: boolean;
+  authReady: boolean;
   error: string;
   retry: () => void;
   loadMoreNotices: () => Promise<void>;
@@ -43,6 +44,7 @@ export interface RemoteBindings {
 }
 export function useRemoteBindings(a: AppModel): AppModel {
   const [ready, setReady] = useState(false),
+    [authReady, setAuthReady] = useState(false),
     [error, setError] = useState(''),
     [attempt, setAttempt] = useState(0);
   const [books, setBooks] = useState<Book[]>([]),
@@ -98,7 +100,9 @@ export function useRemoteBindings(a: AppModel): AppModel {
     });
   const refreshProfile = async () => applyProfile(await usersApi.me());
   const refreshNotices = async () => {
+    const version = getSessionVersion();
     const [list, count] = await Promise.all([notificationsApi.list(), notificationsApi.unread()]);
+    if (version !== getSessionVersion()) return;
     noticePage.current = 0;
     setNoticesHasNext(list.hasNext);
     setUnreadCount(count.unreadCount);
@@ -120,7 +124,12 @@ export function useRemoteBindings(a: AppModel): AppModel {
     await refreshProfile();
     if (version !== getSessionVersion()) return;
     a.setAuth(true);
-    await Promise.allSettled([refreshNotices(), notificationsApi.settings().then(setSettings)]);
+    void Promise.allSettled([
+      refreshNotices(),
+      notificationsApi.settings().then((value) => {
+        if (version === getSessionVersion()) setSettings(value);
+      }),
+    ]);
   };
   useEffect(() => {
     if (!API_MODE) return;
@@ -136,37 +145,43 @@ export function useRemoteBindings(a: AppModel): AppModel {
     };
     window.addEventListener('shiori:session-changed', reset);
     setReady(false);
+    setAuthReady(false);
     setError('');
     (async () => {
       try {
-        const [g, e] = await Promise.all([metaApi.genres(), metaApi.emotions()]);
-        if (!active) return;
-        setGenres(g.genres);
-        setEmotions(e.emotions);
-        a.setReviews([]);
-        a.setComments([]);
-        a.setDrafts([]);
-        a.setSentences([]);
-        a.setNotifications([]);
-        const version = getSessionVersion();
-        try {
-          if (await restoreSession()) {
-            if (!active) return;
-            await syncAuth();
-          } else {
-            if (!active) return;
-            a.setAuth(false);
-          }
-        } catch (failure) {
+        const metadata = Promise.all([metaApi.genres(), metaApi.emotions()]).then(([g, e]) => {
           if (!active) return;
-          if (!(failure instanceof DOMException && failure.name === 'AbortError')) {
-            if (version === getSessionVersion()) clearSession();
-            if (!getAccessToken()) {
+          setGenres(g.genres);
+          setEmotions(e.emotions);
+        });
+        const session = async () => {
+          a.setReviews([]);
+          a.setComments([]);
+          a.setDrafts([]);
+          a.setSentences([]);
+          a.setNotifications([]);
+          const version = getSessionVersion();
+          try {
+            if (await restoreSession()) {
+              if (!active) return;
+              await syncAuth();
+            } else {
+              if (!active) return;
               a.setAuth(false);
-              a.notify('로그인 상태를 확인하지 못했어요. 다시 로그인해주세요.');
+            }
+          } catch (failure) {
+            if (!active) return;
+            if (!(failure instanceof DOMException && failure.name === 'AbortError')) {
+              if (version === getSessionVersion()) clearSession();
+              if (!getAccessToken()) {
+                a.setAuth(false);
+                a.notify('로그인 상태를 확인하지 못했어요. 다시 로그인해주세요.');
+              }
             }
           }
-        }
+          if (active) setAuthReady(true);
+        };
+        await Promise.all([metadata, session()]);
         if (active) setReady(true);
       } catch (failure) {
         if (active) setError(errorMessage(failure));
@@ -237,6 +252,7 @@ export function useRemoteBindings(a: AppModel): AppModel {
       });
     },
     ready,
+    authReady,
     error,
     noticesHasNext,
     loadMoreNotices: async () => {

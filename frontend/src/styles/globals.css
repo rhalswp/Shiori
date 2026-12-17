@@ -472,6 +472,12 @@ svg {
   padding: 45px 64px;
   gap: 50px;
 }
+.hero-placeholder {
+  align-self: center;
+  height: 140px;
+  background: linear-gradient(#ffffff26 0 35%, transparent 35% 50%, #ffffff18 50% 65%, transparent 65% 80%, #ffffff18 80%);
+  border-radius: 8px;
+}
 .hero-copy {
   align-self: center;
 }

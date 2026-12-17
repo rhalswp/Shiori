@@ -11,11 +11,11 @@ export default function ApiScreen() {
     parts = a.route.split(/[?#]/)[0].split('/').filter(Boolean),
     id = Number(parts[1]),
     term = decodeRouteSegment(parts[1]);
+  if (!parts.length) return <ApiHome />;
   if (!a.backend!.ready)
     return (
       <ApiStatus loading={!a.backend!.error} error={a.backend!.error} retry={a.backend!.retry} />
     );
-  if (!parts.length) return <ApiHome />;
   if (parts[0] === 'books' && id) return <ApiBookDetail id={id} />;
   if (parts[0] === 'reviews' && id) return <ApiReviewDetail id={id} />;
   if (['books', 'reviews', 'hashtags', 'search'].includes(parts[0]))
