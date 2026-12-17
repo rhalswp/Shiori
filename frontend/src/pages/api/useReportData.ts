@@ -1,3 +1,4 @@
+import { reportSlot } from '@/api/reportCache';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, errorMessage } from '@/api/http';
 
@@ -15,14 +16,13 @@ export function useReportData<T>(
   id: number,
   loader: (id: number, signal: AbortSignal) => Promise<T | undefined>,
   isPending: (report: T) => boolean,
+  kind?: 'book' | 'user',
 ) {
-  const [state, setState] = useState<ReportState<T>>({
-    id,
-    data: undefined,
-    error: '',
-    loading: true,
-    refreshing: false,
-  });
+  const initialState = (): ReportState<T> => {
+    const data = kind ? reportSlot<T>(kind, id).read() : undefined;
+    return { id, data, error: '', loading: data === undefined, refreshing: data !== undefined };
+  };
+  const [state, setState] = useState(initialState);
   const refresh = useRef<() => void>(() => {});
   const retry = useCallback(() => refresh.current(), []);
 
@@ -30,7 +30,8 @@ export function useReportData<T>(
     let active = true;
     let request: AbortController | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let latest: T | undefined;
+    const slot = kind && reportSlot<T>(kind, id);
+    let latest = slot?.read();
     let polls = 0;
     let authFailed = false;
     const clearTimer = () => {
@@ -61,22 +62,28 @@ export function useReportData<T>(
       clearTimer();
       const control = new AbortController();
       request = control;
-      setState((old) =>
+      setState(
         initial
           ? { id, data: undefined, error: '', loading: true, refreshing: false }
-          : { ...old, error: '', refreshing: true },
+          : { id, data: latest, loading: false, error: '', refreshing: true },
       );
       try {
         const value = await loader(id, control.signal);
         if (!active || control.signal.aborted) return;
+        slot?.store(value);
         latest = value;
         authFailed = false;
         setState({ id, data: value, error: '', loading: false, refreshing: false });
       } catch (error) {
         if (!active || control.signal.aborted) return;
         authFailed = error instanceof ApiError && [401, 403].includes(error.status);
+        if (authFailed || (error instanceof ApiError && [404, 410].includes(error.status))) {
+          latest = undefined;
+          slot?.store(undefined);
+        }
         setState((old) => ({
           ...old,
+          data: latest,
           error: errorMessage(error),
           loading: false,
           refreshing: false,
@@ -96,7 +103,7 @@ export function useReportData<T>(
       polls = 0;
       void load(latest === undefined);
     };
-    void load(true);
+    void load(latest === undefined);
     window.addEventListener('focus', revalidate);
     document.addEventListener('visibilitychange', revalidate);
     return () => {
@@ -107,9 +114,8 @@ export function useReportData<T>(
       window.removeEventListener('focus', revalidate);
       document.removeEventListener('visibilitychange', revalidate);
     };
-  }, [id, loader, isPending]);
+  }, [id, loader, isPending, kind]);
 
-  const current =
-    state.id === id ? state : { id, data: undefined, error: '', loading: true, refreshing: false };
+  const current = state.id === id ? state : initialState();
   return { ...current, retry, pending: current.data !== undefined && isPending(current.data) };
 }

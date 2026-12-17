@@ -1,3 +1,4 @@
+import { clearReports } from './reportCache';
 import { API_BASE_PATH } from '../../backend.config';
 import type { TokenReissueResponse } from './contracts';
 
@@ -49,6 +50,7 @@ function staleSession() {
 }
 function invalidateSession() {
   sessionVersion++;
+  clearReports();
   refreshFlight?.control.abort();
   refreshFlight = null;
 }
