@@ -1,0 +1,103 @@
+#!/usr/bin/python3 -I
+import ctypes
+import hashlib
+import io
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+WEB = Path("/var/www/shiori")
+RELEASES = WEB.parent / "shiori-releases"
+HOST = "myshiori.duckdns.org"
+LIMIT = 128 * 1024 * 1024
+
+
+def receive(directory):
+    digest = sys.stdin.buffer.readline(66).strip()
+    data = sys.stdin.buffer.read(LIMIT + 1)
+    if len(data) > LIMIT or hashlib.sha256(data).hexdigest().encode() != digest:
+        raise ValueError("Invalid archive size or checksum")
+
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        entries = archive.infolist()
+        if len(entries) > 5000 or sum(item.file_size for item in entries) > LIMIT:
+            raise ValueError("Archive exceeds release limits")
+        for item in entries:
+            name = item.filename
+            if not re.fullmatch(r"index\.html|favicon\.svg|deploy-version\.txt|assets/[\w.-]+", name):
+                raise ValueError(f"Unexpected file: {name!r}")
+            # Create ordinary files only, regardless of the archive metadata.
+            with archive.open(item) as source, (directory / name).open("xb") as target:
+                shutil.copyfileobj(source, target)
+
+    version = (directory / "deploy-version.txt").read_text().strip()
+    if not re.fullmatch("[0-9a-f]{40}", version):
+        raise ValueError("Invalid deployment version")
+    html = (directory / "index.html").read_text(encoding="utf-8")
+    assets = re.findall(r'(?:src|href)="/(assets/[\w.-]+)"', html)
+    if not any(name.endswith(".js") for name in assets):
+        raise ValueError("Missing JavaScript entry point")
+    return ["deploy-version.txt", "index.html", *assets]
+
+
+def exchange(first, second):
+    # Linux RENAME_EXCHANGE also handles the initial directory-to-link migration.
+    rename = ctypes.CDLL(None, use_errno=True).renameat2
+    if rename(-100, os.fsencode(first), -100, os.fsencode(second), 2):
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error))
+
+
+def verify(directory, files):
+    for name in files:
+        path = "/" if name == "index.html" else "/" + name
+        response = subprocess.check_output([
+            "/usr/bin/curl", "-q", "-fsS", "--max-time", "10", "--noproxy", "*",
+            "--resolve", f"{HOST}:443:127.0.0.1", f"https://{HOST}{path}",
+        ])
+        if response != (directory / name).read_bytes():
+            raise RuntimeError(f"Nginx content mismatch: {path}")
+
+
+def deploy():
+    if not WEB.is_dir() or not (WEB / "index.html").is_file():
+        raise RuntimeError("Existing site missing")
+    directory = Path(tempfile.mkdtemp(dir=RELEASES, prefix="release-"))
+    previous = directory.with_name("previous-" + directory.name)
+    try:
+        (directory / "assets").mkdir()
+        files = receive(directory)
+        directory.chmod(0o755)
+        previous.symlink_to(directory)
+        exchange(WEB, previous)
+    except BaseException:
+        if previous.is_symlink() and previous.readlink() == directory:
+            previous.unlink()
+        if not WEB.is_symlink() or WEB.readlink() != directory:
+            shutil.rmtree(directory)
+        raise
+
+    try:
+        verify(directory, files)
+    except BaseException:
+        exchange(WEB, previous)
+        previous.unlink()
+        verify(WEB, ["index.html"])
+        print("Previous site restored and verified", file=sys.stderr)
+        raise
+    print(f"Verified {directory}, previous site: {previous}")
+
+
+if __name__ == "__main__":
+    import fcntl
+
+    os.umask(0o022)
+    RELEASES.mkdir(exist_ok=True)
+    with (RELEASES / ".deploy.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        deploy()
