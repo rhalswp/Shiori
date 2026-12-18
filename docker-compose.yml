@@ -13,7 +13,7 @@ services:
       POSTGRES_PASSWORD: ${TEST_DB_PASSWORD}
 
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
 
     volumes:
       - postgres-test-data:/var/lib/postgresql/data
@@ -22,7 +22,7 @@ services:
     image: redis:8.10.1
 
     ports:
-      - "${REDIS_PORT}:6379"
+      - "127.0.0.1:${REDIS_PORT}:6379"
 
     volumes:
       - redis-data:/data
@@ -38,7 +38,7 @@ services:
       ES_JAVA_OPTS: "-Xms1g -Xmx1g"
 
     ports:
-      - "9200:9200"
+      - "127.0.0.1:9200:9200"
 
     volumes:
       - elasticsearch-data:/usr/share/elasticsearch/data

@@ -32,9 +32,13 @@ jobs:
       - name: Prepare test credentials
         run: |
           password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          jwt_secret=$(openssl rand -base64 32)
+          echo "::add-mask::$jwt_secret"
+
           echo "TEST_DB_PASSWORD=$password" >> "$GITHUB_ENV"
           echo "DB_PASSWORD=$password" >> "$GITHUB_ENV"
-          echo "JWT_SECRET_BASE64=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          echo "JWT_SECRET_BASE64=$jwt_secret" >> "$GITHUB_ENV"
 
       - name: Start test services
         run: |
